@@ -4,7 +4,9 @@ import type {
   DashboardComponent,
   LayoutComponent,
 } from "ra-core";
-import { CustomRoutes, localStorageStore, Resource } from "ra-core";
+import { CustomRoutes, Resource, CanAccess } from "ra-core";
+import { localStorageStore } from "ra-core";
+import { AccessDeniedPage } from "../layout/AccessDeniedPage";
 import { useEffect, useMemo } from "react";
 import { Route, Navigate } from "react-router";
 import { QueryClient } from "@tanstack/react-query";
@@ -41,6 +43,7 @@ import {
   getAuthProvider as defaultAuthProviderBuilder,
   getDataProvider as defaultDataProviderBuilder,
 } from "../providers/supabase";
+import { withSessionConfigSync } from "../providers/commons/authSession";
 import sales from "../sales";
 import { SettingsPageMobile } from "../settings/SettingsPageMobile";
 import { ProfilePage } from "../settings/ProfilePage";
@@ -70,6 +73,7 @@ import { ContactShow } from "../contacts/ContactShow.tsx";
 import { CompanyShow } from "../companies/CompanyShow.tsx";
 import { NoteShowPage } from "../notes/NoteShowPage.tsx";
 import meetings from "../meetings";
+import { GuestWaitingRoomPage } from "../meetings/GuestWaitingRoomPage";
 
 const defaultStore = localStorageStore(undefined, "CRM");
 
@@ -182,46 +186,7 @@ export const CRM = ({
   // on login, pre-fetch the configuration to avoid a flickering
   // when accessing the app for the first time
   const wrappedAuthProvider = useMemo<AuthProvider>(
-    () => ({
-      ...authProvider,
-      login: async (params: any) => {
-        const result = await authProvider.login(params);
-        try {
-          const config = await dataProvider.getConfiguration();
-          if (Object.keys(config).length > 0) {
-            store.setItem(CONFIGURATION_STORE_KEY, config);
-          }
-        } catch {
-          // Non-critical: config will load via useConfigurationLoader
-        }
-        return result;
-      },
-      handleCallback: async (params: any) => {
-        if (!authProvider.handleCallback) {
-          throw new Error(
-            "handleCallback is not implemented in the authProvider",
-          );
-        }
-        const result = await authProvider.handleCallback(params);
-        try {
-          const config = await dataProvider.getConfiguration();
-          if (Object.keys(config).length > 0) {
-            store.setItem(CONFIGURATION_STORE_KEY, config);
-          }
-        } catch {
-          // Non-critical: config will load via useConfigurationLoader
-        }
-        return result;
-      },
-      logout: async (params: any) => {
-        try {
-          store.removeItem(CONFIGURATION_STORE_KEY);
-        } catch {
-          // Ignore
-        }
-        return authProvider.logout(params);
-      },
-    }),
+    () => withSessionConfigSync(authProvider, dataProvider, store),
     [authProvider, dataProvider, store],
   );
 
@@ -258,7 +223,10 @@ const DesktopAdmin = (
       <CustomRoutes noLayout>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sign-up" element={<Navigate to="/login" replace />} />
-        <Route path={SignupPage.path} element={<Navigate to="/login" replace />} />
+        <Route
+          path={SignupPage.path}
+          element={<Navigate to="/login" replace />}
+        />
         <Route
           path={ConfirmationRequired.path}
           element={<ConfirmationRequired />}
@@ -269,19 +237,86 @@ const DesktopAdmin = (
           element={<ForgotPasswordPage />}
         />
         <Route path={OAuthConsentPage.path} element={<OAuthConsentPage />} />
+        <Route path="/m/:joinCode" element={<GuestWaitingRoomPage />} />
       </CustomRoutes>
 
       <CustomRoutes>
         <Route path="/my-day" element={<MyDayPage />} />
-        <Route path="/quotes" element={<QuotesPage />} />
-        <Route path="/invoices" element={<InvoicesPage />} />
+        <Route
+          path="/quotes"
+          element={
+            <CanAccess
+              resource="quotes"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <QuotesPage />
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/invoices"
+          element={
+            <CanAccess
+              resource="invoices"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <InvoicesPage />
+            </CanAccess>
+          }
+        />
         <Route path="/feed" element={<FeedPage />} />
         <Route path="/messages" element={<MessengerPage />} />
-        <Route path="/portals" element={<PortalsPage />} />
-        <Route path="/performance" element={<PerformancePage />} />
+        <Route
+          path="/portals"
+          element={
+            <CanAccess
+              resource="portals"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <PortalsPage />
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/performance"
+          element={
+            <CanAccess
+              resource="performance"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <PerformancePage />
+            </CanAccess>
+          }
+        />
         <Route path={ProfilePage.path} element={<ProfilePage />} />
-        <Route path={SettingsPage.path} element={<SettingsPage />} />
-        <Route path={ImportPage.path} element={<ImportPage />} />
+        <Route
+          path={SettingsPage.path}
+          element={
+            <CanAccess
+              resource="configuration"
+              action="edit"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <SettingsPage />
+            </CanAccess>
+          }
+        />
+        <Route
+          path={ImportPage.path}
+          element={
+            <CanAccess
+              resource="configuration"
+              action="edit"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <ImportPage />
+            </CanAccess>
+          }
+        />
         <Route path={ChangelogPage.path} element={<ChangelogPage />} />
       </CustomRoutes>
       <Resource name="deals" {...deals} />
@@ -359,7 +394,10 @@ const MobileAdmin = (
         <CustomRoutes noLayout>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/sign-up" element={<Navigate to="/login" replace />} />
-          <Route path={SignupPage.path} element={<Navigate to="/login" replace />} />
+          <Route
+            path={SignupPage.path}
+            element={<Navigate to="/login" replace />}
+          />
           <Route
             path={ConfirmationRequired.path}
             element={<ConfirmationRequired />}
@@ -370,18 +408,71 @@ const MobileAdmin = (
             element={<ForgotPasswordPage />}
           />
           <Route path={OAuthConsentPage.path} element={<OAuthConsentPage />} />
+          <Route path="/m/:joinCode" element={<GuestWaitingRoomPage />} />
         </CustomRoutes>
         <CustomRoutes>
           <Route path="/my-day" element={<MyDayPage />} />
-          <Route path="/quotes" element={<QuotesPage />} />
-          <Route path="/invoices" element={<InvoicesPage />} />
+          <Route
+            path="/quotes"
+            element={
+              <CanAccess
+                resource="quotes"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <QuotesPage />
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/invoices"
+            element={
+              <CanAccess
+                resource="invoices"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <InvoicesPage />
+              </CanAccess>
+            }
+          />
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/messages" element={<MessengerPage />} />
-          <Route path="/portals" element={<PortalsPage />} />
-          <Route path="/performance" element={<PerformancePage />} />
+          <Route
+            path="/portals"
+            element={
+              <CanAccess
+                resource="portals"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <PortalsPage />
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/performance"
+            element={
+              <CanAccess
+                resource="performance"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <PerformancePage />
+              </CanAccess>
+            }
+          />
           <Route
             path={SettingsPageMobile.path}
-            element={<SettingsPageMobile />}
+            element={
+              <CanAccess
+                resource="configuration"
+                action="edit"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <SettingsPageMobile />
+              </CanAccess>
+            }
           />
           <Route path={ChangelogPage.path} element={<ChangelogPage />} />
         </CustomRoutes>

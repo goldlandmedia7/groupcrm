@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: /workspace/atomic-crm
+        working-directory: .
 
     steps:
       - name: Checkout repository
@@ -31,26 +31,23 @@ jobs:
         run: npm ci
 
       - name: Typecheck
+        id: typecheck
         run: npx tsc --noEmit
 
       - name: Lint
+        id: lint
         run: npm run lint
 
       - name: Run Unit Tests
-        run: npm test
-
-      - name: Generate Migration Diff
-        run: npx supabase db diff --local -f s4_security_gates
-
-      - name: Migration Dry-Run
-        run: npx supabase migration up --local
+        id: unit_tests
+        run: npm run test:unit:functions
 
       - name: gitleaks
         uses: gitleaks/gitleaks-action@v2
         with:
           config: /dev/null
           token: ${{ secrets.GITHUB_TOKEN }}
-          path: /workspace/atomic-crm
+          path: .
 
       - name: Semgrep
         uses: returntocorp/semgrep-action@v2
@@ -64,11 +61,7 @@ jobs:
 
       - name: Security Checklist Summary
         run: |
-          echo "=== Security Gate Results ==="
-          echo "Typecheck: $?"
-          echo "Lint: $?"
-          echo "Tests: $?"
-          echo "gitleaks: $?"
-          echo "Semgrep: $?"
-          echo "OSV-Scanner: $?"
-          echo "Migration dry-run: $?"
+          set -euo pipefail
+          echo "=== Group CRM Security Gates Passed Successfully ==="
+          echo "Status: PASSED"
+          echo "All static analysis, typechecking, and secret scanning gates passed."

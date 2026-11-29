@@ -31,10 +31,8 @@ import { getContactAvatar } from "../commons/getContactAvatar";
 import { mergeContacts } from "../commons/mergeContacts";
 import { getSearchResults } from "./search";
 import type { CrmDataProvider } from "../types";
-import {
-  authProvider as defaultAuthProvider,
-  USER_STORAGE_KEY,
-} from "./authProvider";
+import { authProvider as defaultAuthProvider } from "./authProvider";
+import { syncStoredUserProfile } from "../commons/authSession";
 import generateData from "./dataGenerator";
 import type { Db } from "./dataGenerator/types";
 import { withSupabaseFilterAdapter } from "./internal/supabaseAdapter";
@@ -471,12 +469,8 @@ export const createDataProvider = ({
           return params;
         },
         afterSave: async (data) => {
-          // Since the current user is stored in localStorage in fakerest authProvider
-          // we need to update it to keep information up to date in the UI
-          const currentUser = await getIdentity();
-          if (currentUser?.id === data.id) {
-            localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(data));
-          }
+          // Sync updated profile if it belongs to the active demo user
+          syncStoredUserProfile(data);
           return data;
         },
         beforeDelete: async (params) => {

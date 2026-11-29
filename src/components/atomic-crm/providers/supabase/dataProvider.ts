@@ -20,6 +20,8 @@ import type {
 } from "../../types";
 import type { ConfigurationContextValue } from "../../root/ConfigurationContext";
 import { ATTACHMENTS_BUCKET } from "../commons/attachments";
+import { markSystemInitialized } from "../commons/authSession";
+import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import { getIsInitialized } from "./authProvider";
 import { searchDealCategories } from "./searchDealCategories";
 import { getSupabaseClient } from "./supabase";
@@ -90,6 +92,31 @@ const getDataProviderWithCustomMethods = () => {
 
       return baseDataProvider.getOne(resource, params);
     },
+    async create(resource: string, params: any) {
+      const result = await baseDataProvider.create(resource, params);
+      broadcastCrmMutation(resource);
+      return result;
+    },
+    async update(resource: string, params: any) {
+      const result = await baseDataProvider.update(resource, params);
+      broadcastCrmMutation(resource);
+      return result;
+    },
+    async updateMany(resource: string, params: any) {
+      const result = await baseDataProvider.updateMany(resource, params);
+      broadcastCrmMutation(resource);
+      return result;
+    },
+    async delete(resource: string, params: any) {
+      const result = await baseDataProvider.delete(resource, params);
+      broadcastCrmMutation(resource);
+      return result;
+    },
+    async deleteMany(resource: string, params: any) {
+      const result = await baseDataProvider.deleteMany(resource, params);
+      broadcastCrmMutation(resource);
+      return result;
+    },
 
     async signUp({ email, password, first_name, last_name }: SignUpData) {
       const response = await getSupabaseClient().auth.signUp({
@@ -109,7 +136,7 @@ const getDataProviderWithCustomMethods = () => {
       }
 
       // Update the is initialized cache
-      (getIsInitialized as any)._is_initialized_cache = true;
+      markSystemInitialized();
 
       return {
         id: response.data.user.id,

@@ -1,0 +1,52 @@
+# OWASP ZAP Automation Framework Configuration: Baseline Security Scan
+# Reference: https://www.zaproxy.org/docs/automate/automation-framework/
+# Target: Group CRM Public & Auth Endpoints (Local/Staging)
+
+env:
+  contexts:
+    - name: "Group CRM Public Context"
+      urls:
+        - "http://localhost:5174/"
+        - "http://localhost:5174/#/login"
+        - "http://localhost:5174/#/set-password"
+        - "http://localhost:5174/#/forgot-password"
+        - "http://localhost:5174/#/confirmation-required"
+      includePaths:
+        - "http://localhost:5174/.*"
+      excludePaths:
+        - "http://localhost:5174/api/v1/internal/.*"
+        - ".*\\.png$"
+        - ".*\\.jpg$"
+        - ".*\\.svg$"
+        - ".*\\.ico$"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+      maxBodySizeInBytes: 1048576
+
+  - type: spider
+    parameters:
+      context: "Group CRM Public Context"
+      maxDuration: 5
+      maxDepth: 3
+      url: "http://localhost:5174/"
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: "traditional-html"
+      reportDir: "security/reports"
+      reportFile: "zap-baseline-report.html"
+      reportTitle: "Group CRM Baseline Security Scan Report"
+      reportDescription: "Passive baseline scan for security headers, sensitive token leakage, and public endpoint posture."
+      displayReport: false

@@ -20,13 +20,18 @@ import {
   Check,
   Star,
   X,
+  Phone,
+  Video,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import { TEAM_MEMBERS } from "../providers/fakerest/dataGenerator/sales";
 import { NewChannelModal } from "./NewChannelModal";
 import { AttachProjectModal } from "./AttachProjectModal";
-import type { Conversation, Message, Project } from "../types";
+import { MeetingPanel } from "../meetings/MeetingPanel";
+import type { Conversation, Meeting, Message, Project } from "../types";
 
 export const MessengerPage = () => {
   const notify = useNotify();
@@ -51,6 +56,72 @@ export const MessengerPage = () => {
     file_type: string;
     file_size: string;
   } | null>(null);
+  const [activeCall, setActiveCall] = useState<{
+    meeting: Meeting;
+    mode: "audio" | "video";
+  } | null>(null);
+
+  const handleStartInstantCall = async (mode: "audio" | "video") => {
+    const prefix =
+      activeConversation?.operating_company === "abbadi"
+        ? "AT"
+        : activeConversation?.operating_company === "casavera"
+          ? "CV"
+          : "GL";
+    const tenantId = prefix === "AT" ? 2 : prefix === "CV" ? 3 : 1;
+    const code = `${prefix}-${Math.floor(Math.random() * 90000 + 10000)}`;
+    const now = new Date();
+    const durationMin = mode === "audio" ? 30 : 45;
+    const end = new Date(now.getTime() + durationMin * 60 * 1000);
+    const label = mode === "audio" ? "Voice Call" : "Video Meeting";
+
+    const newMeeting: Partial<Meeting> = {
+      title: `${activeConversation?.name || "Team"} — ${label}`,
+      tenant_id: tenantId,
+      kind: activeConversation?.type === "dm" ? "call" : "instant",
+      project_id: activeConversation?.project_id,
+      host_id: currentPersona.id,
+      scheduled_start: now.toISOString(),
+      scheduled_end: end.toISOString(),
+      timezone: "Asia/Dubai",
+      status: "live",
+      room_name: `${prefix}-${mode.toUpperCase()}-${code}`,
+      join_code: code,
+      guest_access: "waiting_room",
+      max_guests: 20,
+      created_by: `${currentPersona.first_name} ${currentPersona.last_name}`,
+      created_at: now.toISOString(),
+      updated_at: now.toISOString(),
+    };
+
+    try {
+      const res = await create(
+        "meetings",
+        { data: newMeeting },
+        { returnPromise: true },
+      );
+      const created = res as { data?: Meeting } | Meeting;
+      const meetingObj =
+        "data" in created && created.data ? created.data : (created as Meeting);
+      broadcastCrmMutation("meetings");
+      setActiveCall({ meeting: meetingObj, mode });
+      await create("messages", {
+        data: {
+          conversation_id: selectedConvId,
+          sender_id: currentPersona.id,
+          sender_name: `${currentPersona.first_name} ${currentPersona.last_name}`,
+          sender_role:
+            currentPersona.job_title ||
+            (currentPersona.administrator ? "Administrator" : "Team Member"),
+          content: `Started a ${label} (${meetingObj.room_name}). Open Meetings -> #${meetingObj.id} to join.`,
+          created_at: now.toISOString(),
+        },
+      });
+      window.dispatchEvent(new CustomEvent("group-crm:message-sent"));
+    } catch {
+      notify(`Failed to start ${label.toLowerCase()}`, { type: "error" });
+    }
+  };
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -572,19 +643,45 @@ export const MessengerPage = () => {
               </div>
             </div>
 
-            {/* If linked to a project, provide 1-click jump to Project Operational Hub */}
-            {activeConversation?.project_id && (
-              <Link to={`/projects/${activeConversation.project_id}/show`}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-xs flex items-center gap-1.5 text-primary border-primary/30 hover:bg-primary/10 font-bold"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  View Project Hub ({activeConversation.project_name})
-                </Button>
-              </Link>
-            )}
+            {/* Call & Project Hub Actions */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => handleStartInstantCall("audio")}
+                className="text-xs flex items-center gap-1.5"
+                title="Start Voice Call"
+              >
+                <Phone className="w-3.5 h-3.5 text-emerald-500" />
+                Voice Call
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => handleStartInstantCall("video")}
+                className="text-xs flex items-center gap-1.5"
+                title="Start Video Meeting"
+              >
+                <Video className="w-3.5 h-3.5 text-primary" />
+                Video Call
+              </Button>
+
+              {activeConversation?.project_id && (
+                <Link to={`/projects/${activeConversation.project_id}/show`}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-xs flex items-center gap-1.5 text-primary border-primary/30 hover:bg-primary/10 font-bold"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    View Project Hub ({activeConversation.project_name})
+                  </Button>
+                </Link>
+              )}
+            </div>
           </div>
 
           {/* Messages Scroll Area */}
@@ -887,6 +984,24 @@ export const MessengerPage = () => {
           );
         }}
       />
+
+      {/* LiveKit Instant Call Modal */}
+      <Dialog
+        open={Boolean(activeCall)}
+        onOpenChange={(open) => {
+          if (!open) setActiveCall(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-5xl w-[95vw] p-0 border-0 bg-transparent shadow-none overflow-hidden">
+          {activeCall && (
+            <MeetingPanel
+              meeting={activeCall.meeting}
+              mode={activeCall.mode}
+              onEndCall={() => setActiveCall(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

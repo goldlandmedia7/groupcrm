@@ -1,38 +1,313 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useDataProvider, useNotify } from "ra-core";
 import {
+  LiveKitRoom,
+  RoomAudioRenderer,
+  VideoTrack,
+  useLocalParticipant,
+  useParticipants,
+  useTracks,
+  isTrackReference,
+} from "@livekit/components-react";
+import "@livekit/components-styles";
+import { Track } from "livekit-client";
+import {
+  AlertTriangle,
+  Check,
+  FileText,
+  Loader2,
   Mic,
   MicOff,
+  MonitorUp,
+  PhoneOff,
+  Radio,
+  Users,
   Video,
   VideoOff,
-  PhoneOff,
-  FileText,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import type { Meeting } from "../types";
+import {
+  admitOrDeclineGuest,
+  fetchMeetingLiveKitToken,
+  LiveKitConfigError,
+  type LiveKitConnectionInfo,
+} from "./livekitService";
 
 interface MeetingPanelProps {
   meeting: Meeting;
+  mode?: "video" | "audio";
   onEndCall?: () => void;
+  externalConnection?: LiveKitConnectionInfo | null;
+  isGuest?: boolean;
 }
 
-export const MeetingPanel = ({ meeting, onEndCall }: MeetingPanelProps) => {
+const LiveKitStage = ({
+  meeting,
+  mode,
+  onLeave,
+  isGuest,
+}: {
+  meeting: Meeting;
+  mode: "video" | "audio";
+  onLeave: () => void;
+  isGuest?: boolean;
+}) => {
+  const notify = useNotify();
+  const participants = useParticipants();
+  const { localParticipant } = useLocalParticipant();
+  const tracks = useTracks(
+    [
+      { source: Track.Source.Camera, withPlaceholder: true },
+      { source: Track.Source.ScreenShare, withPlaceholder: false },
+    ],
+    { onlySubscribed: false },
+  );
+
+  const [isMicOn, setIsMicOn] = useState(true);
+  const [isCamOn, setIsCamOn] = useState(mode === "video");
+  const [isScreenOn, setIsScreenOn] = useState(false);
+
+  const toggleMic = async () => {
+    const next = !isMicOn;
+    await localParticipant.setMicrophoneEnabled(next);
+    setIsMicOn(next);
+  };
+
+  const toggleCam = async () => {
+    const next = !isCamOn;
+    await localParticipant.setCameraEnabled(next);
+    setIsCamOn(next);
+  };
+
+  const toggleScreen = async () => {
+    try {
+      const next = !isScreenOn;
+      await localParticipant.setScreenShareEnabled(next);
+      setIsScreenOn(next);
+    } catch {
+      notify("Screen share was cancelled or blocked by browser", {
+        type: "warning",
+      });
+    }
+  };
+
+  const videoTracks = tracks
+    .filter(isTrackReference)
+    .filter(
+      (t) =>
+        (t.source === Track.Source.Camera ||
+          t.source === Track.Source.ScreenShare) &&
+        !t.publication.isMuted,
+    );
+
+  return (
+    <div className="flex flex-col h-full min-h-0">
+      <RoomAudioRenderer />
+
+      {/* Participant Grid */}
+      <div className="flex-1 min-h-0 p-3 bg-muted/20 overflow-y-auto">
+        {videoTracks.length > 0 ? (
+          <div
+            className={`grid gap-2 h-full ${
+              videoTracks.length === 1
+                ? "grid-cols-1"
+                : videoTracks.length === 2
+                  ? "grid-cols-1 md:grid-cols-2"
+                  : "grid-cols-2 md:grid-cols-3"
+            }`}
+          >
+            {videoTracks.map((trackRef) => (
+              <div
+                key={`${trackRef.participant.identity}-${trackRef.source}`}
+                className="relative rounded-lg overflow-hidden bg-background border border-border min-h-[180px]"
+              >
+                <VideoTrack
+                  trackRef={trackRef}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute bottom-2 left-2 flex items-center gap-1.5 px-2 py-1 rounded bg-background/85 backdrop-blur-sm text-[11px] text-foreground border border-border/60">
+                  {trackRef.participant.isMicrophoneEnabled ? (
+                    <Mic className="h-3 w-3 text-emerald-500" />
+                  ) : (
+                    <MicOff className="h-3 w-3 text-destructive" />
+                  )}
+                  <span>
+                    {trackRef.participant.name || trackRef.participant.identity}
+                    {trackRef.participant.isLocal ? " (You)" : ""}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="h-full flex flex-wrap items-center justify-center gap-4 p-4">
+            {participants.map((p) => (
+              <div
+                key={p.identity}
+                className={`w-40 rounded-xl border p-4 flex flex-col items-center gap-2 bg-card ${
+                  p.isSpeaking
+                    ? "border-emerald-500 ring-2 ring-emerald-500/30"
+                    : "border-border"
+                }`}
+              >
+                <div className="h-14 w-14 rounded-full bg-primary/15 text-primary font-bold text-base flex items-center justify-center">
+                  {(p.name || p.identity).slice(0, 2).toUpperCase()}
+                </div>
+                <span className="text-xs font-semibold text-foreground truncate max-w-full">
+                  {p.name || p.identity}
+                  {p.isLocal ? " (You)" : ""}
+                </span>
+                <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  {p.isMicrophoneEnabled ? (
+                    <>
+                      <Mic className="h-3 w-3 text-emerald-500" />
+                      <span>{p.isSpeaking ? "Speaking" : "Mic On"}</span>
+                    </>
+                  ) : (
+                    <>
+                      <MicOff className="h-3 w-3 text-destructive" />
+                      <span>Muted</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+            {participants.length === 0 && (
+              <div className="text-center text-xs text-muted-foreground space-y-1">
+                <Radio className="h-6 w-6 mx-auto text-emerald-500 animate-pulse" />
+                <p>Connected to LiveKit room: {meeting.room_name}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Controls Bar */}
+      <div className="flex items-center justify-center gap-2.5 px-4 py-3 bg-card border-t border-border shrink-0">
+        <Button
+          type="button"
+          size="sm"
+          variant={isMicOn ? "secondary" : "destructive"}
+          onClick={toggleMic}
+          className="h-9 px-3.5 gap-1.5 text-xs"
+        >
+          {isMicOn ? (
+            <Mic className="h-4 w-4" />
+          ) : (
+            <MicOff className="h-4 w-4" />
+          )}
+          {isMicOn ? "Mute" : "Unmute"}
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant={isCamOn ? "secondary" : "outline"}
+          onClick={toggleCam}
+          className="h-9 px-3.5 gap-1.5 text-xs"
+        >
+          {isCamOn ? (
+            <Video className="h-4 w-4" />
+          ) : (
+            <VideoOff className="h-4 w-4" />
+          )}
+          {isCamOn ? "Camera On" : "Camera Off"}
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant={isScreenOn ? "default" : "outline"}
+          onClick={toggleScreen}
+          className="h-9 px-3.5 gap-1.5 text-xs"
+        >
+          <MonitorUp className="h-4 w-4" />
+          {isScreenOn ? "Stop Share" : "Share Screen"}
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          onClick={onLeave}
+          className="h-9 px-4 gap-1.5 text-xs font-semibold"
+        >
+          <PhoneOff className="h-4 w-4" />
+          {isGuest ? "Leave Call" : "End Call"}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export const MeetingPanel = ({
+  meeting,
+  mode = "video",
+  onEndCall,
+  externalConnection = null,
+  isGuest = false,
+}: MeetingPanelProps) => {
   const dataProvider = useDataProvider();
   const notify = useNotify();
 
-  const [isMuted, setIsMuted] = useState(false);
-  const [isVideoOff, setIsVideoOff] = useState(false);
-  const [seconds, setSeconds] = useState(142); // 2:22 active duration
+  const [seconds, setSeconds] = useState(0);
   const [actionInput, setActionInput] = useState("");
   const [outcomes, setOutcomes] = useState(meeting.outcomes || []);
+  const [connection, setConnection] = useState<LiveKitConnectionInfo | null>(
+    externalConnection,
+  );
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [isConfigMissing, setIsConfigMissing] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(!externalConnection);
+  const [waitingGuests, setWaitingGuests] = useState(
+    (meeting.participants || []).filter(
+      (p) => p.role === "guest" && (p.inviteStatus as string) === "waiting",
+    ),
+  );
+
+  const connectToRoom = useCallback(async () => {
+    if (externalConnection) {
+      setConnection(externalConnection);
+      setIsConnecting(false);
+      return;
+    }
+    setIsConnecting(true);
+    setConnectError(null);
+    setIsConfigMissing(false);
+    try {
+      const info = await fetchMeetingLiveKitToken(
+        meeting.id,
+        meeting.room_name,
+        meeting.created_by,
+      );
+      setConnection(info);
+    } catch (err) {
+      if (err instanceof LiveKitConfigError) {
+        setIsConfigMissing(true);
+      }
+      setConnectError(
+        err instanceof Error ? err.message : "Failed to connect to LiveKit",
+      );
+    } finally {
+      setIsConnecting(false);
+    }
+  }, [externalConnection, meeting.id, meeting.room_name, meeting.created_by]);
 
   useEffect(() => {
+    connectToRoom();
+  }, [connectToRoom]);
+
+  useEffect(() => {
+    if (!connection) return;
     const timer = setInterval(() => {
       setSeconds((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [connection]);
 
   const formatDuration = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -41,23 +316,26 @@ export const MeetingPanel = ({ meeting, onEndCall }: MeetingPanelProps) => {
   };
 
   const handleEndCall = async () => {
-    try {
-      await dataProvider.update("meetings", {
-        id: meeting.id,
-        data: {
-          ...meeting,
-          status: "ended",
-        },
-        previousData: meeting,
-      });
-      notify("Meeting call ended successfully", { type: "info" });
-      if (onEndCall) onEndCall();
-    } catch {
-      notify("Failed to end meeting", { type: "error" });
+    if (!isGuest) {
+      try {
+        await dataProvider.update("meetings", {
+          id: meeting.id,
+          data: {
+            ...meeting,
+            status: "ended",
+          },
+          previousData: meeting,
+        });
+        broadcastCrmMutation("meetings");
+        notify("Meeting call ended", { type: "info" });
+      } catch {
+        notify("Left meeting room", { type: "info" });
+      }
     }
+    if (onEndCall) onEndCall();
   };
 
-  const handleAddActionItem = () => {
+  const handleAddActionItem = async () => {
     if (!actionInput.trim()) return;
     const newOutcome = {
       id: `act-${Date.now()}`,
@@ -68,93 +346,176 @@ export const MeetingPanel = ({ meeting, onEndCall }: MeetingPanelProps) => {
     const updated = [...outcomes, newOutcome];
     setOutcomes(updated);
     setActionInput("");
-    dataProvider.update("meetings", {
+    await dataProvider.update("meetings", {
       id: meeting.id,
       data: { ...meeting, outcomes: updated },
       previousData: meeting,
     });
+    broadcastCrmMutation("meetings");
     notify("Action item recorded to meeting log", { type: "success" });
   };
 
+  const handleGuestDecision = async (
+    ticket: string,
+    action: "admit" | "decline",
+  ) => {
+    try {
+      await admitOrDeclineGuest(meeting.id, ticket, action);
+      setWaitingGuests((prev) => prev.filter((g) => String(g.id) !== ticket));
+      notify(`Guest ${action === "admit" ? "admitted" : "declined"}`, {
+        type: "success",
+      });
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Failed to update guest", {
+        type: "error",
+      });
+    }
+  };
+
   return (
-    <div className="flex flex-col h-[520px] bg-slate-950 text-slate-100 rounded-xl overflow-hidden border border-border shadow-2xl">
+    <div className="flex flex-col h-[560px] bg-card text-foreground rounded-xl overflow-hidden border border-border shadow-2xl">
       {/* Call Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-2.5 w-2.5 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+      <div className="flex items-center justify-between px-4 py-3 pr-12 bg-muted/40 border-b border-border shrink-0 gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="flex h-2.5 w-2.5 relative shrink-0">
+            <span
+              className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                connection ? "bg-emerald-400" : "bg-amber-400"
+              }`}
+            />
+            <span
+              className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                connection ? "bg-emerald-500" : "bg-amber-500"
+              }`}
+            />
           </span>
-          <span className="text-xs font-semibold truncate max-w-[280px]">
+          <span className="text-xs font-semibold truncate max-w-[260px]">
             {meeting.title}
           </span>
-          <Badge variant="outline" className="text-[10px] bg-red-500/10 text-red-400 border-red-500/30">
-            LIVE · {formatDuration(seconds)}
+          <Badge
+            variant="outline"
+            className="text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/30 shrink-0"
+          >
+            {mode === "audio" ? "VOICE" : "VIDEO"} · {formatDuration(seconds)}
           </Badge>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground shrink-0">
           <span>Room: {meeting.room_name || meeting.join_code}</span>
         </div>
       </div>
 
-      {/* Main Stage */}
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-2 p-3 bg-slate-900/60 overflow-hidden">
-        {/* Main Video Tile */}
-        <div className="md:col-span-2 relative rounded-lg bg-slate-900 border border-slate-800 flex flex-col items-center justify-center overflow-hidden">
-          {isVideoOff ? (
-            <div className="flex flex-col items-center gap-2">
-              <div className="h-20 w-20 rounded-full bg-slate-800 flex items-center justify-center text-xl font-bold text-slate-400">
-                HOST
-              </div>
-              <span className="text-xs text-slate-400 font-medium">Camera is turned off</span>
+      {/* Main Stage + Outcomes Sidebar */}
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-background/60 overflow-hidden min-h-0">
+        <div className="md:col-span-2 relative rounded-lg bg-card border border-border flex flex-col overflow-hidden min-h-0">
+          {isConnecting ? (
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <p className="text-xs text-muted-foreground font-medium">
+                Minting secure LiveKit room token...
+              </p>
             </div>
+          ) : connection ? (
+            <LiveKitRoom
+              serverUrl={connection.url}
+              token={connection.token}
+              connect={true}
+              video={mode === "video"}
+              audio={true}
+              onDisconnected={handleEndCall}
+              className="flex-1 flex flex-col min-h-0"
+            >
+              <LiveKitStage
+                meeting={meeting}
+                mode={mode}
+                onLeave={handleEndCall}
+                isGuest={isGuest}
+              />
+            </LiveKitRoom>
           ) : (
-            <div className="w-full h-full relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 flex items-center justify-center">
-              {/* Simulated active speaker tile */}
-              <div className="text-center space-y-2">
-                <div className="h-20 w-20 mx-auto rounded-full ring-4 ring-emerald-500/50 bg-slate-700 flex items-center justify-center text-2xl font-bold shadow-lg">
-                  {meeting.created_by?.substring(0, 2).toUpperCase() || "GL"}
-                </div>
-                <p className="text-sm font-semibold">{meeting.created_by || "Host"}</p>
-                <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-400 border-emerald-500/30">
-                  Speaking...
-                </Badge>
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+              <AlertTriangle className="h-9 w-9 text-amber-500" />
+              <h3 className="text-sm font-semibold text-foreground">
+                {isConfigMissing
+                  ? "LiveKit Media Server Not Configured"
+                  : "Unable to Connect to LiveKit Room"}
+              </h3>
+              <p className="text-xs text-muted-foreground max-w-md leading-relaxed">
+                {connectError}
+              </p>
+              <div className="flex items-center gap-2 pt-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={connectToRoom}
+                  className="text-xs"
+                >
+                  Retry Connection
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={handleEndCall}
+                  className="text-xs"
+                >
+                  Close Panel
+                </Button>
               </div>
+            </div>
+          )}
+        </div>
 
-              {/* In-tile status indicator */}
-              <div className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2 py-1 rounded bg-slate-950/80 text-[11px]">
-                {isMuted ? (
-                  <MicOff className="h-3 w-3 text-red-400" />
-                ) : (
-                  <Mic className="h-3 w-3 text-emerald-400" />
-                )}
-                <span>You (Host)</span>
+        {/* Sidebar: Waiting Room + Action Items */}
+        <div className="flex flex-col bg-card rounded-lg border border-border p-3 space-y-3 min-h-0">
+          {!isGuest && waitingGuests.length > 0 && (
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-amber-500">
+                <span className="flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" />
+                  Waiting Room ({waitingGuests.length})
+                </span>
+              </div>
+              <div className="space-y-1.5 max-h-28 overflow-y-auto">
+                {waitingGuests.map((guest) => (
+                  <div
+                    key={guest.id}
+                    className="flex items-center justify-between gap-2 text-xs bg-background rounded px-2 py-1.5 border border-border/60"
+                  >
+                    <span className="truncate text-foreground">
+                      {guest.name || "Guest"}
+                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleGuestDecision(String(guest.id), "admit")
+                        }
+                        className="p-1 rounded bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500/30 cursor-pointer"
+                        title="Admit Guest"
+                      >
+                        <Check className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleGuestDecision(String(guest.id), "decline")
+                        }
+                        className="p-1 rounded bg-destructive/20 text-destructive hover:bg-destructive/30 cursor-pointer"
+                        title="Decline Guest"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
 
-          {/* Guest tile in corner */}
-          <div className="absolute top-3 right-3 h-28 w-40 rounded-md bg-slate-950/90 border border-slate-700/80 p-2 flex flex-col justify-between shadow-lg">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold text-slate-300 truncate">
-                Tariq M. (Guest)
-              </span>
-              <Mic className="h-2.5 w-2.5 text-emerald-400" />
-            </div>
-            <div className="flex items-center justify-center">
-              <div className="h-10 w-10 rounded-full bg-primary/20 text-primary font-bold text-xs flex items-center justify-center">
-                TM
-              </div>
-            </div>
-            <span className="text-[9px] text-muted-foreground text-center">Connected via Guest Link</span>
-          </div>
-        </div>
-
-        {/* Sidebar: Action Items / Notes */}
-        <div className="flex flex-col bg-slate-900 rounded-lg border border-slate-800 p-3 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
               <FileText className="h-3.5 w-3.5 text-primary" />
               Live Meeting Outcomes
             </span>
@@ -163,18 +524,19 @@ export const MeetingPanel = ({ meeting, onEndCall }: MeetingPanelProps) => {
             </Badge>
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-2 pr-1 text-xs">
+          <div className="flex-1 overflow-y-auto space-y-2 pr-1 text-xs min-h-0">
             {outcomes.length === 0 ? (
-              <p className="text-[11px] text-slate-500 italic text-center py-6">
-                No action items logged yet. Type below to record decisions in real-time.
+              <p className="text-[11px] text-muted-foreground italic text-center py-6">
+                No action items logged yet. Type below to record decisions in
+                real-time.
               </p>
             ) : (
               outcomes.map((item, idx) => (
                 <div
                   key={item.id || idx}
-                  className="p-2 rounded bg-slate-800/80 border border-slate-700/60 space-y-1"
+                  className="p-2 rounded bg-muted/40 border border-border/70 space-y-1"
                 >
-                  <p className="text-slate-200 font-medium">{item.decision}</p>
+                  <p className="text-foreground font-medium">{item.decision}</p>
                   {item.assignee && (
                     <span className="text-[10px] text-primary block">
                       Assignee: {item.assignee}
@@ -185,66 +547,28 @@ export const MeetingPanel = ({ meeting, onEndCall }: MeetingPanelProps) => {
             )}
           </div>
 
-          {/* Quick Add Action Item */}
-          <div className="space-y-1.5 pt-2 border-t border-slate-800">
-            <input
-              type="text"
-              value={actionInput}
-              onChange={(e) => setActionInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAddActionItem()}
-              placeholder="Record decision or task..."
-              className="w-full h-8 px-2.5 text-xs rounded bg-slate-950 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-primary text-slate-200 placeholder:text-slate-500"
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleAddActionItem}
-              className="w-full h-7 text-[11px] text-slate-200 border-slate-700 hover:bg-slate-800"
-            >
-              Log Decision
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Call Controls Bar */}
-      <div className="flex items-center justify-between px-6 py-3 bg-slate-900 border-t border-slate-800">
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant={isMuted ? "destructive" : "secondary"}
-            onClick={() => setIsMuted(!isMuted)}
-            className="h-9 gap-1.5 text-xs font-semibold"
-          >
-            {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            {isMuted ? "Unmute" : "Mute"}
-          </Button>
-
-          <Button
-            size="sm"
-            variant={isVideoOff ? "destructive" : "secondary"}
-            onClick={() => setIsVideoOff(!isVideoOff)}
-            className="h-9 gap-1.5 text-xs font-semibold"
-          >
-            {isVideoOff ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
-            {isVideoOff ? "Start Video" : "Stop Video"}
-          </Button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="destructive"
-            onClick={handleEndCall}
-            className="h-9 px-4 gap-1.5 text-xs font-bold shadow-md bg-red-600 hover:bg-red-700"
-          >
-            <PhoneOff className="h-4 w-4" />
-            End Call
-          </Button>
+          {!isGuest && (
+            <div className="flex items-center gap-1.5 pt-2 border-t border-border shrink-0">
+              <input
+                type="text"
+                value={actionInput}
+                onChange={(e) => setActionInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleAddActionItem()}
+                placeholder="Log decision or action..."
+                className="flex-1 bg-background border border-input rounded-md px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleAddActionItem}
+                className="h-7 px-2.5 text-xs"
+              >
+                Add
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 };
-
-export default MeetingPanel;

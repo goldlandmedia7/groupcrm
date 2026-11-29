@@ -1,44 +1,14 @@
 import type { Db } from "./types";
-import type {
-  Project,
-  ProjectMilestone,
-} from "../../../types";
+import type { Project, ProjectMilestone } from "../../../types";
+import { PROJECT_STAGE_LABELS } from "../../../projects/projectStages";
 
-export const GOLDLAND_STAGES = [
-  "Authority / Developer Identification",
-  "Requirements and Drawings",
-  "Submission",
-  "Authority Comments",
-  "Revisions",
-  "Inspection Coordination",
-  "Approval / Closure",
-];
-
-export const ABBADI_STAGES = [
-  "Enquiry Received",
-  "Site Visit & Inspection",
-  "Scope Definition",
-  "Quotation & Approval",
-  "Work Assignment",
-  "Technical Execution",
-  "Site Testing & Report",
-  "Completion / Invoicing",
-];
-
-export const CASAVERA_STAGES = [
-  "Enquiry & Client Brief",
-  "Site Visit & Survey",
-  "Concept & 3D Interior Design",
-  "BOQ & Quotation",
-  "Client Material Approval",
-  "Turnkey Execution",
-  "Progress Reviews & Variations",
-  "Client Handover",
-];
+export const GOLDLAND_STAGES = PROJECT_STAGE_LABELS;
+export const ABBADI_STAGES = PROJECT_STAGE_LABELS;
+export const CASAVERA_STAGES = PROJECT_STAGE_LABELS;
 
 const createMilestones = (
   stages: string[],
-  completedCount: number
+  completedCount: number,
 ): ProjectMilestone[] => {
   return stages.map((title, idx) => ({
     id: `m-${idx + 1}`,
@@ -46,7 +16,10 @@ const createMilestones = (
     completed: idx < completedCount,
     completed_at: idx < completedCount ? "2026-10-15" : undefined,
     due_date: "2026-12-01",
-    notes: idx === completedCount ? "Currently active in portal workflow." : undefined,
+    notes:
+      idx === completedCount
+        ? "Currently active in portal workflow."
+        : undefined,
   }));
 };
 
@@ -62,25 +35,30 @@ export const generateProjects = (db: Db): Project[] => {
       company_id: db.companies[0]?.id ?? 1,
       engineer_id: 6, // Faseela / Arshad
       status: "in_progress",
-      current_stage: "Inspection Coordination",
-      progress_percent: 75,
+      current_stage: "Inspection",
+      progress_percent: 88,
       contract_value: 250000,
       start_date: "2026-09-01",
       target_completion_date: "2026-12-15",
       site_location: "Fashion Avenue, Dubai Mall, Downtown Dubai",
-      scope_summary: "Dubai Municipality and Emaar approvals for 3,500 sq ft luxury boutique retail fit-out.",
-      milestones: createMilestones(GOLDLAND_STAGES, 5),
+      scope_summary:
+        "Dubai Municipality and Emaar approvals for 3,500 sq ft luxury boutique retail fit-out.",
+      milestones: createMilestones(GOLDLAND_STAGES, 6),
       daily_logs: [
         {
           id: "log-1",
           date: "2026-11-21",
           author_name: "Shafi (Site Supervisor)",
           author_role: "Site Safety & Supervisor",
-          work_summary: "Conducted site readiness inspection with Emaar facilities team. Verified clear ceiling access for DCD smoke detector sensor testing.",
+          work_summary:
+            "Conducted site readiness inspection with Emaar facilities team. Verified clear ceiling access for DCD smoke detector sensor testing.",
           manpower_count: 8,
-          manpower_breakdown: "4 Gypsum installers, 2 Electricians, 1 Painter, 1 Safety Supervisor",
-          materials_received: "Promat fire-rated boards (40 pcs), LED channel profiles from Al Naboodah",
-          weather_site_condition: "Indoor conditioned environment (23°C), mall night permit active",
+          manpower_breakdown:
+            "4 Gypsum installers, 2 Electricians, 1 Painter, 1 Safety Supervisor",
+          materials_received:
+            "Promat fire-rated boards (40 pcs), LED channel profiles from Al Naboodah",
+          weather_site_condition:
+            "Indoor conditioned environment (23°C), mall night permit active",
           photos_count: 6,
           created_at: "2026-11-21T17:30:00Z",
         },
@@ -89,7 +67,8 @@ export const generateProjects = (db: Db): Project[] => {
           date: "2026-11-20",
           author_name: "Faseela (Permitting Specialist)",
           author_role: "Permitting Lead",
-          work_summary: "Uploaded revised architectural drawings response to DM building inspection portal under application #DM-2026-9941. Booked site inspection for Thursday.",
+          work_summary:
+            "Uploaded revised architectural drawings response to DM building inspection portal under application #DM-2026-9941. Booked site inspection for Thursday.",
           manpower_count: 0,
           weather_site_condition: "Office submission clearance",
           created_at: "2026-11-20T14:15:00Z",
@@ -99,7 +78,8 @@ export const generateProjects = (db: Db): Project[] => {
           date: "2026-11-18",
           author_name: "Shafi (Site Supervisor)",
           author_role: "Site Safety & Supervisor",
-          work_summary: "Framing inspection passed by consultant representative. Subcontractor began secondary HVAC duct insulation.",
+          work_summary:
+            "Framing inspection passed by consultant representative. Subcontractor began secondary HVAC duct insulation.",
           manpower_count: 6,
           manpower_breakdown: "3 HVAC tech, 2 Carpenters, 1 Supervisor",
           materials_received: "Duct acoustic liner 50mm",
@@ -121,7 +101,8 @@ export const generateProjects = (db: Db): Project[] => {
           expiry_date: "2027-04-04",
           file_type: "PDF",
           file_size: "3.2 MB",
-          notes: "Approved with condition of night-time debris haulage through Service Gate 4.",
+          notes:
+            "Approved with condition of night-time debris haulage through Service Gate 4.",
         },
         {
           id: "doc-2",
@@ -135,7 +116,8 @@ export const generateProjects = (db: Db): Project[] => {
           expiry_date: "2027-10-18",
           file_type: "PDF",
           file_size: "5.8 MB",
-          notes: "Sprinkler head relocation approved by DCD Inspector Eng. Mansoor.",
+          notes:
+            "Sprinkler head relocation approved by DCD Inspector Eng. Mansoor.",
         },
         {
           id: "doc-3",
@@ -149,7 +131,8 @@ export const generateProjects = (db: Db): Project[] => {
           expiry_date: "2026-12-31",
           file_type: "PDF",
           file_size: "1.4 MB",
-          notes: "Security deposit of AED 25,000 deposited with Emaar Retail Management.",
+          notes:
+            "Security deposit of AED 25,000 deposited with Emaar Retail Management.",
         },
         {
           id: "doc-4",
@@ -160,7 +143,8 @@ export const generateProjects = (db: Db): Project[] => {
           status: "pending_submission",
           submission_date: "2026-12-05",
           file_type: "PDF",
-          notes: "Scheduled for submission following site final inspection next week.",
+          notes:
+            "Scheduled for submission following site final inspection next week.",
         },
       ],
       team_members: [
@@ -214,13 +198,14 @@ export const generateProjects = (db: Db): Project[] => {
       company_id: db.companies[1]?.id ?? 2,
       engineer_id: 0, // Navas
       status: "in_progress",
-      current_stage: "Authority Comments",
-      progress_percent: 45,
+      current_stage: "Comments Received",
+      progress_percent: 62,
       contract_value: 65000,
       start_date: "2026-10-01",
       target_completion_date: "2026-12-30",
       site_location: "Cluster 4, Business Bay, Dubai",
-      scope_summary: "Dubai Development Authority (DDA) structural review and MEP clearance for 3 floors.",
+      scope_summary:
+        "Dubai Development Authority (DDA) structural review and MEP clearance for 3 floors.",
       milestones: createMilestones(GOLDLAND_STAGES, 3),
       daily_logs: [
         {
@@ -228,7 +213,8 @@ export const generateProjects = (db: Db): Project[] => {
           date: "2026-11-21",
           author_name: "Rasiba (Senior Architect)",
           author_role: "Architectural Lead",
-          work_summary: "Addressed DDA zoning comment regarding staircase egress door swing direction. Structural model updated in Revit.",
+          work_summary:
+            "Addressed DDA zoning comment regarding staircase egress door swing direction. Structural model updated in Revit.",
           manpower_count: 0,
           created_at: "2026-11-21T11:00:00Z",
         },
@@ -282,13 +268,14 @@ export const generateProjects = (db: Db): Project[] => {
       company_id: db.companies[2]?.id ?? 3,
       engineer_id: 7, // Sadiq / Junaid
       status: "in_progress",
-      current_stage: "Technical Execution",
-      progress_percent: 60,
+      current_stage: "Inspection",
+      progress_percent: 88,
       contract_value: 210000,
       start_date: "2026-08-15",
       target_completion_date: "2027-08-15",
       site_location: "Maple 2, Dubai Hills Estate, Dubai",
-      scope_summary: "Complete MEP quarterly preventive maintenance for 24 luxury residential villas.",
+      scope_summary:
+        "Complete MEP quarterly preventive maintenance for 24 luxury residential villas.",
       milestones: createMilestones(ABBADI_STAGES, 5),
       daily_logs: [
         {
@@ -296,10 +283,12 @@ export const generateProjects = (db: Db): Project[] => {
           date: "2026-11-21",
           author_name: "Sadiq (Senior MEP Project Engineer)",
           author_role: "Lead MEP Engineer",
-          work_summary: "Completed quarterly chiller chemical wash and fan coil filter sanitization for Villas 14 through 18. Checked water booster pump pressure transducers.",
+          work_summary:
+            "Completed quarterly chiller chemical wash and fan coil filter sanitization for Villas 14 through 18. Checked water booster pump pressure transducers.",
           manpower_count: 5,
           manpower_breakdown: "3 HVAC technicians, 2 Plumbers",
-          materials_received: "Coil cleaner chemical (5 drums), replacement pressure relief valves",
+          materials_received:
+            "Coil cleaner chemical (5 drums), replacement pressure relief valves",
           weather_site_condition: "Outdoor 31°C, clear sky",
           created_at: "2026-11-21T15:45:00Z",
         },
@@ -352,13 +341,14 @@ export const generateProjects = (db: Db): Project[] => {
       company_id: db.companies[3]?.id ?? 4,
       engineer_id: 10, // Samson / Sadiq
       status: "in_progress",
-      current_stage: "Work Assignment",
-      progress_percent: 40,
+      current_stage: "Approved",
+      progress_percent: 75,
       contract_value: 180000,
       start_date: "2026-10-10",
       target_completion_date: "2027-01-20",
       site_location: "Sector P, Emirates Hills, Dubai",
-      scope_summary: "DEWA 350kW power enhancement, main distribution panel upgrade and smart home cabling.",
+      scope_summary:
+        "DEWA 350kW power enhancement, main distribution panel upgrade and smart home cabling.",
       milestones: createMilestones(ABBADI_STAGES, 4),
       daily_logs: [
         {
@@ -366,7 +356,8 @@ export const generateProjects = (db: Db): Project[] => {
           date: "2026-11-21",
           author_name: "Samson (MEP Project Engineer)",
           author_role: "Electrical Project Engineer",
-          work_summary: "DEWA inspector conducted preliminary site survey for cable trench routing along boundary wall. Ground earthing pit resistance tested at 1.8 ohms.",
+          work_summary:
+            "DEWA inspector conducted preliminary site survey for cable trench routing along boundary wall. Ground earthing pit resistance tested at 1.8 ohms.",
           manpower_count: 4,
           manpower_breakdown: "2 Certified electricians, 2 Cable jointers",
           weather_site_condition: "Sunny, dry soil",
@@ -423,13 +414,14 @@ export const generateProjects = (db: Db): Project[] => {
       company_id: db.companies[4]?.id ?? 5,
       engineer_id: 5, // Asma
       status: "in_progress",
-      current_stage: "Turnkey Execution",
-      progress_percent: 70,
+      current_stage: "Approved",
+      progress_percent: 75,
       contract_value: 550000,
       start_date: "2026-08-01",
       target_completion_date: "2026-12-20",
       site_location: "Sun Cluster, Arabian Ranches III, Dubai",
-      scope_summary: "Turnkey luxury fit-out: marble flooring, custom walnut joinery, smart home automation, luxury kitchen.",
+      scope_summary:
+        "Turnkey luxury fit-out: marble flooring, custom walnut joinery, smart home automation, luxury kitchen.",
       milestones: createMilestones(CASAVERA_STAGES, 5),
       daily_logs: [
         {
@@ -437,10 +429,13 @@ export const generateProjects = (db: Db): Project[] => {
           date: "2026-11-21",
           author_name: "Asma (Interior Designer)",
           author_role: "Lead Designer & Project Lead",
-          work_summary: "Inspected installation of bookmatched Statuario marble slab in formal living room. Approved alignment of hairline brass profiles between tiles.",
+          work_summary:
+            "Inspected installation of bookmatched Statuario marble slab in formal living room. Approved alignment of hairline brass profiles between tiles.",
           manpower_count: 9,
-          manpower_breakdown: "4 Marble craftsmen, 3 Joiners, 1 Electrician, 1 Site Lead",
-          materials_received: "Imported Italian walnut vanity units, Hansgrohe Axor bathroom fixtures",
+          manpower_breakdown:
+            "4 Marble craftsmen, 3 Joiners, 1 Electrician, 1 Site Lead",
+          materials_received:
+            "Imported Italian walnut vanity units, Hansgrohe Axor bathroom fixtures",
           weather_site_condition: "Indoor work, air cooling installed",
           photos_count: 8,
           created_at: "2026-11-21T16:20:00Z",
@@ -450,7 +445,8 @@ export const generateProjects = (db: Db): Project[] => {
           date: "2026-11-19",
           author_name: "Asma (Interior Designer)",
           author_role: "Lead Designer & Project Lead",
-          work_summary: "Client site walk with villa owner. Sign-off received on walk-in wardrobe LED channel lighting temperature (3000K Warm White).",
+          work_summary:
+            "Client site walk with villa owner. Sign-off received on walk-in wardrobe LED channel lighting temperature (3000K Warm White).",
           manpower_count: 7,
           created_at: "2026-11-19T17:00:00Z",
         },
@@ -526,13 +522,14 @@ export const generateProjects = (db: Db): Project[] => {
       company_id: db.companies[5]?.id ?? 6,
       engineer_id: 3, // Abrar / Asma
       status: "in_progress",
-      current_stage: "Client Material Approval",
+      current_stage: "Submitted",
       progress_percent: 50,
       contract_value: 450000,
       start_date: "2026-09-15",
       target_completion_date: "2027-01-30",
       site_location: "Il Primo Tower, Opera District, Downtown Dubai",
-      scope_summary: "Italian marble feature wall, bespoke ceiling details, brass metalwork, and imported Italian furniture.",
+      scope_summary:
+        "Italian marble feature wall, bespoke ceiling details, brass metalwork, and imported Italian furniture.",
       milestones: createMilestones(CASAVERA_STAGES, 4),
       daily_logs: [
         {
@@ -540,7 +537,8 @@ export const generateProjects = (db: Db): Project[] => {
           date: "2026-11-20",
           author_name: "Asma (Interior Designer)",
           author_role: "Lead Designer",
-          work_summary: "Presented physical material samples (Calacatta Viola marble and brushed champagne brass) to VIP client. Samples approved for procurement.",
+          work_summary:
+            "Presented physical material samples (Calacatta Viola marble and brushed champagne brass) to VIP client. Samples approved for procurement.",
           manpower_count: 0,
           created_at: "2026-11-20T16:00:00Z",
         },

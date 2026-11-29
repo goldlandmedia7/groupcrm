@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useGetList, useCreate, useUpdate, useNotify } from "ra-core";
+import { useRealtimeSync, broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import {
   FileText,
   Plus,
@@ -24,7 +25,9 @@ export const QuotesPage = () => {
   const [create] = useCreate();
   const [update] = useUpdate();
 
-  const [companyFilter, setCompanyFilter] = useState<"all" | "goldland" | "abbadi" | "casavera">("all");
+  const [companyFilter, setCompanyFilter] = useState<
+    "all" | "goldland" | "abbadi" | "casavera"
+  >("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -36,12 +39,22 @@ export const QuotesPage = () => {
     sort: { field: "created_at", order: "DESC" },
   });
 
-  const { data: projects = [] } = useGetList<Project>("projects", {
-    pagination: { page: 1, perPage: 50 },
-    sort: { field: "id", order: "ASC" },
+  const { data: projects = [], refetch: refetchProjects } = useGetList<Project>(
+    "projects",
+    {
+      pagination: { page: 1, perPage: 50 },
+      sort: { field: "id", order: "ASC" },
+    },
+  );
+
+  useRealtimeSync(() => {
+    refetch();
+    refetchProjects();
   });
 
-  const handleCreateQuote = async (newQuoteData: Omit<Quotation, "id" | "created_at" | "updated_at">) => {
+  const handleCreateQuote = async (
+    newQuoteData: Omit<Quotation, "id" | "created_at" | "updated_at">,
+  ) => {
     try {
       await create(
         "quotations",
@@ -55,27 +68,36 @@ export const QuotesPage = () => {
         {
           onSuccess: () => {
             notify("Quotation generated successfully", { type: "success" });
+            broadcastCrmMutation("quotations");
             refetch();
           },
-        }
+        },
       );
     } catch {
       notify("Failed to create quotation", { type: "error" });
     }
   };
 
-  const handleStatusChange = async (quote: Quotation, newStatus: Quotation["status"]) => {
+  const handleStatusChange = async (
+    quote: Quotation,
+    newStatus: Quotation["status"],
+  ) => {
     try {
       await update(
         "quotations",
         {
           id: quote.id,
-          data: { ...quote, status: newStatus, updated_at: new Date().toISOString() },
+          data: {
+            ...quote,
+            status: newStatus,
+            updated_at: new Date().toISOString(),
+          },
           previousData: quote,
         },
-        { mutationMode: "optimistic" }
+        { mutationMode: "optimistic" },
       );
       notify(`Quotation marked as ${newStatus}`, { type: "success" });
+      broadcastCrmMutation("quotations");
       refetch();
       if (viewingQuote && viewingQuote.id === quote.id) {
         setViewingQuote({ ...quote, status: newStatus });
@@ -106,7 +128,8 @@ export const QuotesPage = () => {
 
   // Filter quotes
   const filteredQuotes = quotes.filter((q) => {
-    if (companyFilter !== "all" && q.operating_company !== companyFilter) return false;
+    if (companyFilter !== "all" && q.operating_company !== companyFilter)
+      return false;
     if (statusFilter !== "all" && q.status !== statusFilter) return false;
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
@@ -122,19 +145,37 @@ export const QuotesPage = () => {
   // Calculate Metrics
   const totalValue = quotes.reduce((acc, q) => acc + (q.total_amount || 0), 0);
   const approvedQuotes = quotes.filter((q) => q.status === "approved");
-  const approvedValue = approvedQuotes.reduce((acc, q) => acc + (q.total_amount || 0), 0);
+  const approvedValue = approvedQuotes.reduce(
+    (acc, q) => acc + (q.total_amount || 0),
+    0,
+  );
   const totalVAT = quotes.reduce((acc, q) => acc + (q.vat_amount || 0), 0);
   const sentQuotes = quotes.filter((q) => q.status === "sent");
-  const sentValue = sentQuotes.reduce((acc, q) => acc + (q.total_amount || 0), 0);
+  const sentValue = sentQuotes.reduce(
+    (acc, q) => acc + (q.total_amount || 0),
+    0,
+  );
 
   const getCompanyBadge = (comp: string) => {
     switch (comp) {
       case "goldland":
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">GL · Goldland</span>;
+        return (
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+            GL · Goldland
+          </span>
+        );
       case "abbadi":
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">AT · Abbadi Tech</span>;
+        return (
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+            AT · Abbadi Tech
+          </span>
+        );
       case "casavera":
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">CV · Casavera</span>;
+        return (
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+            CV · Casavera
+          </span>
+        );
       default:
         return null;
     }
@@ -144,25 +185,37 @@ export const QuotesPage = () => {
     switch (status) {
       case "approved":
         return (
-          <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20 flex items-center gap-1">
+          <Badge
+            variant="outline"
+            className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20 flex items-center gap-1"
+          >
             <CheckCircle2 className="w-3 h-3" /> Approved
           </Badge>
         );
       case "sent":
         return (
-          <Badge variant="outline" className="text-xs bg-blue-500/10 text-blue-400 border-blue-500/20 flex items-center gap-1">
+          <Badge
+            variant="outline"
+            className="text-xs bg-blue-500/10 text-blue-400 border-blue-500/20 flex items-center gap-1"
+          >
             <Clock className="w-3 h-3" /> Sent to Client
           </Badge>
         );
       case "draft":
         return (
-          <Badge variant="outline" className="text-xs bg-slate-500/10 text-slate-400 border-slate-500/20">
+          <Badge
+            variant="outline"
+            className="text-xs bg-slate-500/10 text-slate-400 border-slate-500/20"
+          >
             Draft
           </Badge>
         );
       case "rejected":
         return (
-          <Badge variant="outline" className="text-xs bg-red-500/10 text-red-500 border-red-500/20">
+          <Badge
+            variant="outline"
+            className="text-xs bg-red-500/10 text-red-500 border-red-500/20"
+          >
             Rejected
           </Badge>
         );
@@ -179,7 +232,8 @@ export const QuotesPage = () => {
             UAE Quotations & BOQ Generator
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Commercial proposals with automated 5% UAE VAT, staged milestones, and 1-click WhatsApp dispatch.
+            Commercial proposals with automated 5% UAE VAT, staged milestones,
+            and 1-click WhatsApp dispatch.
           </p>
         </div>
 
@@ -199,11 +253,14 @@ export const QuotesPage = () => {
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-primary" /> Total Quotes Pipeline
+                <FileText className="w-3.5 h-3.5 text-primary" /> Total Quotes
+                Pipeline
               </span>
               <p className="text-2xl font-black">{formatAED(totalValue)}</p>
             </div>
-            <Badge variant="outline" className="text-xs">{quotes.length} Quotes</Badge>
+            <Badge variant="outline" className="text-xs">
+              {quotes.length} Quotes
+            </Badge>
           </CardContent>
         </Card>
 
@@ -211,11 +268,17 @@ export const QuotesPage = () => {
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Approved Contracts
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />{" "}
+                Approved Contracts
               </span>
-              <p className="text-2xl font-black text-emerald-500">{formatAED(approvedValue)}</p>
+              <p className="text-2xl font-black text-emerald-500">
+                {formatAED(approvedValue)}
+              </p>
             </div>
-            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+            <Badge
+              variant="outline"
+              className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+            >
               {approvedQuotes.length} Won
             </Badge>
           </CardContent>
@@ -225,11 +288,17 @@ export const QuotesPage = () => {
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-amber-500" /> UAE 5% VAT Recorded
+                <Building2 className="w-3.5 h-3.5 text-amber-500" /> UAE 5% VAT
+                Recorded
               </span>
-              <p className="text-2xl font-black text-amber-500">{formatAED(totalVAT)}</p>
+              <p className="text-2xl font-black text-amber-500">
+                {formatAED(totalVAT)}
+              </p>
             </div>
-            <Badge variant="outline" className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/20">
+            <Badge
+              variant="outline"
+              className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/20"
+            >
               Federal Tax
             </Badge>
           </CardContent>
@@ -241,9 +310,14 @@ export const QuotesPage = () => {
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-blue-400" /> In-Flight / Sent
               </span>
-              <p className="text-2xl font-black text-blue-400">{formatAED(sentValue)}</p>
+              <p className="text-2xl font-black text-blue-400">
+                {formatAED(sentValue)}
+              </p>
             </div>
-            <Badge variant="outline" className="text-xs bg-blue-500/10 text-blue-400 border-blue-500/20">
+            <Badge
+              variant="outline"
+              className="text-xs bg-blue-500/10 text-blue-400 border-blue-500/20"
+            >
               {sentQuotes.length} Pending
             </Badge>
           </CardContent>
@@ -255,20 +329,28 @@ export const QuotesPage = () => {
         <div className="flex flex-wrap items-center gap-2">
           {/* Company Filter */}
           <div className="flex items-center gap-1 p-1 bg-muted/40 rounded-xl border border-border text-xs">
-            {(["all", "goldland", "abbadi", "casavera"] as const).map((comp) => (
-              <button
-                key={comp}
-                type="button"
-                onClick={() => setCompanyFilter(comp)}
-                className={`px-3 py-1 font-semibold rounded-lg capitalize transition-colors ${
-                  companyFilter === comp
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {comp === "all" ? "All Entities" : comp === "goldland" ? "Goldland" : comp === "abbadi" ? "Abbadi" : "Casavera"}
-              </button>
-            ))}
+            {(["all", "goldland", "abbadi", "casavera"] as const).map(
+              (comp) => (
+                <button
+                  key={comp}
+                  type="button"
+                  onClick={() => setCompanyFilter(comp)}
+                  className={`px-3 py-1 font-semibold rounded-lg capitalize transition-colors ${
+                    companyFilter === comp
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {comp === "all"
+                    ? "All Entities"
+                    : comp === "goldland"
+                      ? "Goldland"
+                      : comp === "abbadi"
+                        ? "Abbadi"
+                        : "Casavera"}
+                </button>
+              ),
+            )}
           </div>
 
           {/* Status Filter */}
@@ -325,12 +407,17 @@ export const QuotesPage = () => {
                 </div>
 
                 <p className="text-sm font-semibold text-foreground">
-                  {quote.client_name} <span className="font-normal text-muted-foreground">({quote.client_company})</span>
+                  {quote.client_name}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    ({quote.client_company})
+                  </span>
                 </p>
 
                 {quote.project_name && (
                   <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <span className="font-semibold text-foreground/80">Project:</span>
+                    <span className="font-semibold text-foreground/80">
+                      Project:
+                    </span>
                     <span className="truncate">{quote.project_name}</span>
                   </p>
                 )}
@@ -340,9 +427,7 @@ export const QuotesPage = () => {
                     <Calendar className="w-3 h-3" /> Issued: {quote.issue_date}
                   </span>
                   <span>·</span>
-                  <span className="font-mono">
-                    Valid: {quote.valid_until}
-                  </span>
+                  <span className="font-mono">Valid: {quote.valid_until}</span>
                   <span>·</span>
                   <span>{quote.line_items.length} BOQ Line Items</span>
                 </div>
@@ -359,7 +444,8 @@ export const QuotesPage = () => {
                   {formatAED(quote.total_amount)}
                 </span>
                 <span className="text-[10px] text-muted-foreground block">
-                  Subtotal: {formatAED(quote.subtotal)} + VAT: {formatAED(quote.vat_amount)}
+                  Subtotal: {formatAED(quote.subtotal)} + VAT:{" "}
+                  {formatAED(quote.vat_amount)}
                 </span>
               </div>
 

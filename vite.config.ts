@@ -95,7 +95,7 @@ export default defineConfig({
         keepNames: true,
       },
     },
-    sourcemap: true,
+    sourcemap: process.env.NODE_ENV !== "production",
   },
   resolve: {
     preserveSymlinks: true,

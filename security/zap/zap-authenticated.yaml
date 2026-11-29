@@ -1,0 +1,72 @@
+# OWASP ZAP Automation Framework Configuration: Authenticated CRM Scan
+# Reference: https://www.zaproxy.org/docs/automate/automation-framework/
+# Target: Authenticated CRM Routes (My Day, Projects, Leads, Quotes, Portals)
+
+env:
+  contexts:
+    - name: "Group CRM Authenticated App"
+      urls:
+        - "http://localhost:5174/#/my-day"
+        - "http://localhost:5174/#/projects"
+        - "http://localhost:5174/#/leads"
+        - "http://localhost:5174/#/quotes"
+        - "http://localhost:5174/#/invoices"
+        - "http://localhost:5174/#/messages"
+        - "http://localhost:5174/#/portals"
+        - "http://localhost:5174/#/performance"
+      includePaths:
+        - "http://localhost:5174/#/.*"
+      authentication:
+        method: "browser"
+        parameters:
+          loginPageUrl: "http://localhost:5174/#/login"
+          loginPageWait: 3
+        verification:
+          method: "response"
+          pollFrequency: 60
+          pollUnits: "requests"
+          pollUrl: "http://localhost:5174/#/my-day"
+          loggedInRegex: "Good morning|My Day|Sign Out|Navas"
+          loggedOutRegex: "Sign in to your account|Login"
+      users:
+        - name: "synthetic-manager-navas"
+          credentials:
+            username: "navas@casavera.ae"
+            password: "SyntheticTestPassword2026!"
+  parameters:
+    failOnError: false
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+
+  - type: spiderAjax
+    parameters:
+      context: "Group CRM Authenticated App"
+      user: "synthetic-manager-navas"
+      maxDuration: 10
+      maxCrawlDepth: 5
+      browserId: "firefox-headless"
+
+  - type: activeScan
+    parameters:
+      context: "Group CRM Authenticated App"
+      user: "synthetic-manager-navas"
+      policy: "Default Policy"
+      maxRuleDurationInMins: 2
+      maxScanDurationInMins: 15
+      scanHeaders: true
+      injectPluginIdInHeader: true
+      handleAntiCSRFTokens: true
+
+  - type: report
+    parameters:
+      template: "traditional-html"
+      reportDir: "security/reports"
+      reportFile: "zap-authenticated-report.html"
+      reportTitle: "Group CRM Authenticated Scan Report"
+      reportDescription: "Active and passive vulnerability scan of authenticated CRM user journeys."

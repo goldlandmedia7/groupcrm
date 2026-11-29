@@ -10,10 +10,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   ArrowLeft,
   Calendar,
@@ -34,13 +31,18 @@ export const MeetingDetail = () => {
   const { id } = useParams<{ id: string }>();
   const notify = useNotify();
 
-  const { data: meeting, isPending, refetch } = useGetOne<Meeting>("meetings", {
+  const {
+    data: meeting,
+    isPending,
+    error,
+    refetch,
+  } = useGetOne<Meeting>("meetings", {
     id: id!,
   });
 
   const [isCallOpen, setIsCallOpen] = useState(false);
 
-  if (isPending || !meeting) {
+  if (isPending) {
     return (
       <div className="space-y-4">
         <div className="h-8 w-48 bg-muted animate-pulse rounded" />
@@ -49,16 +51,48 @@ export const MeetingDetail = () => {
     );
   }
 
+  if (error || !meeting) {
+    return (
+      <Card className="p-8 text-center space-y-3 max-w-md mx-auto mt-8">
+        <h2 className="text-lg font-semibold">Meeting not found</h2>
+        <p className="text-xs text-muted-foreground">
+          This meeting record does not exist or is no longer available.
+        </p>
+        <Link to="/meetings">
+          <Button variant="outline" size="sm">
+            Back to Meetings
+          </Button>
+        </Link>
+      </Card>
+    );
+  }
+
   const getCompanyLabel = (tenantId: number) => {
     switch (tenantId) {
       case 1:
-        return { name: "Goldland Contracting LLC", code: "GL", color: "bg-amber-500/15 text-amber-500 border-amber-500/30" };
+        return {
+          name: "Goldland Contracting LLC",
+          code: "GL",
+          color: "bg-amber-500/15 text-amber-500 border-amber-500/30",
+        };
       case 2:
-        return { name: "Abbadi Tech Technical Services LLC", code: "AT", color: "bg-blue-500/15 text-blue-500 border-blue-500/30" };
+        return {
+          name: "Abbadi Tech Technical Services LLC",
+          code: "AT",
+          color: "bg-blue-500/15 text-blue-500 border-blue-500/30",
+        };
       case 3:
-        return { name: "Casavera Interiors LLC", code: "CV", color: "bg-emerald-500/15 text-emerald-500 border-emerald-500/30" };
+        return {
+          name: "Casavera Interiors LLC",
+          code: "CV",
+          color: "bg-emerald-500/15 text-emerald-500 border-emerald-500/30",
+        };
       default:
-        return { name: "Group Meeting", code: "GP", color: "bg-slate-500/15 text-slate-500 border-slate-500/30" };
+        return {
+          name: "Group Meeting",
+          code: "GP",
+          color: "bg-slate-500/15 text-slate-500 border-slate-500/30",
+        };
     }
   };
 
@@ -73,7 +107,7 @@ export const MeetingDetail = () => {
 
   const shareOnWhatsApp = () => {
     const text = encodeURIComponent(
-      `Hello, please join our meeting "${meeting.title}" using this secure link: ${guestUrl} (Passcode: ${meeting.join_code})`
+      `Hello, please join our meeting "${meeting.title}" using this secure link: ${guestUrl} (Passcode: ${meeting.join_code})`,
     );
     window.open(`https://wa.me/?text=${text}`, "_blank");
   };
@@ -88,13 +122,19 @@ export const MeetingDetail = () => {
         );
       case "scheduled":
         return (
-          <Badge variant="outline" className="bg-blue-500/10 text-blue-400 border-blue-500/30 text-xs">
+          <Badge
+            variant="outline"
+            className="bg-blue-500/10 text-blue-400 border-blue-500/30 text-xs"
+          >
             Scheduled
           </Badge>
         );
       case "ended":
         return (
-          <Badge variant="outline" className="bg-muted text-muted-foreground text-xs">
+          <Badge
+            variant="outline"
+            className="bg-muted text-muted-foreground text-xs"
+          >
             Ended
           </Badge>
         );
@@ -114,7 +154,9 @@ export const MeetingDetail = () => {
           <ArrowLeft className="h-4 w-4" />
           Back to Meetings
         </Link>
-        <span className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-bold border ${comp.color}`}>
+        <span
+          className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-bold border ${comp.color}`}
+        >
           {comp.name}
         </span>
       </div>
@@ -130,7 +172,9 @@ export const MeetingDetail = () => {
                   Passcode: {meeting.join_code}
                 </span>
               </div>
-              <CardTitle className="text-xl font-bold mt-1">{meeting.title}</CardTitle>
+              <CardTitle className="text-xl font-bold mt-1">
+                {meeting.title}
+              </CardTitle>
               <CardDescription className="text-xs mt-1 max-w-2xl">
                 {meeting.agenda || "No agenda specified."}
               </CardDescription>
@@ -143,7 +187,9 @@ export const MeetingDetail = () => {
                 className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
               >
                 <Video className="h-4 w-4" />
-                {meeting.status === "live" ? "Join Live Call" : "Start Meeting Call"}
+                {meeting.status === "live"
+                  ? "Join Live Call"
+                  : "Start Meeting Call"}
               </Button>
               <Button
                 variant="outline"
@@ -192,7 +238,9 @@ export const MeetingDetail = () => {
             <span className="text-muted-foreground flex items-center gap-1">
               <User className="h-3 w-3" /> Host
             </span>
-            <p className="font-semibold">{meeting.created_by || "Assigned Host"}</p>
+            <p className="font-semibold">
+              {meeting.created_by || "Assigned Host"}
+            </p>
           </div>
 
           <div className="space-y-1">
@@ -200,7 +248,9 @@ export const MeetingDetail = () => {
               <Shield className="h-3 w-3" /> Guest Admission
             </span>
             <p className="font-semibold capitalize">
-              {meeting.guest_access === "waiting_room" ? "Waiting Room (Host approves)" : meeting.guest_access}
+              {meeting.guest_access === "waiting_room"
+                ? "Waiting Room (Host approves)"
+                : meeting.guest_access}
             </p>
           </div>
         </CardContent>
@@ -239,7 +289,11 @@ export const MeetingDetail = () => {
                     <div>
                       <p className="font-semibold text-foreground">{p.name}</p>
                       <p className="text-[10px] text-muted-foreground">
-                        {p.role === "host" ? "Meeting Host" : p.role === "guest" ? `Guest · ${p.guestEmail || "Client"}` : "Internal Attendee"}
+                        {p.role === "host"
+                          ? "Meeting Host"
+                          : p.role === "guest"
+                            ? `Guest · ${p.guestEmail || "Client"}`
+                            : "Internal Attendee"}
                       </p>
                     </div>
                   </div>
@@ -288,7 +342,9 @@ export const MeetingDetail = () => {
                     key={item.id || idx}
                     className="p-2.5 rounded-md bg-muted/30 border border-border/60 space-y-1"
                   >
-                    <p className="font-medium text-foreground">{item.decision}</p>
+                    <p className="font-medium text-foreground">
+                      {item.decision}
+                    </p>
                     {item.assignee && (
                       <span className="text-[10px] text-primary block">
                         Assigned to: {item.assignee}
@@ -298,7 +354,8 @@ export const MeetingDetail = () => {
                 ))
               ) : (
                 <p className="text-xs text-muted-foreground italic text-center py-4">
-                  No action items logged. Start the call to record live decisions.
+                  No action items logged. Start the call to record live
+                  decisions.
                 </p>
               )}
             </CardContent>
@@ -314,7 +371,8 @@ export const MeetingDetail = () => {
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <p className="text-[11px] text-muted-foreground">
-                Clients can join directly from any mobile or desktop browser without installing any software:
+                Clients can join directly from any mobile or desktop browser
+                without installing any software:
               </p>
               <div className="p-2 rounded bg-muted font-mono text-[11px] break-all border">
                 {guestUrl}
@@ -335,8 +393,14 @@ export const MeetingDetail = () => {
 
       {/* In-Call Modal */}
       <Dialog open={isCallOpen} onOpenChange={setIsCallOpen}>
-        <DialogContent className="max-w-4xl p-0 border-0 bg-transparent overflow-hidden">
-          <MeetingPanel meeting={meeting} onEndCall={() => { setIsCallOpen(false); refetch(); }} />
+        <DialogContent className="sm:max-w-5xl w-[95vw] p-0 border-0 bg-transparent shadow-none overflow-hidden">
+          <MeetingPanel
+            meeting={meeting}
+            onEndCall={() => {
+              setIsCallOpen(false);
+              refetch();
+            }}
+          />
         </DialogContent>
       </Dialog>
     </div>

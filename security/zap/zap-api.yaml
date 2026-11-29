@@ -1,0 +1,39 @@
+# OWASP ZAP Automation Framework Configuration: Edge Functions & API Scan
+# Reference: https://www.zaproxy.org/docs/automate/automation-framework/
+# Target: Supabase Edge Functions & REST Endpoints
+
+env:
+  contexts:
+    - name: "Group CRM API Context"
+      urls:
+        - "http://127.0.0.1:54321/functions/v1/"
+      includePaths:
+        - "http://127.0.0.1:54321/functions/v1/.*"
+  parameters:
+    failOnError: false
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: openapi
+    parameters:
+      apiFile: "security/specs/edge-functions-openapi.json"
+      targetUrl: "http://127.0.0.1:54321/functions/v1/"
+      context: "Group CRM API Context"
+
+  - type: activeScan
+    parameters:
+      context: "Group CRM API Context"
+      maxRuleDurationInMins: 3
+      maxScanDurationInMins: 20
+      scanHeaders: true
+      attackStrength: "MEDIUM"
+      alertThreshold: "MEDIUM"
+
+  - type: report
+    parameters:
+      template: "traditional-html"
+      reportDir: "security/reports"
+      reportFile: "zap-api-report.html"
+      reportTitle: "Group CRM Edge Functions API Security Report"
+      reportDescription: "API fuzzing, input injection, authentication bypass, and IDOR testing across edge functions."

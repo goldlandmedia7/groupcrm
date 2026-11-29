@@ -1,0 +1,67 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const FUNCTIONS_DIR = path.resolve(__dirname, "..");
+
+const AUTHENTICATED_EDGE_FUNCTIONS = [
+  "drive-proxy",
+  "email-send",
+  "sms-send",
+  "mfa-setup",
+  "meeting-start",
+  "meeting-token",
+  "meeting-guest-admit",
+  "meeting-detail",
+  "meeting-scheduler",
+  "whatsapp",
+  "users",
+  "update_password",
+];
+
+describe("Edge Function Authentication & Authorization Security Contracts", () => {
+  it.each(AUTHENTICATED_EDGE_FUNCTIONS)(
+    "%s enforces UserMiddleware JWT verification and does not trust spoofable X-User-Id headers",
+    (fnName) => {
+      const filePath = path.join(FUNCTIONS_DIR, fnName, "index.ts");
+      const content = fs.readFileSync(filePath, "utf8");
+
+      expect(content).toContain("UserMiddleware");
+      expect(content).not.toMatch(/headers\.get\(\s*["']X-User-Id["']\s*\)/i);
+      expect(content).not.toMatch(
+        /searchParams\.get\(\s*["']user_id["']\s*\)/i,
+      );
+    },
+  );
+
+  it("whatsapp-webhook verifies X-Hub-Signature-256 HMAC-SHA256 on POST payloads", () => {
+    const filePath = path.join(FUNCTIONS_DIR, "whatsapp-webhook", "index.ts");
+    const content = fs.readFileSync(filePath, "utf8");
+
+    expect(content).toContain("x-hub-signature-256");
+    expect(content).toContain("crypto.subtle.importKey");
+    expect(content).toContain("crypto.subtle.sign");
+    expect(content).toContain("WHATSAPP_APP_SECRET");
+  });
+
+  it("meeting-guest-request uses cryptographic randomness and uniform 404 responses", () => {
+    const filePath = path.join(
+      FUNCTIONS_DIR,
+      "meeting-guest-request",
+      "index.ts",
+    );
+    const content = fs.readFileSync(filePath, "utf8");
+
+    expect(content).toContain("crypto.getRandomValues");
+    expect(content).not.toContain("Math.random()");
+    expect(content).toContain("Meeting unavailable or expired");
+  });
+
+  it("meeting-token signs Jitsi tokens with HS256 JWT instead of Math.random()", () => {
+    const filePath = path.join(FUNCTIONS_DIR, "meeting-token", "index.ts");
+    const content = fs.readFileSync(filePath, "utf8");
+
+    expect(content).toMatch(/SignJWT|mintLiveKitJwt/);
+    expect(content).not.toContain("Math.random()");
+  });
+});

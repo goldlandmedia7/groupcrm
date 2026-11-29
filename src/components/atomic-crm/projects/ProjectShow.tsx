@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useSearchParams } from "react-router";
-import { useGetOne } from "ra-core";
+import { useGetOne, useNotify, useUpdate } from "ra-core";
 import {
   ArrowLeft,
   Calendar,
@@ -29,23 +29,36 @@ import { ProjectTasksTab } from "./ProjectTasksTab";
 import { TeamTab } from "./TeamTab";
 import { DocumentsNOCTab } from "./DocumentsNOCTab";
 import { GanttTimelineTab } from "./GanttTimelineTab";
+import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import type { Project } from "../types";
 
 export const ProjectShow = () => {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  type TabType = "milestones" | "daily_logs" | "tasks" | "gantt" | "team" | "documents";
-  const validTabs: TabType[] = ["milestones", "daily_logs", "tasks", "gantt", "team", "documents"];
+  type TabType =
+    "milestones" | "daily_logs" | "tasks" | "gantt" | "team" | "documents";
+  const validTabs: TabType[] = [
+    "milestones",
+    "daily_logs",
+    "tasks",
+    "gantt",
+    "team",
+    "documents",
+  ];
 
   const initialTab = searchParams.get("tab") as TabType;
   const [activeTab, setActiveTab] = useState<TabType>(
-    validTabs.includes(initialTab) ? initialTab : "milestones"
+    validTabs.includes(initialTab) ? initialTab : "milestones",
   );
 
   useEffect(() => {
     const currentTabParam = searchParams.get("tab") as TabType;
-    if (currentTabParam && validTabs.includes(currentTabParam) && currentTabParam !== activeTab) {
+    if (
+      currentTabParam &&
+      validTabs.includes(currentTabParam) &&
+      currentTabParam !== activeTab
+    ) {
       setActiveTab(currentTabParam);
     }
   }, [searchParams]);
@@ -55,9 +68,58 @@ export const ProjectShow = () => {
     setSearchParams({ tab });
   };
 
-  const { data: project, isPending, refetch } = useGetOne<Project>("projects", {
+  const {
+    data: project,
+    isPending,
+    refetch,
+  } = useGetOne<Project>("projects", {
     id: id!,
   });
+  const [updateProject, { isPending: isUpdatingStage }] = useUpdate<Project>();
+  const notify = useNotify();
+
+  const handleStageChange = async (stageId: string) => {
+    if (!project) return;
+    const targetStage = findProjectStage(stageId);
+    const updatedMilestones = (project.milestones || []).map((m, idx) => ({
+      ...m,
+      completed: idx < targetStage.order - 1 || targetStage.id === "completed",
+    }));
+
+    try {
+      await updateProject(
+        "projects",
+        {
+          id: project.id,
+          data: {
+            current_stage: targetStage.label,
+            progress_percent: targetStage.progressPercent,
+            status:
+              targetStage.id === "completed"
+                ? "completed"
+                : project.status === "completed"
+                  ? "in_progress"
+                  : project.status,
+            milestones: updatedMilestones,
+          },
+          previousData: project,
+        },
+        {
+          onSuccess: () => {
+            notify(`Project stage updated to "${targetStage.label}"`, {
+              type: "success",
+            });
+            refetch();
+          },
+          onError: () => {
+            notify("Failed to update project stage", { type: "error" });
+          },
+        },
+      );
+    } catch {
+      // handled in onError
+    }
+  };
 
   if (isPending || !project) {
     return (
@@ -108,7 +170,8 @@ export const ProjectShow = () => {
 
   const comp = getCompanyLabel(project.tenant_id);
 
-  const completedMilestonesCount = project.milestones?.filter((m) => m.completed).length || 0;
+  const completedMilestonesCount =
+    project.milestones?.filter((m) => m.completed).length || 0;
   const totalMilestonesCount = project.milestones?.length || 0;
   const dailyLogsCount = project.daily_logs?.length || 0;
   const teamMembersCount = project.team_members?.length || 0;
@@ -126,7 +189,9 @@ export const ProjectShow = () => {
           Back to Projects Directory
         </Link>
         <div className="flex items-center gap-2">
-          <span className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-bold border ${comp.color}`}>
+          <span
+            className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-bold border ${comp.color}`}
+          >
             {comp.code} · {comp.name}
           </span>
           <Badge
@@ -163,17 +228,60 @@ export const ProjectShow = () => {
             </div>
           </div>
 
-          {/* Progress bar & Current Milestone */}
-          <div className="pt-2 space-y-1.5">
-            <div className="flex justify-between text-xs">
-              <span className="font-medium text-muted-foreground">
-                Active Permitting / Work Stage:{" "}
-                <strong className="text-foreground">{project.current_stage}</strong>
-              </span>
-              <span className="font-bold text-primary">{project.progress_percent}% Complete</span>
-            </div>
-            <Progress value={project.progress_percent} className="h-2.5" />
-          </div>
+          {/* 8-Stage Project Workflow Stepper & Progress */}
+          {(() => {
+            const currentStageDef = findProjectStage(project.current_stage);
+            return (
+              <div className="pt-2 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-muted-foreground">
+                      Project Stage:
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={`text-xs font-semibold ${currentStageDef.badgeClass}`}
+                    >
+                      {currentStageDef.order}. {currentStageDef.label}
+                    </Badge>
+                    <span className="hidden md:inline text-muted-foreground">
+                      — {currentStageDef.description}
+                    </span>
+                  </div>
+                  <span className="font-bold text-primary tabular-nums">
+                    {project.progress_percent}% Complete
+                  </span>
+                </div>
+
+                <Progress value={project.progress_percent} className="h-2" />
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 pt-1">
+                  {PROJECT_STAGES.map((stage) => {
+                    const isCompleted = stage.order < currentStageDef.order;
+                    const isCurrent = stage.order === currentStageDef.order;
+                    return (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        disabled={isUpdatingStage}
+                        onClick={() => handleStageChange(stage.id)}
+                        title={stage.description}
+                        className={`px-2 py-1.5 rounded-md border text-[11px] font-medium text-start transition-colors cursor-pointer truncate ${
+                          isCurrent
+                            ? "bg-primary text-primary-foreground border-primary font-semibold"
+                            : isCompleted
+                              ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/20"
+                              : "bg-muted/30 text-muted-foreground border-border hover:text-foreground hover:bg-muted/60"
+                        }`}
+                      >
+                        {stage.order}. {stage.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </CardHeader>
 
         {/* Project Meta Info Strip */}
@@ -182,13 +290,18 @@ export const ProjectShow = () => {
             <span className="text-muted-foreground flex items-center gap-1 font-medium">
               <MapPin className="w-3.5 h-3.5 text-primary" /> Site Location
             </span>
-            <p className="font-semibold text-foreground truncate">{project.site_location}</p>
+            <p className="font-semibold text-foreground truncate">
+              {project.site_location}
+            </p>
           </div>
           <div className="space-y-1">
             <span className="text-muted-foreground flex items-center gap-1 font-medium">
-              <Calendar className="w-3.5 h-3.5 text-emerald-500" /> Target Handover
+              <Calendar className="w-3.5 h-3.5 text-emerald-500" /> Target
+              Handover
             </span>
-            <p className="font-semibold text-foreground font-mono">{project.target_completion_date}</p>
+            <p className="font-semibold text-foreground font-mono">
+              {project.target_completion_date}
+            </p>
           </div>
           <div className="space-y-1">
             <span className="text-muted-foreground flex items-center gap-1 font-medium">
@@ -210,9 +323,12 @@ export const ProjectShow = () => {
           </div>
           <div className="space-y-1">
             <span className="text-muted-foreground flex items-center gap-1 font-medium">
-              <ShieldCheck className="w-3.5 h-3.5 text-primary" /> Authority Stage
+              <ShieldCheck className="w-3.5 h-3.5 text-primary" /> Authority
+              Stage
             </span>
-            <p className="font-semibold text-foreground truncate">{project.current_stage}</p>
+            <p className="font-semibold text-foreground truncate">
+              {project.current_stage}
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -331,9 +447,7 @@ export const ProjectShow = () => {
           <DailyLogsTab project={project} onRefresh={refetch} />
         )}
 
-        {activeTab === "tasks" && (
-          <ProjectTasksTab project={project} />
-        )}
+        {activeTab === "tasks" && <ProjectTasksTab project={project} />}
 
         {activeTab === "gantt" && (
           <GanttTimelineTab project={project} onRefresh={refetch} />
