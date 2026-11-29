@@ -78,12 +78,12 @@ export const MessengerPage = () => {
     const end = new Date(now.getTime() + durationMin * 60 * 1000);
     const label = mode === "audio" ? "Voice Call" : "Video Meeting";
 
-    const newMeeting: Partial<Meeting> = {
+      const newMeeting: Partial<Meeting> = {
       title: `${activeConversation?.name || "Team"} — ${label}`,
       tenant_id: tenantId,
       kind: activeConversation?.type === "dm" ? "call" : "instant",
       project_id: activeConversation?.project_id,
-      host_id: currentPersona.id,
+      host_id: authUserId,
       scheduled_start: now.toISOString(),
       scheduled_end: end.toISOString(),
       timezone: "Asia/Dubai",
@@ -111,10 +111,11 @@ export const MessengerPage = () => {
       await create("messages", {
         data: {
           conversation_id: selectedConvId,
-          sender_id: currentPersona.id,
+          tenant_id: activeConversation?.tenant_id,
+          sender_id: authUserId,
           sender_name: currentPersona.fullName || currentPersona.email || "Unknown",
           sender_role: currentPersona.role || "Employee",
-          content: `Started a ${label} (${meetingObj.room_name}). Open Meetings -> #${meetingObj.id} to join.`,
+          body: `Started a ${label} (${meetingObj.room_name}). Open Meetings -> #${meetingObj.id} to join.`,
           created_at: now.toISOString(),
         },
       });
@@ -249,7 +250,7 @@ export const MessengerPage = () => {
       .subscribe();
     }
 
-    const uploadFileToStorage = async (file: File, conversationId: number, tenantId: number | undefined) => {
+    const uploadFileToStorage = async (file: File, conversationId: number, tenantId?: number) => {
       const pathPrefix = tenantId !== undefined && tenantId !== null ? `${tenantId}/` : "";
       const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       const fileExt = file.name.split(".").pop() || "";
@@ -357,6 +358,7 @@ export const MessengerPage = () => {
 
   // Get the Supabase Auth UUID from the session for DB sender_id
   const { data: { session } } = useSupabaseClient();
+  const authUserId = session?.user?.id;
 
   const currentPersona = useMemo(() => {
     if (!identity) return { fullName: "System", role: "Employee", tenant_ids: ["goldland", "abbadi", "casavera"] };
