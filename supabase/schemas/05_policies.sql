@@ -174,10 +174,10 @@ create policy "Enable read access for tenant members" on public.messages for sel
 create policy "Enable insert for admin or approved member" on public.messages for insert to authenticated with check (
     public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = messages.tenant_id and ucm.status = 'active')
 );
-create policy "Enable update for admin or approved member" on public.messages for update to authenticated using (
-    public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = messages.tenant_id and ucm.status = 'active')
+create policy "Enable update for conversation members or admin" on public.messages for update to authenticated using (
+    public.is_admin_scope('organization') or exists (select 1 from public.conversation_members ucm where ucm.user_id = auth.uid() and ucm.conversation_id = messages.conversation_id and ucm.status = 'active')
 ) with check (
-    public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = messages.tenant_id and ucm.status = 'active')
+    public.is_admin_scope('organization') or exists (select 1 from public.conversation_members ucm where ucm.user_id = auth.uid() and ucm.conversation_id = messages.conversation_id and ucm.status = 'active')
 );
 create policy "Enable delete for admin or approved member" on public.messages for delete to authenticated using (
     public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = messages.tenant_id and ucm.status = 'active')
@@ -260,33 +260,28 @@ create policy "Enable delete for admin or approved member" on public.conversatio
     public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = conversations.tenant_id and ucm.status = 'active')
 );
 
--- Conversation members (tenant-aware, admin can manage members)
+-- Conversation members (admin can manage members; members can read their own membership)
 create policy "Enable read access for conversation members" on public.conversation_members for select to authenticated using (
     exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
+    or auth.uid() in (select user_id from public.conversation_members where conversation_id = conversation_id)
 );
-create policy "Enable insert for participant" on public.conversation_members for insert to authenticated with check (
-    exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
-);
-create policy "Enable update for admin or member" on public.conversation_members for update to authenticated using (
-    public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
-);
-create policy "Enable delete for admin or member" on public.conversation_members for delete to authenticated using (
-    public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
-);
+create policy "Enable insert for administrator only" on public.conversation_members for insert to authenticated with check (public.is_admin_scope('organization'));
+create policy "Enable update for administrator only" on public.conversation_members for update to authenticated using (public.is_admin_scope('organization'));
+create policy "Enable delete for administrator only" on public.conversation_members for delete to authenticated using (public.is_admin_scope('organization'));
 
--- Messages (tenant-aware)
-create policy "Enable read access for tenant members" on public.messages for select to authenticated using (
-    exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
+-- Messages (conversation-member aware, tenant-isolated)
+create policy "Enable read access for conversation members" on public.messages for select to authenticated using (
+    exists (select 1 from public.conversation_members ucm where ucm.user_id = auth.uid() and ucm.conversation_id = messages.conversation_id and ucm.status = 'active')
     or public.is_admin_scope('organization')
 );
-create policy "Enable insert for admin or approved member" on public.messages for insert to authenticated with check (
-    public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
+create policy "Enable insert for conversation members or admin" on public.messages for insert to authenticated with check (
+    public.is_admin_scope('organization') or exists (select 1 from public.conversation_members ucm where ucm.user_id = auth.uid() and ucm.conversation_id = messages.conversation_id and ucm.status = 'active')
 );
 create policy "Enable update for admin or approved member" on public.messages for update to authenticated using (
     public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
 );
-create policy "Enable delete for admin or approved member" on public.messages for delete to authenticated using (
-    public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
+create policy "Enable delete for conversation members or admin" on public.messages for delete to authenticated using (
+    public.is_admin_scope('organization') or exists (select 1 from public.conversation_members ucm where ucm.user_id = auth.uid() and ucm.conversation_id = messages.conversation_id and ucm.status = 'active')
 );
 
 -- Message links
