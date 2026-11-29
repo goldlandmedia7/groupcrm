@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useGetList, useCreate, useNotify, useGetIdentity } from "ra-core";
 import {
@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
-import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
+import { getSupabaseClient, ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/supabase/supabase";
 import { NewChannelModal } from "./NewChannelModal";
 import { AttachProjectModal } from "./AttachProjectModal";
 import { MeetingPanel } from "../meetings/MeetingPanel";
@@ -55,7 +55,10 @@ export const MessengerPage = () => {
     file_name: string;
     file_type: string;
     file_size: string;
+    file_path: string;
+    file_url: string;
   } | null>(null);
+  const [fileInputRef, setFileInputRef] = useRef<HTMLInputElement>(null);
   const [activeCall, setActiveCall] = useState<{
     meeting: Meeting;
     mode: "audio" | "video";
@@ -155,18 +158,49 @@ export const MessengerPage = () => {
     if (serverMessages.length > 0) setLocalMessages(serverMessages);
   }, [serverMessages]);
 
-  // Real-time synchronization via Supabase Realtime
+  // Real-time synchronization via Supabase Realtime (v2 postgres_changes)
   useEffect(() => {
     const supabase = getSupabaseClient();
     const conversationId = selectedConvId;
 
     // Subscribe to new messages in the selected conversation
     const messageChannel = supabase
-      .from("messages")
+      .channel(`messages-${conversationId}`)
       .on(
-        "*",
-        { event: "*", filter: "conversation_id=eq." + conversationId },
-        (_payload) => {
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: "conversation_id=eq." + conversationId,
+        },
+        (payload) => {
+          refetchMessages();
+          refetchConversations();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "messages",
+          filter: "conversation_id=eq." + conversationId,
+        },
+        (payload) => {
+          refetchMessages();
+          refetchConversations();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "messages",
+          filter: "conversation_id=eq." + conversationId,
+        },
+        (payload) => {
           refetchMessages();
           refetchConversations();
         }
@@ -175,21 +209,94 @@ export const MessengerPage = () => {
 
     // Subscribe to conversation updates
     const conversationChannel = supabase
-      .from("conversations")
+      .channel(`conversations-${conversationId}`)
       .on(
-        "*",
-        { event: "*", filter: "id=eq." + conversationId },
-        (_payload) => {
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "conversations",
+          filter: "id=eq." + conversationId,
+        },
+        (payload) => {
+          refetchConversations();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "conversations",
+          filter: "id=eq." + conversationId,
+        },
+        (payload) => {
+          refetchConversations();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "conversations",
+          filter: "id=eq." + conversationId,
+        },
+        (payload) => {
           refetchConversations();
         }
       )
       .subscribe();
+    }
 
-    return () => {
-      supabase.removeChannel(messageChannel);
-      supabase.removeChannel(conversationChannel);
+    const uploadFileToStorage = async (file: File, conversationId: number, tenantId: number | undefined) => {
+      const pathPrefix = tenantId !== undefined && tenantId !== null ? `${tenantId}/` : "";
+      const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const fileExt = file.name.split(".").pop() || "";
+      const fileName = `${uniqueId}.${fileExt}`;
+      const filePath = `${pathPrefix}${fileName}`;
+
+      try {
+        const { error: uploadError } = await supabase.storage
+          .from(ATTACHMENTS_BUCKET)
+          .upload(filePath, file);
+
+        if (uploadError) {
+          console.error("Storage upload error", uploadError);
+          notify("Failed to upload attachment", { type: "error" });
+          return null;
+        }
+
+        const { data: signedUrlData, error: signedError } = supabase.storage
+          .from(ATTACHMENTS_BUCKET)
+          .createSignedUrl(`${pathPrefix}${fileName}`, 60);
+
+        if (signedError) {
+          console.error("Signed URL error", signedError);
+          notify("Failed to generate signed URL", { type: "error" });
+          return null;
+        }
+
+        const fileUrl = signedUrlData?.signedUrl || "";
+        if (!fileUrl) {
+          notify("Failed to get attachment URL", { type: "error" });
+          return null;
+        }
+
+        return {
+          file_name: file.name,
+          file_type: file.type,
+          file_size: `${(file.size / 1024 / 1024).toFixed(1)} MB`,
+          file_path: filePath,
+          file_url: fileUrl,
+        };
+      } catch (err) {
+        console.error("Attachment upload failed", err);
+        notify("Attachment upload failed", { type: "error" });
+        return null;
+      }
     };
-  }, [selectedConvId, refetchMessages, refetchConversations]);
+  }, [supabase, ATTACHMENTS_BUCKET, getSupabaseClient, identity]);
 
   useEffect(() => {
     const cParam = Number(searchParams.get("c"));
@@ -247,8 +354,12 @@ export const MessengerPage = () => {
 
   // Current logged in persona from Supabase auth
   const { identity } = useGetIdentity();
+
+  // Get the Supabase Auth UUID from the session for DB sender_id
+  const { data: { session } } = useSupabaseClient();
+
   const currentPersona = useMemo(() => {
-    if (!identity) return { id: 0, fullName: "Navas", avatar: "", email: "", role: "Administrator", title: "Managing Director", tenants: ["goldland", "abbadi", "casavera"] };
+    if (!identity) return { fullName: "System", role: "Employee", tenant_ids: ["goldland", "abbadi", "casavera"] };
     const sale = identity as any;
     return {
       id: sale.id,
@@ -260,6 +371,8 @@ export const MessengerPage = () => {
       tenants: sale.tenants || ["goldland", "abbadi", "casavera"],
     };
   }, [identity]);
+
+  const authUserId = session?.user?.id;
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -281,12 +394,18 @@ export const MessengerPage = () => {
       linkedProjRef = activeConversation.project_name;
     }
 
+    // Fail fast if no authenticated user — never send with a dummy ID
+    if (!authUserId) {
+      notify("Authentication required to send messages", { type: "error" });
+      return;
+    }
+
     const newMessage: Message = {
       id: Date.now(),
       conversation_id: selectedConvId,
       tenant_id: activeConversation?.tenant_id,
-      sender_id: currentPersona.id,
-      sender_name: currentPersona.fullName || currentPersona.email || "Unknown",
+      sender_id: authUserId,
+      sender_name: currentPersona.fullName || "Unknown",
       sender_role: currentPersona.role || "Employee",
       body: inputText.trim(),
       reactions: [],
@@ -295,7 +414,7 @@ export const MessengerPage = () => {
             {
               file_name: stagedAttachment.file_name,
               file_type: stagedAttachment.file_type,
-              file_url: "#",
+              file_url: stagedAttachment.file_url,
               file_size: stagedAttachment.file_size,
             },
           ]
@@ -356,7 +475,7 @@ export const MessengerPage = () => {
     }
   };
 
-  const toggleReaction = (messageId: number, emoji: string) => {
+  const toggleReaction = async (messageId: number, emoji: string) => {
     setLocalMessages((prev) =>
       prev.map((msg) => {
         if (msg.id !== messageId) return msg;
@@ -381,6 +500,7 @@ export const MessengerPage = () => {
               )
               .filter((r) => r.count > 0);
           } else {
+            // User hasn't reacted yet, add their reaction
             updatedReactions = existingReactions.map((r) =>
               r.emoji === emoji
                 ? {
@@ -401,6 +521,19 @@ export const MessengerPage = () => {
         return { ...msg, reactions: updatedReactions };
       }),
     );
+
+    // Persist reaction to Supabase DB
+    try {
+      await getSupabaseClient()
+        .from("messages")
+        .update({
+          reactions: updatedReactions,
+        })
+        .eq("id", messageId);
+    } catch (err) {
+      console.error("Failed to persist reaction", err);
+      // Local state already updated; sync will catch up via Realtime
+    }
   };
 
   const getCompanyBadge = (comp?: string) => {
@@ -961,26 +1094,32 @@ export const MessengerPage = () => {
                     Link Project
                   </Button>
 
-                  {/* Attach Document mock */}
+                  {/* Attach Document */}
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      setStagedAttachment({
-                        file_name: "Inspection_Remedy_Notice_Rev1.pdf",
-                        file_type: "application/pdf",
-                        file_size: "1.8 MB",
-                      });
-                      notify("Attached Inspection_Remedy_Notice_Rev1.pdf", {
-                        type: "info",
-                      });
-                    }}
+                    onClick={() => setFileInputRef?.current?.click()}
                     className="h-7 text-xs flex items-center gap-1 text-muted-foreground hover:text-foreground"
                   >
                     <Paperclip className="w-3.5 h-3.5" />
                     Attach File
                   </Button>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target?.files?.[0];
+                      if (!file) return;
+                      const uploadResult = uploadFileToStorage(file, selectedConvId, activeConversation?.tenant_id);
+                      if (uploadResult) {
+                        setStagedAttachment(uploadResult);
+                        notify(`Attached ${uploadResult.file_name}`, { type: "info" });
+                      }
+                      e.target.value = "";
+                    }}
+                  />
                 </div>
 
                 <span className="text-[11px] text-muted-foreground">
