@@ -38,7 +38,7 @@ import { SignupPage } from "../login/SignupPage";
 import { ConfirmationRequired } from "../login/ConfirmationRequired";
 import { ImportPage } from "../misc/ImportPage";
 import { ChangelogPage } from "../misc/ChangelogPage";
-import { TenantProvider } from "@/hooks/useTenant";
+
 import {
   getAuthProvider as defaultAuthProviderBuilder,
   getDataProvider as defaultDataProviderBuilder,
@@ -193,7 +193,6 @@ export const CRM = ({
   const ResponsiveAdmin = isMobile ? MobileAdmin : DesktopAdmin;
 
   return (
-    <TenantProvider>
       <ResponsiveAdmin
         dataProvider={dataProvider}
         authProvider={wrappedAuthProvider}
@@ -204,7 +203,6 @@ export const CRM = ({
         disableTelemetry
         {...rest}
       />
-    </TenantProvider>
   );
 };
 

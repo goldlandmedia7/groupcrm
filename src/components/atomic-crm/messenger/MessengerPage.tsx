@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useGetList, useCreate, useNotify } from "ra-core";
+import { useGetList, useCreate, useNotify, useGetIdentity } from "ra-core";
 import {
   Hash,
   Send,
@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
-import { TEAM_MEMBERS } from "../providers/fakerest/dataGenerator/sales";
+import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { NewChannelModal } from "./NewChannelModal";
 import { AttachProjectModal } from "./AttachProjectModal";
 import { MeetingPanel } from "../meetings/MeetingPanel";
@@ -89,7 +89,7 @@ export const MessengerPage = () => {
       join_code: code,
       guest_access: "waiting_room",
       max_guests: 20,
-      created_by: `${currentPersona.first_name} ${currentPersona.last_name}`,
+      created_by: currentPersona.fullName || currentPersona.email || "Unknown",
       created_at: now.toISOString(),
       updated_at: now.toISOString(),
     };
@@ -109,10 +109,8 @@ export const MessengerPage = () => {
         data: {
           conversation_id: selectedConvId,
           sender_id: currentPersona.id,
-          sender_name: `${currentPersona.first_name} ${currentPersona.last_name}`,
-          sender_role:
-            currentPersona.job_title ||
-            (currentPersona.administrator ? "Administrator" : "Team Member"),
+          sender_name: currentPersona.fullName || currentPersona.email || "Unknown",
+          sender_role: currentPersona.role || "Employee",
           content: `Started a ${label} (${meetingObj.room_name}). Open Meetings -> #${meetingObj.id} to join.`,
           created_at: now.toISOString(),
         },
@@ -157,21 +155,41 @@ export const MessengerPage = () => {
     if (serverMessages.length > 0) setLocalMessages(serverMessages);
   }, [serverMessages]);
 
-  // Real-time synchronization for messages and conversations
+  // Real-time synchronization via Supabase Realtime
   useEffect(() => {
-    const handleMessageSync = () => {
-      refetchMessages();
-      refetchConversations();
-    };
-    window.addEventListener("group-crm:message-sent", handleMessageSync);
-    window.addEventListener("group-crm:mutation", handleMessageSync);
-    const interval = setInterval(handleMessageSync, 4000);
+    const supabase = getSupabaseClient();
+    const conversationId = selectedConvId;
+
+    // Subscribe to new messages in the selected conversation
+    const messageChannel = supabase
+      .from("messages")
+      .on(
+        "*",
+        { event: "*", filter: "conversation_id=eq." + conversationId },
+        (_payload) => {
+          refetchMessages();
+          refetchConversations();
+        }
+      )
+      .subscribe();
+
+    // Subscribe to conversation updates
+    const conversationChannel = supabase
+      .from("conversations")
+      .on(
+        "*",
+        { event: "*", filter: "id=eq." + conversationId },
+        (_payload) => {
+          refetchConversations();
+        }
+      )
+      .subscribe();
+
     return () => {
-      window.removeEventListener("group-crm:message-sent", handleMessageSync);
-      window.removeEventListener("group-crm:mutation", handleMessageSync);
-      clearInterval(interval);
+      supabase.removeChannel(messageChannel);
+      supabase.removeChannel(conversationChannel);
     };
-  }, [refetchMessages, refetchConversations]);
+  }, [selectedConvId, refetchMessages, refetchConversations]);
 
   useEffect(() => {
     const cParam = Number(searchParams.get("c"));
@@ -227,10 +245,21 @@ export const MessengerPage = () => {
   );
   const dmChatsList = filteredConversations.filter((c) => c.type === "dm");
 
-  // Current logged in persona (default to Navas)
-  const currentUserId = 0;
-  const currentPersona =
-    TEAM_MEMBERS.find((m) => m.id === currentUserId) || TEAM_MEMBERS[0];
+  // Current logged in persona from Supabase auth
+  const { identity } = useGetIdentity();
+  const currentPersona = useMemo(() => {
+    if (!identity) return { id: 0, fullName: "Navas", avatar: "", email: "", role: "Administrator", title: "Managing Director", tenants: ["goldland", "abbadi", "casavera"] };
+    const sale = identity as any;
+    return {
+      id: sale.id,
+      fullName: sale.fullName || `${sale.first_name} ${sale.last_name}`,
+      avatar: sale.avatar,
+      email: sale.email,
+      role: sale.role || (sale.administrator ? "Administrator" : "Employee"),
+      title: sale.title || sale.department || "",
+      tenants: sale.tenants || ["goldland", "abbadi", "casavera"],
+    };
+  }, [identity]);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -255,9 +284,10 @@ export const MessengerPage = () => {
     const newMessage: Message = {
       id: Date.now(),
       conversation_id: selectedConvId,
+      tenant_id: activeConversation?.tenant_id,
       sender_id: currentPersona.id,
-      sender_name: currentPersona.first_name,
-      sender_role: currentPersona.job_title || "Team Lead",
+      sender_name: currentPersona.fullName || currentPersona.email || "Unknown",
+      sender_role: currentPersona.role || "Employee",
       body: inputText.trim(),
       reactions: [],
       attachments: stagedAttachment
@@ -956,7 +986,7 @@ export const MessengerPage = () => {
                 <span className="text-[11px] text-muted-foreground">
                   Posting as{" "}
                   <strong>
-                    {currentPersona.first_name} {currentPersona.last_name}
+                    {currentPersona.fullName || currentPersona.email || "Unknown"}
                   </strong>
                 </span>
               </div>
