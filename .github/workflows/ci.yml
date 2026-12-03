@@ -1,0 +1,142 @@
+name: CI Validation
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+  push:
+    branches:
+      - develop
+      - main
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  lint-and-typecheck:
+    name: Lint, Format & Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ !github.event.pull_request.draft || github.event_name == 'push' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Check Prettier formatting
+        run: npm run prettier
+
+      - name: Run TypeScript typecheck
+        run: npx tsc --noEmit
+
+  test-suite:
+    name: Unit, RLS & Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ !github.event.pull_request.draft || github.event_name == 'push' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify RLS policy coverage
+        run: node scripts/check-rls.mjs
+
+      - name: Run Supabase Edge Function unit tests
+        run: CI=1 npm run test:unit:functions -- --run
+
+      - name: Install Playwright Chromium for app tests
+        run: npx playwright install chromium-headless-shell 1>/dev/null
+
+      - name: Run Frontend app tests
+        run: CI=1 npm run test:unit:app -- --run
+
+  security-and-config:
+    name: Security Audit & Config Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ !github.event.pull_request.draft || github.event_name == 'push' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check high/critical dependency vulnerabilities
+        run: npm audit --audit-level=high
+
+      - name: Verify no client-side secrets in tracked env examples
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -E '^\.env(\.local|\.production)?$'; then
+            echo "::error::Tracked .env file found in Git!"
+            exit 1
+          fi
+          echo "Environment file hygiene passed."
+
+  build-validation:
+    name: Frontend Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [lint-and-typecheck, test-suite, security-and-config]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Verify production bundle contains no LiveKit secret
+        run: |
+          set -euo pipefail
+          if [ -n "${LIVEKIT_API_SECRET:-}" ] && grep -rn "$LIVEKIT_API_SECRET" dist/; then
+            echo "::error::LIVEKIT_API_SECRET leaked into dist/"
+            exit 1
+          fi
+          echo "Bundle security check passed."

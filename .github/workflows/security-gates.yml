@@ -38,6 +38,10 @@ jobs:
         id: lint
         run: npm run lint
 
+      - name: RLS coverage gate
+        id: rls_gate
+        run: node scripts/check-rls.mjs
+
       - name: Run Unit Tests
         id: unit_tests
         run: npm run test:unit:functions

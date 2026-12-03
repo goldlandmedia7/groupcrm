@@ -1,0 +1,257 @@
+name: Production Promotion
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Exact Git commit SHA (on main) to promote to Production"
+        required: true
+        type: string
+      release_note:
+        description: "Release summary or ticket reference"
+        required: false
+        default: "Promoted from QA"
+        type: string
+      emergency_hotfix:
+        description: "Bypass QA deploy check ONLY for critical hotfix (CI must still pass)"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  deployments: write
+  actions: read
+
+jobs:
+  verify-promotion:
+    name: Verify QA & Main Ancestor Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      verified_sha: ${{ steps.verify.outputs.verified_sha }}
+      short_sha: ${{ steps.verify.outputs.short_sha }}
+      qa_run_url: ${{ steps.verify.outputs.qa_run_url }}
+
+    steps:
+      - name: Checkout repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify commit is on main and passed QA
+        id: verify
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+          EMERGENCY_HOTFIX: ${{ inputs.emergency_hotfix }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          FULL_SHA=$(git rev-parse "${TARGET_SHA}^{commit}")
+
+          if ! git merge-base --is-ancestor "$FULL_SHA" origin/main; then
+            echo "::error::Commit $FULL_SHA is NOT on origin/main. Untested feature branches cannot be promoted to Production."
+            exit 1
+          fi
+
+          if [ "$EMERGENCY_HOTFIX" != "true" ]; then
+            QA_RUN_URL=$(gh api "repos/${REPO}/actions/workflows/qa-deploy.yml/runs?head_sha=${FULL_SHA}&status=completed" \
+              --jq '[.workflow_runs[] | select(.conclusion == "success")][0].html_url // ""')
+            if [ -z "$QA_RUN_URL" ]; then
+              echo "::error::Commit $FULL_SHA has no successful QA Deployment (qa-deploy.yml) run. Deploy and validate on QA first."
+              exit 1
+            fi
+            echo "Verified QA Deployment: $QA_RUN_URL"
+            echo "qa_run_url=$QA_RUN_URL" >> "$GITHUB_OUTPUT"
+          else
+            CI_RUN_URL=$(gh api "repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${FULL_SHA}&status=completed" \
+              --jq '[.workflow_runs[] | select(.conclusion == "success")][0].html_url // ""')
+            if [ -z "$CI_RUN_URL" ]; then
+              echo "::error::Emergency hotfix $FULL_SHA has no passing CI run (ci.yml)."
+              exit 1
+            fi
+            echo "qa_run_url=Emergency hotfix (CI verified: $CI_RUN_URL)" >> "$GITHUB_OUTPUT"
+          fi
+
+          SHORT_SHA=$(git rev-parse --short "$FULL_SHA")
+          echo "verified_sha=$FULL_SHA" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+
+  deploy-production:
+    name: Deploy to Production (Requires Reviewer Approval)
+    needs: [verify-promotion]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.PROD_APP_URL || 'https://groupcrm.goldlandcontracting.ae' }}
+
+    env:
+      VITE_SUPABASE_URL: ${{ vars.PROD_SUPABASE_URL || secrets.PROD_SUPABASE_URL }}
+      VITE_SB_PUBLISHABLE_KEY: ${{ vars.PROD_SB_PUBLISHABLE_KEY || secrets.PROD_SB_PUBLISHABLE_KEY }}
+      VITE_INBOUND_EMAIL: ${{ vars.PROD_INBOUND_EMAIL }}
+      VITE_ATTACHMENTS_BUCKET: ${{ vars.PROD_ATTACHMENTS_BUCKET || 'attachments' }}
+      VITE_IS_DEMO: "false"
+      IS_PROD_SUPABASE_CONFIGURED: ${{ (secrets.PROD_SUPABASE_ACCESS_TOKEN && secrets.PROD_SUPABASE_DB_PASSWORD && secrets.PROD_SUPABASE_PROJECT_ID && (vars.PROD_SUPABASE_URL || secrets.PROD_SUPABASE_URL) && (vars.PROD_SB_PUBLISHABLE_KEY || secrets.PROD_SB_PUBLISHABLE_KEY)) && 'true' || '' }}
+
+    steps:
+      - name: Checkout verified commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify-promotion.outputs.verified_sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Production environment configuration
+        run: |
+          set -euo pipefail
+          if [ -z "${VITE_SUPABASE_URL:-}" ] || [ -z "${VITE_SB_PUBLISHABLE_KEY:-}" ]; then
+            echo "::error::PROD_SUPABASE_URL and PROD_SB_PUBLISHABLE_KEY must be configured in the 'production' GitHub Environment."
+            exit 1
+          fi
+
+      - name: Build Production frontend bundle
+        run: npm run build
+
+      - name: Add Production custom domain CNAME if configured
+        if: ${{ vars.PROD_CNAME != '' }}
+        env:
+          PROD_CNAME: ${{ vars.PROD_CNAME }}
+        run: echo "$PROD_CNAME" > dist/CNAME
+
+      - name: Upload immutable Production build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-dist-${{ needs.verify-promotion.outputs.verified_sha }}
+          path: dist/
+          retention-days: 90
+
+      - name: Link Production Supabase project
+        if: ${{ env.IS_PROD_SUPABASE_CONFIGURED }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.PROD_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.PROD_SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.PROD_SUPABASE_PROJECT_ID }}
+        run: npx supabase link --project-ref "$SUPABASE_PROJECT_ID"
+
+      - name: Push backward-compatible migrations to Production
+        if: ${{ env.IS_PROD_SUPABASE_CONFIGURED }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.PROD_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.PROD_SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.PROD_SUPABASE_PROJECT_ID }}
+        run: npx supabase db push
+
+      - name: Sync Production Edge Function secrets (LiveKit & Postmark)
+        if: ${{ env.IS_PROD_SUPABASE_CONFIGURED }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.PROD_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.PROD_SUPABASE_PROJECT_ID }}
+          LIVEKIT_URL: ${{ secrets.PROD_LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.PROD_LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.PROD_LIVEKIT_API_SECRET }}
+          POSTMARK_WEBHOOK_USER: ${{ secrets.PROD_POSTMARK_WEBHOOK_USER }}
+          POSTMARK_WEBHOOK_PASSWORD: ${{ secrets.PROD_POSTMARK_WEBHOOK_PASSWORD }}
+          POSTMARK_WEBHOOK_AUTHORIZED_IPS: ${{ secrets.PROD_POSTMARK_WEBHOOK_AUTHORIZED_IPS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${LIVEKIT_URL:-}" ] && [ -n "${LIVEKIT_API_KEY:-}" ] && [ -n "${LIVEKIT_API_SECRET:-}" ]; then
+            npx supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" \
+              "LIVEKIT_URL=$LIVEKIT_URL" \
+              "LIVEKIT_API_KEY=$LIVEKIT_API_KEY" \
+              "LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET"
+          fi
+          if [ -n "${POSTMARK_WEBHOOK_USER:-}" ] && [ -n "${POSTMARK_WEBHOOK_PASSWORD:-}" ]; then
+            npx supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" \
+              "POSTMARK_WEBHOOK_USER=$POSTMARK_WEBHOOK_USER" \
+              "POSTMARK_WEBHOOK_PASSWORD=$POSTMARK_WEBHOOK_PASSWORD" \
+              "POSTMARK_WEBHOOK_AUTHORIZED_IPS=${POSTMARK_WEBHOOK_AUTHORIZED_IPS:-}"
+          fi
+
+      - name: Deploy Production Supabase Edge Functions
+        if: ${{ env.IS_PROD_SUPABASE_CONFIGURED }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.PROD_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.PROD_SUPABASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          npx supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID"
+          for pub_fn in health meeting-guest-request meeting-guest-token postmark whatsapp-webhook; do
+            if [ -d "supabase/functions/$pub_fn" ]; then
+              npx supabase functions deploy "$pub_fn" --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+            fi
+          done
+
+      - name: Configure Git for Production hosting & release tag
+        env:
+          PROD_DEPLOY_REMOTE: https://git:${{ secrets.PROD_DEPLOY_TOKEN || secrets.GITHUB_TOKEN }}@github.com/${{ vars.PROD_DEPLOY_REPOSITORY || github.repository }}
+          VERIFIED_SHA: ${{ needs.verify-promotion.outputs.verified_sha }}
+          SHORT_SHA: ${{ needs.verify-promotion.outputs.short_sha }}
+          RELEASE_NOTE: ${{ inputs.release_note }}
+        run: |
+          git remote add prod-origin "$PROD_DEPLOY_REMOTE"
+          git config --global user.email support+actions@github.com
+          git config --global user.name github-actions-bot
+          TAG_NAME="prod-v$(date -u +%Y%m%d-%H%M)-${SHORT_SHA}"
+          git tag -a "$TAG_NAME" "$VERIFIED_SHA" -m "Production release: $RELEASE_NOTE"
+          git push prod-origin "$TAG_NAME" || true
+          echo "RELEASE_TAG=$TAG_NAME" >> "$GITHUB_ENV"
+
+      - name: Deploy Production frontend to GitHub Pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.PROD_DEPLOY_TOKEN || secrets.GITHUB_TOKEN }}
+        run: npx gh-pages --remote prod-origin -d dist -b ${{ vars.PROD_DEPLOY_BRANCH || 'gh-pages' }}
+
+      - name: Post-deploy Production health checks
+        env:
+          PROD_URL: ${{ vars.PROD_APP_URL || '' }}
+          PROD_SB_URL: ${{ vars.PROD_SUPABASE_URL || secrets.PROD_SUPABASE_URL }}
+          PROD_SB_KEY: ${{ vars.PROD_SB_PUBLISHABLE_KEY || secrets.PROD_SB_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          REST_CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $PROD_SB_KEY" "$PROD_SB_URL/rest/v1/")
+          echo "Production Supabase REST HTTP: $REST_CODE"
+          test "$REST_CODE" -lt 500
+
+          FN_CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $PROD_SB_KEY" "$PROD_SB_URL/functions/v1/health")
+          echo "Production Edge Function /health HTTP: $FN_CODE"
+          test "$FN_CODE" -eq 200
+
+          if [ -n "$PROD_URL" ]; then
+            FE_CODE=$(curl -s -L -o /dev/null -w "%{http_code}" "$PROD_URL")
+            echo "Production Frontend HTTP: $FE_CODE"
+            test "$FE_CODE" -eq 200
+          fi
+
+      - name: Publish Production Deployment Report
+        if: always()
+        env:
+          PROD_URL: ${{ vars.PROD_APP_URL || 'Not configured (set PROD_APP_URL)' }}
+        run: |
+          {
+            echo "## Production Deployment Report"
+            echo "- **Environment**: \`production\`"
+            echo "- **Promoted Commit**: \`${{ needs.verify-promotion.outputs.verified_sha }}\`"
+            echo "- **Release Tag**: \`${{ env.RELEASE_TAG || 'N/A' }}\`"
+            echo "- **QA Verification**: ${{ needs.verify-promotion.outputs.qa_run_url }}"
+            echo "- **Approved By / Triggered By**: \`${{ github.actor }}\`"
+            echo "- **Deployment URL**: $PROD_URL"
+            echo "- **Status**: \`${{ job.status }}\`"
+            echo "- **Timestamp (UTC)**: $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+            echo "- **Rollback**: Run \`rollback.yml\` with the previous \`prod-v*\` tag or \`gh-pages\` commit."
+          } >> "$GITHUB_STEP_SUMMARY"

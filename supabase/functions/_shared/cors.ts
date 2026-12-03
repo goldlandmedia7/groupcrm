@@ -4,6 +4,8 @@ const ALLOWED_ORIGINS = [
   "http://localhost:5174",
   "http://127.0.0.1:5173",
   "http://127.0.0.1:5174",
+  "https://groupcrm.goldlandcontracting.ae",
+  "https://qa-groupcrm.goldlandcontracting.ae",
   "https://groupcrm.ae",
   "https://app.groupcrm.ae",
   "https://casavera.ae",
@@ -14,7 +16,9 @@ const ALLOWED_ORIGINS = [
 export function getCorsHeaders(req?: Request) {
   const origin = req?.headers.get("origin") ?? "";
   const isAllowed =
-    ALLOWED_ORIGINS.includes(origin) || origin.endsWith(".groupcrm.ae");
+    ALLOWED_ORIGINS.includes(origin) ||
+    origin.endsWith(".groupcrm.ae") ||
+    origin.endsWith(".goldlandcontracting.ae");
   return {
     "Access-Control-Allow-Origin": isAllowed
       ? origin

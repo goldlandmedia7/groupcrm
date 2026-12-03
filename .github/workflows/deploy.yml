@@ -1,8 +1,10 @@
-name: 🚀 Deploy
+name: 🚀 Deploy (Legacy Reference)
+# ⚠️ LEGACY: Automatic push-to-main production deploys are replaced by
+# qa-deploy.yml (on develop) + production-deploy.yml (manual promotion from QA).
+# This workflow is kept for doc/demo/supabase reference only.
+# Pushes to main must never bypass the qa → production approval gate.
 on:
-    push:
-        branches:
-            - main
+    workflow_dispatch:
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

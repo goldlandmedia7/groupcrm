@@ -1,0 +1,182 @@
+name: QA Deployment
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: qa-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  deployments: write
+
+jobs:
+  deploy-qa:
+    name: Build, Deploy & Smoke Test (QA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: qa
+      url: ${{ vars.QA_APP_URL || 'https://qa-groupcrm.goldlandcontracting.ae' }}
+
+    env:
+      VITE_SUPABASE_URL: ${{ vars.QA_SUPABASE_URL || secrets.QA_SUPABASE_URL }}
+      VITE_SB_PUBLISHABLE_KEY: ${{ vars.QA_SB_PUBLISHABLE_KEY || secrets.QA_SB_PUBLISHABLE_KEY }}
+      VITE_INBOUND_EMAIL: ${{ vars.QA_INBOUND_EMAIL }}
+      VITE_ATTACHMENTS_BUCKET: ${{ vars.QA_ATTACHMENTS_BUCKET || 'attachments' }}
+      VITE_IS_DEMO: "false"
+      IS_QA_SUPABASE_CONFIGURED: ${{ (secrets.QA_SUPABASE_ACCESS_TOKEN && secrets.QA_SUPABASE_DB_PASSWORD && secrets.QA_SUPABASE_PROJECT_ID && (vars.QA_SUPABASE_URL || secrets.QA_SUPABASE_URL) && (vars.QA_SB_PUBLISHABLE_KEY || secrets.QA_SB_PUBLISHABLE_KEY)) && 'true' || '' }}
+
+    steps:
+      - name: Checkout QA integration branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate QA environment configuration
+        run: |
+          set -euo pipefail
+          if [ -z "${VITE_SUPABASE_URL:-}" ] || [ -z "${VITE_SB_PUBLISHABLE_KEY:-}" ]; then
+            echo "::error::QA_SUPABASE_URL and QA_SB_PUBLISHABLE_KEY must be configured in the 'qa' GitHub Environment."
+            exit 1
+          fi
+
+      - name: Build QA frontend bundle
+        run: npm run build
+
+      - name: Add QA custom domain CNAME if configured
+        if: ${{ vars.QA_CNAME != '' }}
+        env:
+          QA_CNAME: ${{ vars.QA_CNAME }}
+        run: echo "$QA_CNAME" > dist/CNAME
+
+      - name: Upload QA build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-dist-${{ github.sha }}
+          path: dist/
+          retention-days: 30
+
+      - name: Link QA Supabase project
+        if: ${{ env.IS_QA_SUPABASE_CONFIGURED }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.QA_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.QA_SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.QA_SUPABASE_PROJECT_ID }}
+        run: npx supabase link --project-ref "$SUPABASE_PROJECT_ID"
+
+      - name: Push database migrations to QA
+        if: ${{ env.IS_QA_SUPABASE_CONFIGURED }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.QA_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.QA_SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.QA_SUPABASE_PROJECT_ID }}
+        run: npx supabase db push
+
+      - name: Sync QA Edge Function secrets (LiveKit & Postmark)
+        if: ${{ env.IS_QA_SUPABASE_CONFIGURED }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.QA_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.QA_SUPABASE_PROJECT_ID }}
+          LIVEKIT_URL: ${{ secrets.QA_LIVEKIT_URL }}
+          LIVEKIT_API_KEY: ${{ secrets.QA_LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.QA_LIVEKIT_API_SECRET }}
+          POSTMARK_WEBHOOK_USER: ${{ secrets.QA_POSTMARK_WEBHOOK_USER }}
+          POSTMARK_WEBHOOK_PASSWORD: ${{ secrets.QA_POSTMARK_WEBHOOK_PASSWORD }}
+          POSTMARK_WEBHOOK_AUTHORIZED_IPS: ${{ secrets.QA_POSTMARK_WEBHOOK_AUTHORIZED_IPS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${LIVEKIT_URL:-}" ] && [ -n "${LIVEKIT_API_KEY:-}" ] && [ -n "${LIVEKIT_API_SECRET:-}" ]; then
+            npx supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" \
+              "LIVEKIT_URL=$LIVEKIT_URL" \
+              "LIVEKIT_API_KEY=$LIVEKIT_API_KEY" \
+              "LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET"
+          fi
+          if [ -n "${POSTMARK_WEBHOOK_USER:-}" ] && [ -n "${POSTMARK_WEBHOOK_PASSWORD:-}" ]; then
+            npx supabase secrets set --project-ref "$SUPABASE_PROJECT_ID" \
+              "POSTMARK_WEBHOOK_USER=$POSTMARK_WEBHOOK_USER" \
+              "POSTMARK_WEBHOOK_PASSWORD=$POSTMARK_WEBHOOK_PASSWORD" \
+              "POSTMARK_WEBHOOK_AUTHORIZED_IPS=${POSTMARK_WEBHOOK_AUTHORIZED_IPS:-}"
+          fi
+
+      - name: Deploy QA Supabase Edge Functions
+        if: ${{ env.IS_QA_SUPABASE_CONFIGURED }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.QA_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_ID: ${{ secrets.QA_SUPABASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          npx supabase functions deploy --project-ref "$SUPABASE_PROJECT_ID"
+          for pub_fn in health meeting-guest-request meeting-guest-token postmark whatsapp-webhook; do
+            if [ -d "supabase/functions/$pub_fn" ]; then
+              npx supabase functions deploy "$pub_fn" --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+            fi
+          done
+
+      - name: Configure Git for QA hosting deploy
+        env:
+          QA_DEPLOY_REMOTE: https://git:${{ secrets.QA_DEPLOY_TOKEN || secrets.GITHUB_TOKEN }}@github.com/${{ vars.QA_DEPLOY_REPOSITORY || github.repository }}
+        run: |
+          git remote add qa-origin "$QA_DEPLOY_REMOTE"
+          git config --global user.email support+actions@github.com
+          git config --global user.name github-actions-bot
+
+      - name: Deploy QA frontend to GitHub Pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.QA_DEPLOY_TOKEN || secrets.GITHUB_TOKEN }}
+        run: npx gh-pages --remote qa-origin -d dist -b ${{ vars.QA_DEPLOY_BRANCH || 'qa-pages' }}
+
+      - name: Post-deploy QA health checks & smoke tests
+        env:
+          QA_URL: ${{ vars.QA_APP_URL || '' }}
+          QA_SB_URL: ${{ vars.QA_SUPABASE_URL || secrets.QA_SUPABASE_URL }}
+          QA_SB_KEY: ${{ vars.QA_SB_PUBLISHABLE_KEY || secrets.QA_SB_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          echo "Checking QA Supabase REST health..."
+          REST_CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $QA_SB_KEY" "$QA_SB_URL/rest/v1/")
+          echo "QA Supabase REST HTTP: $REST_CODE"
+          test "$REST_CODE" -lt 500
+
+          echo "Checking QA Edge Function (/health)..."
+          FN_CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $QA_SB_KEY" "$QA_SB_URL/functions/v1/health")
+          echo "QA Edge Function /health HTTP: $FN_CODE"
+          test "$FN_CODE" -eq 200
+
+          if [ -n "$QA_URL" ]; then
+            echo "Checking QA Frontend availability at $QA_URL..."
+            FE_CODE=$(curl -s -L -o /dev/null -w "%{http_code}" "$QA_URL")
+            echo "QA Frontend HTTP: $FE_CODE"
+            test "$FE_CODE" -eq 200
+          fi
+
+      - name: Publish QA Deployment Report
+        if: always()
+        env:
+          QA_URL: ${{ vars.QA_APP_URL || 'Not configured (set QA_APP_URL)' }}
+        run: |
+          {
+            echo "## QA Deployment Report"
+            echo "- **Environment**: \`qa\`"
+            echo "- **Branch**: \`${{ github.ref_name }}\`"
+            echo "- **Commit SHA**: \`${{ github.sha }}\`"
+            echo "- **Deployment URL**: $QA_URL"
+            echo "- **Status**: \`${{ job.status }}\`"
+            echo "- **Timestamp (UTC)**: $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+            echo ""
+            echo "To promote this exact verified commit to Production, merge/fast-forward \`main\` to \`${{ github.sha }}\` and run **Production Promotion** (\`production-deploy.yml\`)."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -16,17 +16,22 @@ export class LiveKitConfigError extends Error {
   }
 }
 
-const DEFAULT_LIVEKIT_URL =
-  import.meta.env.VITE_LIVEKIT_URL || "wss://crm-fm742mor.livekit.cloud";
-const DEFAULT_LIVEKIT_KEY =
-  import.meta.env.VITE_LIVEKIT_API_KEY || "API7cQjPwKH86vg";
-const DEFAULT_LIVEKIT_SECRET =
-  import.meta.env.VITE_LIVEKIT_API_SECRET ||
-  "TLEyCfbrTA1b3vlcYE7dy00fhBIzPCuSLJtxWrRy0R2";
+const DEV_LIVEKIT_URL = import.meta.env.DEV
+  ? import.meta.env.VITE_LIVEKIT_URL || "wss://crm-fm742mor.livekit.cloud"
+  : "";
+const DEV_LIVEKIT_KEY = import.meta.env.DEV
+  ? import.meta.env.VITE_LIVEKIT_API_KEY || ""
+  : "";
+const DEV_LIVEKIT_SECRET = import.meta.env.DEV
+  ? import.meta.env.VITE_LIVEKIT_API_SECRET || ""
+  : "";
 
 export function isLiveKitConfigured(): boolean {
   return Boolean(
-    DEFAULT_LIVEKIT_URL && DEFAULT_LIVEKIT_KEY && DEFAULT_LIVEKIT_SECRET,
+    import.meta.env.DEV &&
+    DEV_LIVEKIT_URL &&
+    DEV_LIVEKIT_KEY &&
+    DEV_LIVEKIT_SECRET,
   );
 }
 
@@ -72,11 +77,11 @@ export async function fetchMeetingLiveKitToken(
     }
   }
 
-  // 2. Direct client-side minting for 1-Click login / local demo mode / fallback
-  if (isLiveKitConfigured()) {
+  // 2. Direct client-side minting strictly for local DEV / 1-Click Demo mode
+  if (import.meta.env.DEV && isLiveKitConfigured()) {
     const { token, expiresAt } = await mintLiveKitJwt({
-      apiKey: DEFAULT_LIVEKIT_KEY,
-      apiSecret: DEFAULT_LIVEKIT_SECRET,
+      apiKey: DEV_LIVEKIT_KEY,
+      apiSecret: DEV_LIVEKIT_SECRET,
       room: roomName,
       identity: `user-${Date.now().toString().slice(-4)}`,
       name: userName,
@@ -85,7 +90,7 @@ export async function fetchMeetingLiveKitToken(
     });
 
     return {
-      url: DEFAULT_LIVEKIT_URL,
+      url: DEV_LIVEKIT_URL,
       room: roomName,
       token,
       expires_at: expiresAt,
@@ -238,12 +243,12 @@ export async function pollGuestLiveKitToken(
     }
   }
 
-  // Local fallback with configured LiveKit
-  if (isLiveKitConfigured()) {
+  // Local fallback strictly in DEV mode with configured LiveKit
+  if (import.meta.env.DEV && isLiveKitConfigured()) {
     const room = fallbackRoom || `CRM-ROOM-${meetingId}`;
     const { token, expiresAt } = await mintLiveKitJwt({
-      apiKey: DEFAULT_LIVEKIT_KEY,
-      apiSecret: DEFAULT_LIVEKIT_SECRET,
+      apiKey: DEV_LIVEKIT_KEY,
+      apiSecret: DEV_LIVEKIT_SECRET,
       room,
       identity: `guest:${participantId}`,
       name: `${guestName} (Guest)`,
@@ -253,7 +258,7 @@ export async function pollGuestLiveKitToken(
 
     return {
       status: "admitted",
-      url: DEFAULT_LIVEKIT_URL,
+      url: DEV_LIVEKIT_URL,
       room,
       token,
       expires_at: expiresAt,

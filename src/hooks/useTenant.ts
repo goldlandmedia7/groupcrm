@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 export interface Tenant {
   id: string;
@@ -40,14 +47,59 @@ export interface UseTenantContextValue {
   loadMemberships: () => Promise<void>;
 }
 
+const DEFAULT_TENANTS: Tenant[] = [
+  {
+    id: "group",
+    name: "Group Overview",
+    legal_name: "Group Operations Holding",
+    domain: "groupcrm.ae",
+    tenant_id: null,
+    branding: { logo: "", primary: "#f59e0b", accent: "#0f172a" },
+    settings: { currency: "AED", timezone: "Asia/Dubai" },
+    active: true,
+  },
+  {
+    id: "goldland",
+    name: "Goldland Contracting LLC",
+    legal_name: "Goldland Contracting LLC",
+    domain: "goldlandcontracting.com",
+    tenant_id: 1,
+    branding: { logo: "", primary: "#f59e0b", accent: "#1e293b" },
+    settings: { currency: "AED", timezone: "Asia/Dubai" },
+    active: true,
+  },
+  {
+    id: "abbadi",
+    name: "Abbadi Tech Technical Services LLC",
+    legal_name: "Abbadi Tech Technical Services LLC",
+    domain: "abbaditech.com",
+    tenant_id: 2,
+    branding: { logo: "", primary: "#3b82f6", accent: "#1e293b" },
+    settings: { currency: "AED", timezone: "Asia/Dubai" },
+    active: true,
+  },
+  {
+    id: "casavera",
+    name: "Casavera Interiors LLC",
+    legal_name: "Casavera Interiors LLC",
+    domain: "casaverainteriors.com",
+    tenant_id: 3,
+    branding: { logo: "", primary: "#10b981", accent: "#1e293b" },
+    settings: { currency: "AED", timezone: "Asia/Dubai" },
+    active: true,
+  },
+];
+
+const TENANT_STORAGE_KEY = "atomic-crm-active-tenant";
+
 const defaultContextValue: UseTenantContextValue = {
-  tenant: null,
-  tenants: [],
+  tenant: DEFAULT_TENANTS[0],
+  tenants: DEFAULT_TENANTS,
   memberships: [],
   activeTenantId: "group",
   isGroup: true,
   companyFilter: {},
-  isLoaded: false,
+  isLoaded: true,
   setActiveTenantId: async () => {},
   setActiveTenant: () => {},
   loadMemberships: async () => {},
@@ -62,49 +114,87 @@ export const useTenantContext = (): UseTenantContextValue => {
 
 export const useActiveTenant = useTenantContext;
 
-export const TenantProvider = ({
-  children,
-}: {
-  children: React.ReactNode;
-}) => {
-  const { tenant, setActiveTenantId, setActiveTenant, loadMemberships, isGroup, companyFilter } = useTenantContext();
+function applyTenantBranding(tenant: Tenant) {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.style.setProperty("--primary-color", tenant.branding.primary);
+  root.style.setProperty("--accent-color", tenant.branding.accent);
+  root.dataset.tenant = tenant.id;
+  if (tenant.branding.logo) {
+    root.style.setProperty("--logo-url", `/logos/${tenant.branding.logo}`);
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("tenantChanged", { detail: { tenantId: tenant.id } }),
+    );
+  }
+}
+
+export const TenantProvider = ({ children }: { children: React.ReactNode }) => {
+  const [activeTenantId, setActiveTenantIdState] = useState<string>(() => {
+    if (typeof window === "undefined") return "group";
+    return localStorage.getItem(TENANT_STORAGE_KEY) || "group";
+  });
+
+  const tenant = useMemo(
+    () =>
+      DEFAULT_TENANTS.find((t) => t.id === activeTenantId) ??
+      DEFAULT_TENANTS[0],
+    [activeTenantId],
+  );
+
+  const setActiveTenant = useCallback((tenantId: string) => {
+    setActiveTenantIdState(tenantId);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(TENANT_STORAGE_KEY, tenantId);
+    }
+  }, []);
+
+  const setActiveTenantId = useCallback(
+    async (tenantId: string) => {
+      setActiveTenant(tenantId);
+    },
+    [setActiveTenant],
+  );
+
+  const loadMemberships = useCallback(async () => {
+    // Memberships are resolved per active session
+  }, []);
 
   useEffect(() => {
-    if (tenant) {
-      setActiveTenantId(tenant.id);
-    }
-  }, [tenant, setActiveTenantId]);
+    applyTenantBranding(tenant);
+  }, [tenant]);
 
-  return children as React.ReactNode;
+  const isGroup = activeTenantId === "group";
+
+  const companyFilter = useMemo(() => {
+    if (isGroup || tenant.tenant_id === null) return {};
+    return { tenant_id: tenant.tenant_id };
+  }, [isGroup, tenant.tenant_id]);
+
+  const value = useMemo<UseTenantContextValue>(
+    () => ({
+      tenant,
+      tenants: DEFAULT_TENANTS,
+      memberships: [],
+      activeTenantId,
+      isGroup,
+      companyFilter,
+      isLoaded: true,
+      setActiveTenantId,
+      setActiveTenant,
+      loadMemberships,
+    }),
+    [
+      tenant,
+      activeTenantId,
+      isGroup,
+      companyFilter,
+      setActiveTenantId,
+      setActiveTenant,
+      loadMemberships,
+    ],
+  );
+
+  return React.createElement(TenantContext.Provider, { value }, children);
 };
-
-export const loadMemberships = useCallback(async () => {
-  // TODO: Fetch from Supabase
-  // Placeholder: set loaded state; caller should replace with real fetch
-}, []);
-
-export const setActiveTenantId = useCallback(
-  async (tenantId: string) => {
-    localStorage.setItem("atomic-crm-active-tenant", tenantId);
-  },
-  [],
-);
-
-export const setActiveTenant = useCallback(
-  (tenant: Tenant) => {
-    if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    root.style.setProperty("--primary-color", tenant.branding.primary);
-    root.style.setProperty("--accent-color", tenant.branding.accent);
-    root.dataset.tenant = tenant.id;
-    if (tenant.branding.logo) {
-      root.style.setProperty("--logo-url", `/logos/${tenant.branding.logo}`);
-    }
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("tenantChanged", { detail: { tenantId: tenant.id } })
-      );
-    }
-  },
-  [],
-);

@@ -10,7 +10,7 @@ export const googleWorkplaceDomain: string | undefined = import.meta.env
  * Used by the auth provider to reject outside accounts.
  */
 export const workspaceDomainAllowlist: ReadonlyArray<string> = [
-  "goldlandcontracting.com",
-  "abadditech.com",
-  "casaverainteriors.com",
+  "goldlandcontracting.ae",
+  "abbaditech.ae",
+  "casavera.ae",
 ];

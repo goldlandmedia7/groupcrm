@@ -7,7 +7,7 @@ import type {
 import { CustomRoutes, Resource, CanAccess } from "ra-core";
 import { localStorageStore } from "ra-core";
 import { AccessDeniedPage } from "../layout/AccessDeniedPage";
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
 import { Route, Navigate } from "react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -25,12 +25,38 @@ import deals from "../deals";
 import leads from "../leads";
 import projects from "../projects";
 import { MyDayPage } from "../my-day/MyDayPage";
-import { PortalsPage } from "../portals/PortalsPage";
-import { PerformancePage } from "../performance/PerformancePage";
-import { MessengerPage } from "../messenger/MessengerPage";
-import { QuotesPage } from "../quotes/QuotesPage";
-import { InvoicesPage } from "../invoices/InvoicesPage";
-import { FeedPage } from "../feed/FeedPage";
+const PortalsPage = lazy(() =>
+  import("../portals/PortalsPage").then((m) => ({ default: m.PortalsPage })),
+);
+const PerformancePage = lazy(() =>
+  import("../performance/PerformancePage").then((m) => ({
+    default: m.PerformancePage,
+  })),
+);
+const MessengerPage = lazy(() =>
+  import("../messenger/MessengerPage").then((m) => ({
+    default: m.MessengerPage,
+  })),
+);
+const QuotesPage = lazy(() =>
+  import("../quotes/QuotesPage").then((m) => ({ default: m.QuotesPage })),
+);
+const InvoicesPage = lazy(() =>
+  import("../invoices/InvoicesPage").then((m) => ({ default: m.InvoicesPage })),
+);
+const FeedPage = lazy(() =>
+  import("../feed/FeedPage").then((m) => ({ default: m.FeedPage })),
+);
+
+const LazyRoute = ({ children }: { children: ReactNode }) => (
+  <Suspense
+    fallback={
+      <div className="p-6 text-xs text-muted-foreground">Loading...</div>
+    }
+  >
+    {children}
+  </Suspense>
+);
 import { Layout } from "../layout/Layout";
 import { MobileLayout } from "../layout/MobileLayout";
 import { LoginPage } from "../login/LoginPage";
@@ -73,7 +99,11 @@ import { ContactShow } from "../contacts/ContactShow.tsx";
 import { CompanyShow } from "../companies/CompanyShow.tsx";
 import { NoteShowPage } from "../notes/NoteShowPage.tsx";
 import meetings from "../meetings";
-import { GuestWaitingRoomPage } from "../meetings/GuestWaitingRoomPage";
+const GuestWaitingRoomPage = lazy(() =>
+  import("../meetings/GuestWaitingRoomPage").then((m) => ({
+    default: m.GuestWaitingRoomPage,
+  })),
+);
 
 const defaultStore = localStorageStore(undefined, "CRM");
 
@@ -193,16 +223,16 @@ export const CRM = ({
   const ResponsiveAdmin = isMobile ? MobileAdmin : DesktopAdmin;
 
   return (
-      <ResponsiveAdmin
-        dataProvider={dataProvider}
-        authProvider={wrappedAuthProvider}
-        i18nProvider={i18nProvider}
-        store={store}
-        loginPage={LoginPage}
-        requireAuth
-        disableTelemetry
-        {...rest}
-      />
+    <ResponsiveAdmin
+      dataProvider={dataProvider}
+      authProvider={wrappedAuthProvider}
+      i18nProvider={i18nProvider}
+      store={store}
+      loginPage={LoginPage}
+      requireAuth
+      disableTelemetry
+      {...rest}
+    />
   );
 };
 
@@ -235,7 +265,14 @@ const DesktopAdmin = (
           element={<ForgotPasswordPage />}
         />
         <Route path={OAuthConsentPage.path} element={<OAuthConsentPage />} />
-        <Route path="/m/:joinCode" element={<GuestWaitingRoomPage />} />
+        <Route
+          path="/m/:joinCode"
+          element={
+            <LazyRoute>
+              <GuestWaitingRoomPage />
+            </LazyRoute>
+          }
+        />
       </CustomRoutes>
 
       <CustomRoutes>
@@ -248,7 +285,9 @@ const DesktopAdmin = (
               action="list"
               accessDenied={<AccessDeniedPage />}
             >
-              <QuotesPage />
+              <LazyRoute>
+                <QuotesPage />
+              </LazyRoute>
             </CanAccess>
           }
         />
@@ -260,12 +299,28 @@ const DesktopAdmin = (
               action="list"
               accessDenied={<AccessDeniedPage />}
             >
-              <InvoicesPage />
+              <LazyRoute>
+                <InvoicesPage />
+              </LazyRoute>
             </CanAccess>
           }
         />
-        <Route path="/feed" element={<FeedPage />} />
-        <Route path="/messages" element={<MessengerPage />} />
+        <Route
+          path="/feed"
+          element={
+            <LazyRoute>
+              <FeedPage />
+            </LazyRoute>
+          }
+        />
+        <Route
+          path="/messages"
+          element={
+            <LazyRoute>
+              <MessengerPage />
+            </LazyRoute>
+          }
+        />
         <Route
           path="/portals"
           element={
@@ -274,7 +329,9 @@ const DesktopAdmin = (
               action="list"
               accessDenied={<AccessDeniedPage />}
             >
-              <PortalsPage />
+              <LazyRoute>
+                <PortalsPage />
+              </LazyRoute>
             </CanAccess>
           }
         />
@@ -286,7 +343,9 @@ const DesktopAdmin = (
               action="list"
               accessDenied={<AccessDeniedPage />}
             >
-              <PerformancePage />
+              <LazyRoute>
+                <PerformancePage />
+              </LazyRoute>
             </CanAccess>
           }
         />
@@ -406,7 +465,14 @@ const MobileAdmin = (
             element={<ForgotPasswordPage />}
           />
           <Route path={OAuthConsentPage.path} element={<OAuthConsentPage />} />
-          <Route path="/m/:joinCode" element={<GuestWaitingRoomPage />} />
+          <Route
+            path="/m/:joinCode"
+            element={
+              <LazyRoute>
+                <GuestWaitingRoomPage />
+              </LazyRoute>
+            }
+          />
         </CustomRoutes>
         <CustomRoutes>
           <Route path="/my-day" element={<MyDayPage />} />
@@ -418,7 +484,9 @@ const MobileAdmin = (
                 action="list"
                 accessDenied={<AccessDeniedPage />}
               >
-                <QuotesPage />
+                <LazyRoute>
+                  <QuotesPage />
+                </LazyRoute>
               </CanAccess>
             }
           />
@@ -430,12 +498,28 @@ const MobileAdmin = (
                 action="list"
                 accessDenied={<AccessDeniedPage />}
               >
-                <InvoicesPage />
+                <LazyRoute>
+                  <InvoicesPage />
+                </LazyRoute>
               </CanAccess>
             }
           />
-          <Route path="/feed" element={<FeedPage />} />
-          <Route path="/messages" element={<MessengerPage />} />
+          <Route
+            path="/feed"
+            element={
+              <LazyRoute>
+                <FeedPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="/messages"
+            element={
+              <LazyRoute>
+                <MessengerPage />
+              </LazyRoute>
+            }
+          />
           <Route
             path="/portals"
             element={
@@ -444,7 +528,9 @@ const MobileAdmin = (
                 action="list"
                 accessDenied={<AccessDeniedPage />}
               >
-                <PortalsPage />
+                <LazyRoute>
+                  <PortalsPage />
+                </LazyRoute>
               </CanAccess>
             }
           />
@@ -456,7 +542,9 @@ const MobileAdmin = (
                 action="list"
                 accessDenied={<AccessDeniedPage />}
               >
-                <PerformancePage />
+                <LazyRoute>
+                  <PerformancePage />
+                </LazyRoute>
               </CanAccess>
             }
           />

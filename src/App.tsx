@@ -10,18 +10,6 @@ const isProd = import.meta.env.PROD;
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SB_PUBLISHABLE_KEY;
 
-const isLocalSupabaseUrl =
-    typeof supabaseUrl === "string" &&
-    (supabaseUrl.includes("127.0.0.1") || supabaseUrl.includes("localhost"));
-
-const devBackendMode = isProd
-  ? "supabase"
-  : isDemo
-    ? "checking"
-    : isLocalSupabaseUrl
-      ? "checking"
-      : "supabase";
-
 const App = () => {
   // Fail-closed security rule: Production must NEVER run in demo mode
   if (isProd && isDemo) {
@@ -30,32 +18,31 @@ const App = () => {
     );
   }
 
-  if (isProd && (!supabaseUrl || !publishableKey)) {
-    throw new Error(
-      "FATAL: Production Group CRM backend configuration is missing (VITE_SUPABASE_URL / VITE_SB_PUBLISHABLE_KEY). Failing closed.",
-    );
-  }
-
-  // In production, skip the async health check — just use Supabase directly.
-  // Fail-fast: if config is present, assume Supabase is available.
-  if (isProd) {
+  if (!supabaseUrl || !publishableKey) {
+    if (isProd) {
+      throw new Error(
+        "FATAL: Production Group CRM backend configuration is missing (VITE_SUPABASE_URL / VITE_SB_PUBLISHABLE_KEY). Failing closed.",
+      );
+    }
     return (
-      <CRM
-        dataProvider={getSupabaseDataProvider()}
-        authProvider={getSupabaseAuthProvider()}
-      />
-    );
-  }
-
-  if (!isProd && devBackendMode === "checking") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background text-muted-foreground text-sm">
-        Connecting to workspace backend...
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-6">
+        <div className="max-w-md w-full rounded-lg border border-border bg-card p-6 space-y-2 text-center">
+          <h1 className="text-lg font-semibold">
+            Supabase Configuration Missing
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Set <code>VITE_SUPABASE_URL</code> and{" "}
+            <code>VITE_SB_PUBLISHABLE_KEY</code> in{" "}
+            <code>.env.development.local</code> and restart{" "}
+            <code>npm run dev</code>.
+          </p>
+        </div>
       </div>
     );
   }
 
-  // Real enterprise Supabase backend with PostgreSQL Row Level Security (RLS)
+  // Always use the Supabase backend (real or local). Demo mode is served by its
+  // own entry (demo/main.tsx), so it never reaches this component.
   return (
     <CRM
       dataProvider={getSupabaseDataProvider()}

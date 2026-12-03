@@ -11,17 +11,26 @@ const createHtmlPlugin = ({
   minify?: boolean;
 } = {}): Plugin => ({
   name: "vite-plugin-simple-html",
-  transformIndexHtml(html: string) {
-    let result = html;
-    if (inject?.data) {
-      for (const [key, value] of Object.entries(inject.data)) {
-        result = result.replaceAll(
-          new RegExp(`<%=\\s*${key}\\s*%>`, "g"),
-          value,
-        );
+  transformIndexHtml: {
+    order: "pre",
+    handler(html: string) {
+      let result = html;
+      if (inject?.data) {
+        for (const [key, value] of Object.entries(inject.data)) {
+          result = result.replaceAll(
+            new RegExp(`<%=\\s*${key}\\s*%>`, "g"),
+            value,
+          );
+        }
+        if (inject.data.mainScript) {
+          result = result.replace(
+            "/src/main.tsx",
+            `/${inject.data.mainScript.replace(/^\//, "")}`,
+          );
+        }
       }
-    }
-    return result;
+      return result;
+    },
   },
 });
 

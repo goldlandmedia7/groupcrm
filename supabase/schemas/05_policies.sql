@@ -20,6 +20,67 @@ alter table public.favicons_excluded_domains enable row level security;
 alter table public.user_invitations enable row level security;
 alter table public.audit_logs enable row level security;
 
+-- Feature tables that already define policies below. These must be enabled too:
+-- a CREATE POLICY is inert until the table has ROW LEVEL SECURITY enabled.
+-- Keep this list in sync with supabase/migrations/20261201000001_enable_rls_on_policy_tables.sql
+-- and guard it with `node scripts/check-rls.mjs` (see .github/workflows/security-gates.yml).
+
+-- Messenger / collaboration
+alter table public.conversations enable row level security;
+alter table public.conversation_members enable row level security;
+alter table public.messages enable row level security;
+alter table public.message_links enable row level security;
+alter table public.issue_threads enable row level security;
+alter table public.task_comments enable row level security;
+alter table public.task_events enable row level security;
+
+-- Projects
+alter table public.projects enable row level security;
+alter table public.project_milestones enable row level security;
+alter table public.project_approvals enable row level security;
+alter table public.project_comments enable row level security;
+alter table public.site_visits enable row level security;
+
+-- Leads and stage transitions
+alter table public.leads enable row level security;
+alter table public.lead_stage_history enable row level security;
+alter table public.stage_history enable row level security;
+alter table public.stage_transitions enable row level security;
+
+-- Notifications and communication preferences
+alter table public.communication_preferences enable row level security;
+alter table public.notification_workflows enable row level security;
+alter table public.email_templates enable row level security;
+
+-- WhatsApp
+alter table public.wa_bot_conversations enable row level security;
+alter table public.wa_bot_keywords enable row level security;
+alter table public.wa_consent enable row level security;
+alter table public.wa_id_mappings enable row level security;
+alter table public.wa_message_status enable row level security;
+alter table public.wa_sessions enable row level security;
+alter table public.wa_templates enable row level security;
+
+-- Drive
+alter table public.drive_bucket_config enable row level security;
+alter table public.drive_file_versions enable row level security;
+alter table public.drive_files enable row level security;
+alter table public.drive_folders enable row level security;
+alter table public.drive_share_links enable row level security;
+alter table public.drive_shared_drives enable row level security;
+
+-- AI
+alter table public.ai_conversations enable row level security;
+alter table public.ai_model_config enable row level security;
+alter table public.ai_prompt_templates enable row level security;
+alter table public.ai_queries enable row level security;
+alter table public.ai_response_cache enable row level security;
+
+-- Engagement
+alter table public.engagement_config enable row level security;
+alter table public.engagement_evidence enable row level security;
+alter table public.engagement_scores enable row level security;
+
 -- Tenant membership helper: user must have active (non-provisional) membership in the tenant
 -- This is inlined in policies below as: exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = X.tenant_id and ucm.status = 'active')
 
