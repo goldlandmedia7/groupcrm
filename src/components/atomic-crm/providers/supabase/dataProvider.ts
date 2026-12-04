@@ -1,29 +1,6 @@
 import { supabaseDataProvider } from "ra-supabase-core";
-import {
-  HttpError,
-  withLifecycleCallbacks,
-  type DataProvider,
-  type GetListParams,
-  type Identifier,
-  type ResourceCallbacks,
-} from "ra-core";
-import type {
-  ContactNote,
-  Deal,
-  DealNote,
-  RAFile,
-  Sale,
-  SalesFormData,
-  SearchResourceName,
-  SearchResult,
-  SignUpData,
-} from "../../types";
-import type { ConfigurationContextValue } from "../../root/ConfigurationContext";
+import type { RAFile } from "../../types";
 import { ATTACHMENTS_BUCKET } from "../commons/attachments";
-import { markSystemInitialized } from "../commons/authSession";
-import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
-import { getIsInitialized } from "./authProvider";
-import { searchDealCategories } from "./searchDealCategories";
 import { getSupabaseClient } from "./supabase";
 
 const getBaseDataProvider = () =>
@@ -200,5 +177,14 @@ const processFormFile = async (params: any) => {
   };
 };
 
-export { getBaseDataProvider, getBaseFilters, getBaseSort, processCompanyLogo, processDealLogo, processDealImages, processUserAvatar, processFormFile };
+export {
+  getBaseDataProvider,
+  getBaseFilters,
+  getBaseSort,
+  processCompanyLogo,
+  processDealLogo,
+  processDealImages,
+  processUserAvatar,
+  processFormFile,
+};
 export const getDataProvider = getBaseDataProvider;

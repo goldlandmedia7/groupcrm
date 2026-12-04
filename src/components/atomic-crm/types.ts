@@ -216,7 +216,12 @@ export interface ProjectDocumentNOC {
   category: "permit" | "drawing" | "noc" | "contract" | "rams" | "handover";
   title: string;
   reference_no: string;
-  status: "approved" | "under_review" | "revision_required" | "pending_submission" | "expired";
+  status:
+    | "approved"
+    | "under_review"
+    | "revision_required"
+    | "pending_submission"
+    | "expired";
   submission_date?: string;
   approval_date?: string;
   expiry_date?: string;
@@ -267,7 +272,8 @@ export interface MeetingParticipant {
   userId: Identifier;
   name: string;
   role: "host" | "attendee" | "guest";
-  inviteStatus: "invited" | "admitted" | "declined" | "joined" | "left" | "removed";
+  inviteStatus:
+    "invited" | "admitted" | "declined" | "joined" | "left" | "removed";
   guestEmail?: string;
   admittedAt?: string;
   joinedAt?: string;
@@ -296,7 +302,12 @@ export type Meeting = {
   join_before_host?: boolean;
   created_by?: string;
   participants?: MeetingParticipant[];
-  outcomes?: Array<{ id: string; decision: string; action_item?: string; assignee?: string }>;
+  outcomes?: Array<{
+    id: string;
+    decision: string;
+    action_item?: string;
+    assignee?: string;
+  }>;
   created_at: string;
   updated_at: string;
 } & Pick<RaRecord, "id">;
@@ -481,7 +492,7 @@ export type WaMessage = {
   id: string;
   tenant_id?: number;
   wa_id?: string;
-  direction: 'inbound' | 'outbound';
+  direction: "inbound" | "outbound";
   phone_number_id: Identifier;
   message_id: string; // Meta message UUID
   text?: string;
@@ -624,7 +635,12 @@ export type Message = {
   reply_to?: number;
   edited_at?: string;
   deleted_at?: string;
-  attachments: Array<{ file_name: string; file_url: string; file_type: string; file_size?: string }>;
+  attachments: Array<{
+    file_name: string;
+    file_url: string;
+    file_type: string;
+    file_size?: string;
+  }>;
   reactions?: Array<{ emoji: string; count: number; users: Identifier[] }>;
   project_ref?: string;
   project_id?: Identifier;
@@ -745,7 +761,12 @@ export type FeedPost = {
   type: "announcement" | "appreciation" | "milestone" | "deal";
   title: string;
   content: string;
-  badge?: "star_performer" | "fast_approvals" | "deal_closer" | "safety_champion" | "client_delight";
+  badge?:
+    | "star_performer"
+    | "fast_approvals"
+    | "deal_closer"
+    | "safety_champion"
+    | "client_delight";
   recipient_name?: string;
   likes_count: number;
   comments_count: number;
@@ -909,7 +930,10 @@ export type InitState = {
 };
 
 export type CrmDataProvider = {
-  getList: <T = any>(resource: string, params: any) => Promise<{ data: T[]; total: number }>;
+  getList: <T = any>(
+    resource: string,
+    params: any,
+  ) => Promise<{ data: T[]; total: number }>;
   getOne: <T = any>(resource: string, params: any) => Promise<T | null>;
   create: <T = any>(resource: string, params: any) => Promise<T>;
   update: <T = any>(resource: string, params: any) => Promise<T>;

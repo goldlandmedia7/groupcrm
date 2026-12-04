@@ -14,10 +14,7 @@ const defaultBranding = {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ThemeProvider
-      branding={defaultBranding}
-      density="default"
-    >
+    <ThemeProvider branding={defaultBranding} density="default">
       <App />
     </ThemeProvider>
   </StrictMode>,

@@ -12,7 +12,8 @@ import { ChevronDown, Check, Building2, Globe } from "lucide-react";
 import { useActiveTenant, type Tenant } from "@/hooks/useTenant";
 
 export const CompanySwitcher = () => {
-  const { tenant, tenants, activeTenantId, setActiveTenant } = useActiveTenant();
+  const { tenant, tenants, activeTenantId, setActiveTenant } =
+    useActiveTenant();
   const [open, setOpen] = useState(false);
 
   const handleSelect = (tenantId: string) => {
@@ -43,7 +44,7 @@ export const CompanySwitcher = () => {
         >
           <span
             className={`inline-flex items-center justify-center h-4 px-1.5 rounded text-[10px] font-bold shrink-0 ${getBadgeColor(
-              tenant?.id || "group"
+              tenant?.id || "group",
             )}`}
           >
             {tenant?.id === "group" ? (
@@ -63,7 +64,9 @@ export const CompanySwitcher = () => {
           <DropdownMenuGroup>
             <DropdownMenuLabel className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
               <span>Operating Companies</span>
-              <span className="text-[10px] font-normal lowercase opacity-75">UAE Region</span>
+              <span className="text-[10px] font-normal lowercase opacity-75">
+                UAE Region
+              </span>
             </DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator className="my-1" />
@@ -75,25 +78,31 @@ export const CompanySwitcher = () => {
                 key={item.id}
                 onClick={() => handleSelect(item.id)}
                 className={`flex items-center justify-between p-2 rounded-md cursor-pointer transition-colors ${
-                  isSelected ? "bg-primary/10 font-medium text-primary" : "hover:bg-muted/60"
+                  isSelected
+                    ? "bg-primary/10 font-medium text-primary"
+                    : "hover:bg-muted/60"
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
                     className={`inline-flex items-center justify-center h-5 w-7 rounded text-[10px] font-bold shrink-0 ${getBadgeColor(
-                      item.id
+                      item.id,
                     )}`}
                   >
                     {item.branding.logo}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold truncate leading-tight">{item.name}</p>
+                    <p className="text-xs font-semibold truncate leading-tight">
+                      {item.name}
+                    </p>
                     <p className="text-[10px] text-muted-foreground truncate leading-tight">
                       {item.legal_name}
                     </p>
                   </div>
                 </div>
-                {isSelected && <Check className="h-3.5 w-3.5 text-primary shrink-0 ml-2" />}
+                {isSelected && (
+                  <Check className="h-3.5 w-3.5 text-primary shrink-0 ml-2" />
+                )}
               </DropdownMenuItem>
             );
           })}

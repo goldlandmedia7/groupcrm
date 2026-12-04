@@ -24,7 +24,7 @@ export const generateInvoices = (_db: Db): Invoice[] => {
       gross_amount: 100000,
       vat_rate: 0.05,
       vat_amount: 5000,
-      retention_rate: 0.10,
+      retention_rate: 0.1,
       retention_amount: 10000,
       net_payable: 95000,
       amount_paid: 95000,
@@ -34,7 +34,8 @@ export const generateInvoices = (_db: Db): Invoice[] => {
       payment_date: "2026-11-10",
       bank_name: "Emirates NBD - Dubai Branch",
       bank_iban: "AE450260001002345678001",
-      notes: "Payment received in full. 10% Defect Liability Retention (AED 10,000) escrowed for 12 months DLP until 2027-11-10.",
+      notes:
+        "Payment received in full. 10% Defect Liability Retention (AED 10,000) escrowed for 12 months DLP until 2027-11-10.",
     },
     {
       id: 2,
@@ -45,7 +46,8 @@ export const generateInvoices = (_db: Db): Invoice[] => {
       trn_number: "100876543200003",
       quotation_ref: "AT-QT-2026-042",
       project_id: 2,
-      project_name: "DEWA Load Enhancement & Substation Upgrade - Emirates Hills",
+      project_name:
+        "DEWA Load Enhancement & Substation Upgrade - Emirates Hills",
       client_name: "Al Falasi Estates Management",
       client_company: "Al Falasi Group UAE",
       client_phone: "+971528890012",
@@ -57,7 +59,7 @@ export const generateInvoices = (_db: Db): Invoice[] => {
       gross_amount: 80000,
       vat_rate: 0.05,
       vat_amount: 4000,
-      retention_rate: 0.10,
+      retention_rate: 0.1,
       retention_amount: 8000,
       net_payable: 76000,
       amount_paid: 40000,
@@ -67,7 +69,8 @@ export const generateInvoices = (_db: Db): Invoice[] => {
       payment_date: "2026-11-05",
       bank_name: "Abu Dhabi Commercial Bank (ADCB)",
       bank_iban: "AE120030002008765432001",
-      notes: "1st installment cleared. Remaining balance of AED 36,000 due upon DEWA final meter commissioning.",
+      notes:
+        "1st installment cleared. Remaining balance of AED 36,000 due upon DEWA final meter commissioning.",
     },
     {
       id: 3,
@@ -90,14 +93,15 @@ export const generateInvoices = (_db: Db): Invoice[] => {
       gross_amount: 220000,
       vat_rate: 0.05,
       vat_amount: 11000,
-      retention_rate: 0.10,
+      retention_rate: 0.1,
       retention_amount: 22000,
       net_payable: 209000,
       amount_paid: 0,
       balance_due: 209000,
       bank_name: "Dubai Islamic Bank (DIB)",
       bank_iban: "AE880240003004567890001",
-      notes: "Stage 2 Joinery & Italian marble progress billing. Standard 30 days credit terms apply.",
+      notes:
+        "Stage 2 Joinery & Italian marble progress billing. Standard 30 days credit terms apply.",
     },
     {
       id: 4,
@@ -119,14 +123,15 @@ export const generateInvoices = (_db: Db): Invoice[] => {
       gross_amount: 65000,
       vat_rate: 0.05,
       vat_amount: 3250,
-      retention_rate: 0.10,
+      retention_rate: 0.1,
       retention_amount: 6500,
       net_payable: 61750,
       amount_paid: 0,
       balance_due: 61750,
       bank_name: "Emirates NBD - Dubai Branch",
       bank_iban: "AE450260001002345678001",
-      notes: "Payment overdue by 21 days. Automated WhatsApp reminder and commercial finance notice sent.",
+      notes:
+        "Payment overdue by 21 days. Automated WhatsApp reminder and commercial finance notice sent.",
     },
     {
       id: 5,
@@ -147,14 +152,15 @@ export const generateInvoices = (_db: Db): Invoice[] => {
       gross_amount: 150000,
       vat_rate: 0.05,
       vat_amount: 7500,
-      retention_rate: 0.10,
+      retention_rate: 0.1,
       retention_amount: 15000,
       net_payable: 142500,
       amount_paid: 0,
       balance_due: 142500,
       bank_name: "Dubai Islamic Bank (DIB)",
       bank_iban: "AE880240003004567890001",
-      notes: "Advance 30% mobilization invoice for Downtown Luxury Penthouse Staging.",
+      notes:
+        "Advance 30% mobilization invoice for Downtown Luxury Penthouse Staging.",
     },
   ];
 };

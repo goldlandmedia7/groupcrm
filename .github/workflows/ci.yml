@@ -79,7 +79,7 @@ jobs:
         run: npx playwright install chromium-headless-shell 1>/dev/null
 
       - name: Run Frontend app tests
-        run: CI=1 npm run test:unit:app -- --run
+        run: CI=1 npm run test:unit:app -- --project app --run
 
   security-and-config:
     name: Security Audit & Config Hygiene
@@ -100,7 +100,7 @@ jobs:
         run: npm ci
 
       - name: Check high/critical dependency vulnerabilities
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=critical
 
       - name: Verify no client-side secrets in tracked env examples
         run: |

@@ -5,4 +5,3 @@ export default {
   list: ProjectList,
   show: ProjectShow,
 };
-

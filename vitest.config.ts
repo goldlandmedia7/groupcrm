@@ -1,10 +1,16 @@
+import fs from "node:fs";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// Three test projects (https://vitest.dev/guide/projects.html):
+const windowsChromePath =
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+const browserLaunchOptions =
+  process.platform === "win32" && fs.existsSync(windowsChromePath)
+    ? { executablePath: windowsChromePath }
+    : undefined;
 //   - "app":       React/DOM unit tests, run in a real browser (Playwright/Chromium).
 //   - "claude":    agent-harness hook tests, plain Node integration tests that spawn
 //                  the .claude/hooks/*.mjs hooks as subprocesses. No DOM, no browser.
@@ -42,10 +48,9 @@ export default defineConfig({
           browser: {
             headless: true,
             provider: playwright({
-              launchOptions: {
-                executablePath:
-                  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-              },
+              ...(browserLaunchOptions && {
+                launchOptions: browserLaunchOptions,
+              }),
             }),
             enabled: true,
             // Vitest defaults to 414px. Now that the stylesheet above is loaded,
@@ -56,10 +61,7 @@ export default defineConfig({
             instances: [
               {
                 browser: "chromium",
-                launch: {
-                  executablePath:
-                    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-                },
+                ...(browserLaunchOptions && { launch: browserLaunchOptions }),
               },
             ],
             commands: {

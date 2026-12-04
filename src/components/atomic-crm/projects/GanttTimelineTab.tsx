@@ -30,11 +30,16 @@ interface TimelineItem {
   criticalPath?: boolean;
 }
 
-export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) => {
+export const GanttTimelineTab = ({
+  project,
+  onRefresh,
+}: GanttTimelineTabProps) => {
   const notify = useNotify();
   const [update] = useUpdate();
   const [viewMode, setViewMode] = useState<"weeks" | "months">("weeks");
-  const [filterType, setFilterType] = useState<"all" | "milestones" | "tasks">("all");
+  const [filterType, setFilterType] = useState<"all" | "milestones" | "tasks">(
+    "all",
+  );
 
   const { data: allTasks = [] } = useGetList<Task>("tasks", {
     pagination: { page: 1, perPage: 200 },
@@ -74,7 +79,11 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
         startDate: startDateStr,
         endDate: targetDate,
         progress: m.completed ? 100 : idx === 1 ? 50 : 0,
-        status: m.completed ? "completed" : idx === 1 ? "in_progress" : "pending",
+        status: m.completed
+          ? "completed"
+          : idx === 1
+            ? "in_progress"
+            : "pending",
         authority: m.authority,
         dependency: idx > 0 ? project.milestones[idx - 1].title : undefined,
         criticalPath: true,
@@ -89,8 +98,10 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
         const startMs = dueMs - 7 * 24 * 60 * 60 * 1000;
         const startDateStr = new Date(startMs).toISOString().split("T")[0];
 
-        const status = (t as any).status || (t.done_date ? "completed" : "in_progress");
-        const progress = status === "completed" ? 100 : status === "in_progress" ? 60 : 15;
+        const status =
+          (t as any).status || (t.done_date ? "completed" : "in_progress");
+        const progress =
+          status === "completed" ? 100 : status === "in_progress" ? 60 : 15;
 
         items.push({
           id: t.id,
@@ -99,7 +110,12 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
           startDate: startDateStr,
           endDate: dueDate,
           progress,
-          status: status === "completed" ? "completed" : status === "on_hold" ? "on_hold" : "in_progress",
+          status:
+            status === "completed"
+              ? "completed"
+              : status === "on_hold"
+                ? "on_hold"
+                : "in_progress",
           assigneeName: "Field Team",
           dependency: project.milestones[0]?.title,
           criticalPath: false,
@@ -159,7 +175,8 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
         {
           id: "tp-5",
           isMilestone: false,
-          title: "Final Authority Joint Inspection & Building Completion Certificate (BCC)",
+          title:
+            "Final Authority Joint Inspection & Building Completion Certificate (BCC)",
           startDate: "2026-12-10",
           endDate: "2026-12-30",
           progress: 0,
@@ -225,8 +242,14 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
   const getPositionStyles = (startDate: string, endDate: string) => {
     const s = Math.max(timelineStart, new Date(startDate).getTime());
     const e = Math.min(timelineEnd, new Date(endDate).getTime());
-    const leftPercent = Math.max(0, Math.min(100, ((s - timelineStart) / totalDuration) * 100));
-    const widthPercent = Math.max(2, Math.min(100 - leftPercent, ((e - s) / totalDuration) * 100));
+    const leftPercent = Math.max(
+      0,
+      Math.min(100, ((s - timelineStart) / totalDuration) * 100),
+    );
+    const widthPercent = Math.max(
+      2,
+      Math.min(100 - leftPercent, ((e - s) / totalDuration) * 100),
+    );
     return { left: `${leftPercent}%`, width: `${widthPercent}%` };
   };
 
@@ -237,7 +260,7 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
   const handleToggleItem = async (item: TimelineItem) => {
     if (item.isMilestone) {
       const updated = project.milestones.map((m) =>
-        m.id === item.id ? { ...m, completed: !m.completed } : m
+        m.id === item.id ? { ...m, completed: !m.completed } : m,
       );
       await update("projects", {
         id: project.id,
@@ -264,12 +287,16 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
               <h3 className="text-base font-bold text-foreground">
                 GroupCRM Interactive Gantt Timeline
               </h3>
-              <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-[10px]">
+              <Badge
+                variant="outline"
+                className="bg-primary/5 text-primary border-primary/20 text-[10px]"
+              >
                 Critical Path Engine
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              Automated milestone dependencies, authority NOC critical path & site work packages.
+              Automated milestone dependencies, authority NOC critical path &
+              site work packages.
             </p>
           </div>
         </div>
@@ -349,10 +376,14 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
                 Schedule Progress
               </p>
-              <p className="text-2xl font-bold text-foreground mt-0.5">{overallProgress}%</p>
+              <p className="text-2xl font-bold text-foreground mt-0.5">
+                {overallProgress}%
+              </p>
             </div>
             <div className="w-12 h-12 rounded-full border-4 border-muted flex items-center justify-center relative">
-              <span className="text-xs font-bold text-primary">{overallProgress}%</span>
+              <span className="text-xs font-bold text-primary">
+                {overallProgress}%
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -363,7 +394,9 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
               <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
                 Total Work Packages
               </p>
-              <p className="text-2xl font-bold text-blue-400 mt-0.5">{timelineItems.length}</p>
+              <p className="text-2xl font-bold text-blue-400 mt-0.5">
+                {timelineItems.length}
+              </p>
             </div>
             <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400">
               <Clock className="w-5 h-5" />
@@ -412,32 +445,36 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
             <div className="flex border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
               <div className="w-[320px] p-3.5 border-r border-border shrink-0 flex items-center justify-between">
                 <span>Work Package / Milestone</span>
-                <span className="text-[10px] text-muted-foreground">Dates & Prereq</span>
+                <span className="text-[10px] text-muted-foreground">
+                  Dates & Prereq
+                </span>
               </div>
 
               {/* Timeline Header Columns */}
               <div className="flex-1 flex relative">
-                {viewMode === "weeks" ? (
-                  weeksColumns.map((col, idx) => (
-                    <div
-                      key={idx}
-                      className="flex-1 p-2 text-center border-r border-border/40 text-[11px] truncate"
-                    >
-                      <div className="font-bold text-foreground/80">{col.label}</div>
-                      <div className="text-[9px] text-muted-foreground">{col.start.slice(5)}</div>
-                    </div>
-                  ))
-                ) : (
-                  monthsColumns.map((col, idx) => (
-                    <div
-                      key={idx}
-                      style={{ flex: col.flex }}
-                      className="p-2.5 text-center border-r border-border/40 text-xs font-bold text-foreground/90 truncate"
-                    >
-                      {col.label}
-                    </div>
-                  ))
-                )}
+                {viewMode === "weeks"
+                  ? weeksColumns.map((col, idx) => (
+                      <div
+                        key={idx}
+                        className="flex-1 p-2 text-center border-r border-border/40 text-[11px] truncate"
+                      >
+                        <div className="font-bold text-foreground/80">
+                          {col.label}
+                        </div>
+                        <div className="text-[9px] text-muted-foreground">
+                          {col.start.slice(5)}
+                        </div>
+                      </div>
+                    ))
+                  : monthsColumns.map((col, idx) => (
+                      <div
+                        key={idx}
+                        style={{ flex: col.flex }}
+                        className="p-2.5 text-center border-r border-border/40 text-xs font-bold text-foreground/90 truncate"
+                      >
+                        {col.label}
+                      </div>
+                    ))}
               </div>
             </div>
 
@@ -445,7 +482,9 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
             <div className="relative divide-y divide-border/40">
               {/* Vertical TODAY Marker Line */}
               <div
-                style={{ left: `calc(320px + (100% - 320px) * ${todayLeftPercent / 100})` }}
+                style={{
+                  left: `calc(320px + (100% - 320px) * ${todayLeftPercent / 100})`,
+                }}
                 className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-20 pointer-events-none opacity-80"
               >
                 <div className="sticky top-1 -translate-x-1/2 bg-red-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow">
@@ -488,9 +527,14 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
                       </div>
 
                       <div className="flex items-center gap-2 text-[10px] text-muted-foreground pl-6">
-                        <span>{item.startDate.slice(5)} to {item.endDate.slice(5)}</span>
+                        <span>
+                          {item.startDate.slice(5)} to {item.endDate.slice(5)}
+                        </span>
                         {item.criticalPath && (
-                          <Badge variant="outline" className="text-[9px] px-1 py-0 bg-amber-500/10 text-amber-400 border-amber-500/20">
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] px-1 py-0 bg-amber-500/10 text-amber-400 border-amber-500/20"
+                          >
                             Critical
                           </Badge>
                         )}
@@ -506,8 +550,14 @@ export const GanttTimelineTab = ({ project, onRefresh }: GanttTimelineTabProps) 
                     <div className="flex-1 relative h-14 flex items-center px-1">
                       {/* Grid guideline columns */}
                       <div className="absolute inset-0 flex pointer-events-none">
-                        {(viewMode === "weeks" ? weeksColumns : monthsColumns).map((_, idx) => (
-                          <div key={idx} className="flex-1 border-r border-border/15 h-full" />
+                        {(viewMode === "weeks"
+                          ? weeksColumns
+                          : monthsColumns
+                        ).map((_, idx) => (
+                          <div
+                            key={idx}
+                            className="flex-1 border-r border-border/15 h-full"
+                          />
                         ))}
                       </div>
 

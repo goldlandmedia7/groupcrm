@@ -74,10 +74,7 @@ serve(async (req: Request) => {
       // -------------------------------------------------------
       const result = SendEmailSchema.safeParse(body);
       if (!result.success) {
-        return createErrorResponse(
-          400,
-          result.error.errors[0].message,
-        );
+        return createErrorResponse(400, result.error.errors[0].message);
       }
 
       body = result.data;
@@ -98,8 +95,8 @@ serve(async (req: Request) => {
 
       const supabaseUrl =
         Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") !== undefined
-          ? Deno.env.get("SUPABASE_URL") ?? ""
-          : Deno.env.get("VITE_SUPABASE_URL") ?? "";
+          ? (Deno.env.get("SUPABASE_URL") ?? "")
+          : (Deno.env.get("VITE_SUPABASE_URL") ?? "");
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
       const supabase = createClient(supabaseUrl, serviceKey);
 

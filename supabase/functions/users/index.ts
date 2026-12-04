@@ -127,8 +127,15 @@ async function updateSaleAvatar(user_id: string, avatar: string) {
 }
 
 async function inviteUser(req: Request, currentUserSale: any) {
-  const { email, password, first_name, last_name, disabled, administrator, role_key } =
-    await req.json();
+  const {
+    email,
+    password,
+    first_name,
+    last_name,
+    disabled,
+    administrator,
+    role_key,
+  } = await req.json();
 
   if (!currentUserSale.administrator) {
     return createErrorResponse(401, "Not Authorized");
@@ -286,20 +293,20 @@ async function assignTenantMembership(
   // Regular tenants are assigned based on role
   let tenantId: string;
 
-  if (role.scope_default === 'group') {
+  if (role.scope_default === "group") {
     // Group-level role - assign to all active tenants
     const { data: tenants } = await supabaseAdmin
       .from("tenants")
       .select("id")
       .eq("active", true);
-    
+
     if (tenants && tenants.length > 0) {
       for (const tenant of tenants) {
         await supabaseAdmin.from("tenant_memberships").insert({
           sales_id: saleId,
           tenant_id: tenant.id,
           role_id: role.id,
-          status: 'active',
+          status: "active",
         });
       }
     }
@@ -307,20 +314,20 @@ async function assignTenantMembership(
     // Tenant-specific role - determine tenant from role key mapping
     // Map role keys to tenant IDs
     const roleTenantMap: Record<string, string> = {
-      'goldland': 'goldland',
-      'abbadi': 'abbadi', 
-      'casavera': 'casavera',
+      goldland: "goldland",
+      abbadi: "abbadi",
+      casavera: "casavera",
       // Default: assign to first active tenant
     };
-    
+
     tenantId = roleTenantMap[roleKey] || (await getFirstActiveTenantId());
-    
+
     if (tenantId) {
       await supabaseAdmin.from("tenant_memberships").insert({
         sales_id: saleId,
         tenant_id: tenantId,
         role_id: role.id,
-        status: 'active',
+        status: "active",
       });
     }
   }
@@ -332,7 +339,7 @@ async function getFirstActiveTenantId(): Promise<string | null> {
     .select("id")
     .eq("active", true)
     .limit(1);
-  
+
   return data?.[0]?.id || null;
 }
 

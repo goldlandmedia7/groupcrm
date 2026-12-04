@@ -30,7 +30,9 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [holdingTaskId, setHoldingTaskId] = useState<number | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "in_progress" | "completed" | "on_hold">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "in_progress" | "completed" | "on_hold"
+  >("all");
   const [searchQuery, setSearchQuery] = useState("");
 
   const { data: allTasks = [], refetch } = useGetList<Task>("tasks", {
@@ -41,17 +43,23 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
   // Filter tasks belonging to this project
   const projectTasks = allTasks.filter((t) => {
     if (t.project_id === project.id) return true;
-    if (t.project_name && (
-      t.project_name.toLowerCase().includes(project.reference_no.toLowerCase()) ||
-      t.project_name.toLowerCase().includes(project.name.toLowerCase().slice(0, 15))
-    )) {
+    if (
+      t.project_name &&
+      (t.project_name
+        .toLowerCase()
+        .includes(project.reference_no.toLowerCase()) ||
+        t.project_name
+          .toLowerCase()
+          .includes(project.name.toLowerCase().slice(0, 15)))
+    ) {
       return true;
     }
     return false;
   });
 
   const filteredTasks = projectTasks.filter((t) => {
-    if (statusFilter !== "all" && (t.status || "pending") !== statusFilter) return false;
+    if (statusFilter !== "all" && (t.status || "pending") !== statusFilter)
+      return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchText = t.text.toLowerCase().includes(q);
@@ -64,7 +72,7 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
   const handleStatusChange = async (
     task: Task,
     newStatus: "pending" | "in_progress" | "completed" | "on_hold",
-    holdReason?: string
+    holdReason?: string,
   ) => {
     try {
       await update(
@@ -76,13 +84,16 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
             status: newStatus,
             completed: newStatus === "completed",
             hold_reason: newStatus === "on_hold" ? holdReason : undefined,
-            done_date: newStatus === "completed" ? new Date().toISOString() : undefined,
+            done_date:
+              newStatus === "completed" ? new Date().toISOString() : undefined,
           },
           previousData: task,
         },
-        { mutationMode: "optimistic" }
+        { mutationMode: "optimistic" },
       );
-      notify(`Task updated to ${newStatus.replace("_", " ")}`, { type: "success" });
+      notify(`Task updated to ${newStatus.replace("_", " ")}`, {
+        type: "success",
+      });
       refetch();
     } catch {
       notify("Failed to update task status", { type: "error" });
@@ -101,15 +112,19 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
             notify("Project task created successfully", { type: "success" });
             refetch();
           },
-        }
+        },
       );
     } catch {
       notify("Failed to create task", { type: "error" });
     }
   };
 
-  const activeCount = projectTasks.filter((t) => t.status !== "completed").length;
-  const completedCount = projectTasks.filter((t) => t.status === "completed").length;
+  const activeCount = projectTasks.filter(
+    (t) => t.status !== "completed",
+  ).length;
+  const completedCount = projectTasks.filter(
+    (t) => t.status === "completed",
+  ).length;
   const onHoldCount = projectTasks.filter((t) => t.status === "on_hold").length;
 
   return (
@@ -119,40 +134,69 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
         <Card className="border-border/60 bg-muted/20">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
-              <span className="text-xs text-muted-foreground font-medium">Total Deliverables</span>
+              <span className="text-xs text-muted-foreground font-medium">
+                Total Deliverables
+              </span>
               <p className="text-2xl font-black">{projectTasks.length}</p>
             </div>
-            <Badge variant="outline" className="text-xs">All Scoped</Badge>
+            <Badge variant="outline" className="text-xs">
+              All Scoped
+            </Badge>
           </CardContent>
         </Card>
 
         <Card className="border-border/60 bg-muted/20">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
-              <span className="text-xs text-muted-foreground font-medium">Active Tasks</span>
+              <span className="text-xs text-muted-foreground font-medium">
+                Active Tasks
+              </span>
               <p className="text-2xl font-black text-primary">{activeCount}</p>
             </div>
-            <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">In-Flight</Badge>
+            <Badge
+              variant="outline"
+              className="text-xs bg-primary/10 text-primary border-primary/20"
+            >
+              In-Flight
+            </Badge>
           </CardContent>
         </Card>
 
         <Card className="border-border/60 bg-muted/20">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
-              <span className="text-xs text-muted-foreground font-medium">Completed</span>
-              <p className="text-2xl font-black text-emerald-500">{completedCount}</p>
+              <span className="text-xs text-muted-foreground font-medium">
+                Completed
+              </span>
+              <p className="text-2xl font-black text-emerald-500">
+                {completedCount}
+              </p>
             </div>
-            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Done</Badge>
+            <Badge
+              variant="outline"
+              className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+            >
+              Done
+            </Badge>
           </CardContent>
         </Card>
 
         <Card className="border-border/60 bg-muted/20">
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
-              <span className="text-xs text-muted-foreground font-medium">On Hold</span>
-              <p className="text-2xl font-black text-amber-500">{onHoldCount}</p>
+              <span className="text-xs text-muted-foreground font-medium">
+                On Hold
+              </span>
+              <p className="text-2xl font-black text-amber-500">
+                {onHoldCount}
+              </p>
             </div>
-            <Badge variant="outline" className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/20">Pending Action</Badge>
+            <Badge
+              variant="outline"
+              className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/20"
+            >
+              Pending Action
+            </Badge>
           </CardContent>
         </Card>
       </div>
@@ -162,7 +206,9 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
         <div className="flex flex-wrap items-center gap-2">
           {/* Status filters */}
           <div className="flex items-center gap-1 p-1 bg-muted/40 rounded-xl border border-border text-xs">
-            {(["all", "pending", "in_progress", "on_hold", "completed"] as const).map((st) => (
+            {(
+              ["all", "pending", "in_progress", "on_hold", "completed"] as const
+            ).map((st) => (
               <button
                 key={st}
                 type="button"
@@ -207,7 +253,8 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
             <Clock className="w-8 h-8 text-muted-foreground mx-auto" />
             <p className="text-sm font-semibold">No project tasks found</p>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              There are currently no deliverables matching the selected filter for this project.
+              There are currently no deliverables matching the selected filter
+              for this project.
             </p>
             <Button
               size="sm"
@@ -242,7 +289,9 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
                 <div className="flex items-start gap-3 min-w-0">
                   <button
                     type="button"
-                    onClick={() => handleStatusChange(task, isDone ? "pending" : "completed")}
+                    onClick={() =>
+                      handleStatusChange(task, isDone ? "pending" : "completed")
+                    }
                     className="mt-0.5 shrink-0 focus:outline-none"
                     title={isDone ? "Mark Pending" : "Mark Completed"}
                   >
@@ -256,7 +305,9 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
                   <div className="space-y-1.5 min-w-0">
                     <p
                       className={`text-sm font-medium leading-snug ${
-                        isDone ? "line-through text-muted-foreground" : "text-foreground"
+                        isDone
+                          ? "line-through text-muted-foreground"
+                          : "text-foreground"
                       }`}
                     >
                       {task.text}
@@ -274,7 +325,8 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
                         <Badge
                           variant="outline"
                           className={`text-[10px] font-bold px-1.5 py-0 ${
-                            task.priority === "urgent" || task.priority === "critical"
+                            task.priority === "urgent" ||
+                            task.priority === "critical"
                               ? "bg-red-500/10 text-red-500 border-red-500/30"
                               : task.priority === "high"
                                 ? "bg-amber-500/10 text-amber-500 border-amber-500/30"
@@ -292,8 +344,12 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
                         </span>
                       )}
 
-                      {task.carried_over_count && task.carried_over_count > 0 ? (
-                        <Badge variant="outline" className="text-[10px] bg-red-500/10 text-red-400 border-red-500/20">
+                      {task.carried_over_count &&
+                      task.carried_over_count > 0 ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] bg-red-500/10 text-red-400 border-red-500/20"
+                        >
                           Carried {task.carried_over_count}d
                         </Badge>
                       ) : null}
@@ -302,7 +358,9 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
                     {isOnHold && task.hold_reason && (
                       <div className="p-2 rounded bg-amber-500/10 border border-amber-500/20 text-xs text-amber-400 flex items-start gap-1.5">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                        <span><strong>Hold Reason:</strong> {task.hold_reason}</span>
+                        <span>
+                          <strong>Hold Reason:</strong> {task.hold_reason}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -378,7 +436,9 @@ export const ProjectTasksTab = ({ project }: ProjectTasksTabProps) => {
             "Project Task"
           }
           onSubmit={(reason: string) => {
-            const task = projectTasks.find((t) => Number(t.id) === holdingTaskId);
+            const task = projectTasks.find(
+              (t) => Number(t.id) === holdingTaskId,
+            );
             if (task) {
               handleStatusChange(task, "on_hold", reason);
             }

@@ -73,7 +73,9 @@ const deleteNoteAttachments = async (req: Request, user: { id: string }) => {
 };
 
 Deno.serve(async (req: Request) =>
-  UserMiddleware(req, async (req: Request, user: { id: string }) => deleteNoteAttachments(req, user)),
+  UserMiddleware(req, async (req: Request, user: { id: string }) =>
+    deleteNoteAttachments(req, user),
+  ),
 );
 
 // Returns the files that no row uses anymore, among the given ones.
@@ -90,7 +92,10 @@ Deno.serve(async (req: Request) =>
 // reference lookup. Files used by other tenants' notes are still considered
 // "available for deletion" since the stem match is substring-based and
 // cross-tenant collisions are possible per the original design.
-const getUnreferencedNames = async (names: string[], tenantId: string): Promise<string[]> => {
+const getUnreferencedNames = async (
+  names: string[],
+  tenantId: string,
+): Promise<string[]> => {
   const { rows } = await sql<{ name: string }>`
     with candidates as (
       select name, substring(name from '^0\\.[0-9]+') as stem
@@ -123,6 +128,10 @@ const getUnreferencedNames = async (names: string[], tenantId: string): Promise<
   `.execute(db);
 
   return rows.map((row) => row.name);
-```
+};
 
-Wait, I made the file too long. Let me split this into the main function and the helper:
+const jsonResponse = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });

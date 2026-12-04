@@ -7,7 +7,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "DM",
     category: "municipalities",
     url: "https://www.dm.gov.ae/",
-    description: "Official portal for building permits, architectural/structural drawing approvals, zoning affection plans, and site completion inspection bookings across Dubai mainland.",
+    description:
+      "Official portal for building permits, architectural/structural drawing approvals, zoning affection plans, and site completion inspection bookings across Dubai mainland.",
     operating_companies: ["goldland", "abbadi", "casavera"],
     submission_guidelines: [
       "AutoCAD / BIM drawings must comply with Dubai Building Code (DBC) and Dubai BIM standards.",
@@ -30,7 +31,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "DCD",
     category: "civil_defence",
     url: "https://www.dcd.gov.ae/",
-    description: "Approval of fire fighting, fire alarm, smoke ventilation, emergency exit layouts, and issuance of Civil Defence Building Completion Certificate.",
+    description:
+      "Approval of fire fighting, fire alarm, smoke ventilation, emergency exit layouts, and issuance of Civil Defence Building Completion Certificate.",
     operating_companies: ["goldland", "abbadi", "casavera"],
     submission_guidelines: [
       "All life safety drawings must clearly show emergency egress routes, travel distances, and rated doors.",
@@ -52,7 +54,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "DEWA",
     category: "utilities",
     url: "https://www.dewa.gov.ae/",
-    description: "Single Line Diagram (SLD) approval, substation design sanction, electricity and water permanent connections, temporary construction supply, and meter energization.",
+    description:
+      "Single Line Diagram (SLD) approval, substation design sanction, electricity and water permanent connections, temporary construction supply, and meter energization.",
     operating_companies: ["abbadi", "goldland"],
     submission_guidelines: [
       "Connected load calculation must match the architectural space usage and diversity factor.",
@@ -74,7 +77,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "DDA",
     category: "municipalities",
     url: "https://dda.gov.ae/",
-    description: "Planning, zoning, and building permits for freezone clusters including Dubai Internet City, Media City, Studio City, Science Park, and Production City.",
+    description:
+      "Planning, zoning, and building permits for freezone clusters including Dubai Internet City, Media City, Studio City, Science Park, and Production City.",
     operating_companies: ["goldland", "casavera", "abbadi"],
     submission_guidelines: [
       "Zoning compliance check must precede detailed architectural submissions.",
@@ -96,7 +100,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "Trakhees",
     category: "municipalities",
     url: "https://www.trakhees.ae/",
-    description: "Commercial and residential building permits, civil inspection, and fit-out NOCs across Palm Jumeirah, JAFZA, International City, and Jumeirah Golf Estates.",
+    description:
+      "Commercial and residential building permits, civil inspection, and fit-out NOCs across Palm Jumeirah, JAFZA, International City, and Jumeirah Golf Estates.",
     operating_companies: ["goldland", "casavera", "abbadi"],
     submission_guidelines: [
       "Environmental, Health and Safety (EHS) risk assessment required for all fit-out works.",
@@ -118,7 +123,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "Nakheel",
     category: "developers",
     url: "https://www.nakheel.com/",
-    description: "Preliminary developer NOCs and alteration approvals for villas and apartments across Palm Jumeirah, Jumeirah Islands, JVC, JVT, and Al Furjan.",
+    description:
+      "Preliminary developer NOCs and alteration approvals for villas and apartments across Palm Jumeirah, Jumeirah Islands, JVC, JVT, and Al Furjan.",
     operating_companies: ["goldland", "casavera"],
     submission_guidelines: [
       "Villa extensions must not exceed maximum permissible GFA and plot boundary setback rules.",
@@ -140,7 +146,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "Concordia",
     category: "developers",
     url: "https://www.concordiadubai.com/",
-    description: "Fit-out permits, hot work permits, service elevator booking, and site security access passes across all commercial and residential towers in Jumeirah Lakes Towers (JLT).",
+    description:
+      "Fit-out permits, hot work permits, service elevator booking, and site security access passes across all commercial and residential towers in Jumeirah Lakes Towers (JLT).",
     operating_companies: ["casavera", "abbadi"],
     submission_guidelines: [
       "Hot work permits (welding, cutting, brazing) must be applied 48 hours prior to execution.",
@@ -162,7 +169,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "Dubai South",
     category: "municipalities",
     url: "https://www.dubaisouth.ae/",
-    description: "Zoning permits, building permits, warehouse industrial fit-out, and logistics approvals across Dubai South Aerospace and Logistics corridors.",
+    description:
+      "Zoning permits, building permits, warehouse industrial fit-out, and logistics approvals across Dubai South Aerospace and Logistics corridors.",
     operating_companies: ["goldland", "abbadi"],
     submission_guidelines: [
       "High-bay warehouse structural racking requires dedicated seismic and floor load certifications.",
@@ -182,7 +190,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "Emaar",
     category: "developers",
     url: "https://www.emaar.com/",
-    description: "Alteration NOCs, interior fit-out permits, and contractor gate passes for villas and high-rise apartments in Downtown Dubai, Dubai Hills Estate, Arabian Ranches, and Creek Harbour.",
+    description:
+      "Alteration NOCs, interior fit-out permits, and contractor gate passes for villas and high-rise apartments in Downtown Dubai, Dubai Hills Estate, Arabian Ranches, and Creek Harbour.",
     operating_companies: ["casavera", "goldland"],
     submission_guidelines: [
       "Interior modifications must not breach tower MEP vertical risers or shared acoustic slabs.",
@@ -202,7 +211,8 @@ export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
     acronym: "Empower",
     category: "utilities",
     url: "https://www.empower.ae/",
-    description: "District cooling connection approvals, energy transfer station (ETS) design approvals, delta T optimization, and consumption clearance certificates.",
+    description:
+      "District cooling connection approvals, energy transfer station (ETS) design approvals, delta T optimization, and consumption clearance certificates.",
     operating_companies: ["abbadi"],
     submission_guidelines: [
       "Chilled water piping schematics and pressure rating must conform to Empower technical specifications.",

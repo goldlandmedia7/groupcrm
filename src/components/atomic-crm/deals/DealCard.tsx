@@ -40,8 +40,7 @@ export const DealCardContent = ({
   };
 
   const todayStr = new Date().toISOString().split("T")[0];
-  const isOverdue =
-    deal.next_followup_at && deal.next_followup_at < todayStr;
+  const isOverdue = deal.next_followup_at && deal.next_followup_at < todayStr;
 
   const renderCompanyBadge = () => {
     switch (deal.tenant_id) {

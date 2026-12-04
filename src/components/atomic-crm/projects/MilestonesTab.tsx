@@ -10,7 +10,13 @@ import {
   Building2,
   FileCheck2,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Project } from "../types";
@@ -25,7 +31,7 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
   const notify = useNotify();
   const [inspectionDate, setInspectionDate] = useState<string>("2026-11-28");
   const [inspectorNotes, setInspectorNotes] = useState<string>(
-    "Emaar Retail and Dubai Municipality joint site inspection scheduled for final electrical & fire ceiling closure."
+    "Emaar Retail and Dubai Municipality joint site inspection scheduled for final electrical & fire ceiling closure.",
   );
   const [isEditingInspection, setIsEditingInspection] = useState(false);
 
@@ -36,7 +42,9 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
         return {
           ...m,
           completed: nextState,
-          completed_at: nextState ? new Date().toISOString().split("T")[0] : undefined,
+          completed_at: nextState
+            ? new Date().toISOString().split("T")[0]
+            : undefined,
         };
       }
       return m;
@@ -44,7 +52,7 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
 
     const completedCount = updatedMilestones.filter((m) => m.completed).length;
     const progress_percent = Math.round(
-      (completedCount / updatedMilestones.length) * 100
+      (completedCount / updatedMilestones.length) * 100,
     );
 
     const activeMilestone =
@@ -65,7 +73,7 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
           },
           previousData: project,
         },
-        { mutationMode: "optimistic" }
+        { mutationMode: "optimistic" },
       );
       notify("Milestone stage updated successfully", { type: "success" });
       onRefresh();
@@ -91,10 +99,14 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                     Authority & Execution Milestones
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
-                    Track sequence from authority identification through DM/Civil Defence clearance to handover.
+                    Track sequence from authority identification through
+                    DM/Civil Defence clearance to handover.
                   </CardDescription>
                 </div>
-                <Badge variant="outline" className="text-xs px-2.5 py-0.5 bg-primary/10 text-primary border-primary/20">
+                <Badge
+                  variant="outline"
+                  className="text-xs px-2.5 py-0.5 bg-primary/10 text-primary border-primary/20"
+                >
                   {completedCount} of {project.milestones.length} Completed
                 </Badge>
               </div>
@@ -121,7 +133,9 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                       <button
                         type="button"
                         className="mt-0.5 shrink-0 focus:outline-none"
-                        title={isCompleted ? "Mark incomplete" : "Mark completed"}
+                        title={
+                          isCompleted ? "Mark incomplete" : "Mark completed"
+                        }
                       >
                         {isCompleted ? (
                           <CheckCircle2 className="w-5 h-5 text-emerald-500" />
@@ -172,7 +186,8 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
 
                     <div className="shrink-0 text-right space-y-1">
                       <span className="text-[11px] font-mono text-muted-foreground block">
-                        Due: {milestone.due_date || project.target_completion_date}
+                        Due:{" "}
+                        {milestone.due_date || project.target_completion_date}
                       </span>
                       <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
                         Click to {isCompleted ? "reopen" : "complete"}
@@ -195,7 +210,10 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                   <ShieldCheck className="w-4 h-4 text-emerald-500" />
                   Authority Inspection Schedule
                 </span>
-                <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                >
                   Booked
                 </Badge>
               </CardTitle>
@@ -206,10 +224,14 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" /> Next Inspection Date
                   </span>
-                  <strong className="text-foreground font-mono">{inspectionDate}</strong>
+                  <strong className="text-foreground font-mono">
+                    {inspectionDate}
+                  </strong>
                 </div>
                 <div className="text-muted-foreground">
-                  <p className="font-medium text-foreground mb-1">Inspector Notes & Scope:</p>
+                  <p className="font-medium text-foreground mb-1">
+                    Inspector Notes & Scope:
+                  </p>
                   {isEditingInspection ? (
                     <div className="space-y-2 mt-2">
                       <input
@@ -238,7 +260,9 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                           className="h-7 text-xs"
                           onClick={() => {
                             setIsEditingInspection(false);
-                            notify("Inspection schedule updated", { type: "success" });
+                            notify("Inspection schedule updated", {
+                              type: "success",
+                            });
                           }}
                         >
                           Save
@@ -246,7 +270,9 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                       </div>
                     </div>
                   ) : (
-                    <p className="italic text-foreground/90">{inspectorNotes}</p>
+                    <p className="italic text-foreground/90">
+                      {inspectorNotes}
+                    </p>
                   )}
                 </div>
               </div>
@@ -304,7 +330,8 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
           <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-500">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <p>
-              Remember to verify that all on-site technicians carry active Emirates IDs and valid contractor passes during inspector visits.
+              Remember to verify that all on-site technicians carry active
+              Emirates IDs and valid contractor passes during inspector visits.
             </p>
           </div>
         </div>
