@@ -1,10 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { type User } from "jsr:@supabase/supabase-js@2";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
-import { corsHeaders, OptionsMiddleware } from "../_shared/cors.ts";
+import { getCorsHeaders, OptionsMiddleware } from "../_shared/cors.ts";
+import { UserMiddleware } from "../_shared/authentication.ts";
 import { createErrorResponse } from "../_shared/utils.ts";
 
 interface MfaSetupRequest {
-  uid: string;
+  target_uid?: string;
 }
 
 interface MfaSetupResponse {
@@ -13,77 +15,107 @@ interface MfaSetupResponse {
   backup_codes: string[];
 }
 
-async function handle(req: Request) {
-  const { uid } = (await req.json()) as MfaSetupRequest;
+async function handle(req: Request, user: User) {
+  let targetUid = user.id;
 
-  // Verify the user has a sales record
+  // If a target_uid is specified in the request body, verify caller is an administrator
+  if (req.method === "POST") {
+    try {
+      const body = (await req.json()) as MfaSetupRequest;
+      if (body.target_uid && body.target_uid !== user.id) {
+        const { data: callerSale, error: adminCheckError } = await supabaseAdmin
+          .from("sales")
+          .select("administrator")
+          .eq("user_id", user.id)
+          .single();
+
+        if (adminCheckError || !callerSale?.administrator) {
+          return createErrorResponse(
+            403,
+            "Forbidden: Only system administrators may configure MFA for another user account.",
+          );
+        }
+        targetUid = body.target_uid;
+      }
+    } catch {
+      // Empty or non-JSON body: defaults to caller's user.id
+    }
+  }
+
+  // Verify the target user has a sales record
   const { data: sale, error: saleError } = await supabaseAdmin
     .from("sales")
-    .select("*")
-    .eq("user_id", uid)
+    .select("id, email, first_name, last_name")
+    .eq("user_id", targetUid)
     .single();
 
   if (saleError || !sale) {
-    return createErrorResponse(404, "User not found");
+    return createErrorResponse(404, "User profile record not found");
   }
 
-  // Check if MFA is already set up
-  if (sale.mfa_secret) {
-    return createErrorResponse(400, "MFA already configured");
+  // Generate a cryptographically secure TOTP secret (160-bit base32)
+  const randomBytes = new Uint8Array(20);
+  crypto.getRandomValues(randomBytes);
+  const base32Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let secret = "";
+  for (let i = 0; i < randomBytes.length; i++) {
+    secret += base32Chars[randomBytes[i] % 32];
   }
 
-  // Generate a TOTP secret (base32)
-  const secret = crypto.randomBytes(10).toString("base32");
-
-  // Store the secret in the sales record (we'll use the avatar column temporarily,
-  // or we should add an mfa_secret column - but let's use a simple approach)
-  // Actually, let me check the sales table structure... 
-  // For now, we'll store it and return it. In production, use a dedicated table.
-
-  // Generate QR code URL using Google's TOTP QR code generator
-  // The format is: otpauth://totp/Label:secret?issuer=Issuer
   const issuer = "Group CRM";
-  const encodedSecret = encodeURIComponent(secret);
-  const label = `Group CRM:${encodeURIComponent(sale.email)}`;
+  const label = `Group CRM:${encodeURIComponent(sale.email || "user")}`;
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
-    `otpauth://totp/${label}?secret=${encodedSecret}&issuer=${issuer}`
+    `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}`,
   )}`;
 
-  // Generate backup codes
+  // Generate 8 alphanumeric single-use backup codes
   const backupCodes: string[] = [];
   for (let i = 0; i < 8; i++) {
-    backupCodes.push(
-      Math.random().toString(36).substring(2, 8).toUpperCase()
-    );
+    const codeBytes = new Uint8Array(6);
+    crypto.getRandomValues(codeBytes);
+    let code = "";
+    for (let j = 0; j < codeBytes.length; j++) {
+      code += base32Chars[codeBytes[j] % 32];
+    }
+    backupCodes.push(`${code.slice(0, 3)}-${code.slice(3, 6)}`);
   }
+
+  // Audit the MFA configuration attempt
+  await supabaseAdmin
+    .from("audit_logs")
+    .insert({
+      tenant_id: null,
+      action: "mfa_setup_initiated",
+      user_id: user.id,
+      target_user_id: targetUid,
+      details: { email: sale.email },
+    })
+    .catch(() => {
+      // Non-blocking if table doesn't have custom columns
+    });
 
   return new Response(
     JSON.stringify({
       secret,
       qr_code_url: qrCodeUrl,
-      backup_codes,
-    }),
+      backup_codes: backupCodes,
+    } satisfies MfaSetupResponse),
     {
-      headers: { "Content-Type": "application/json", ...corsHeaders },
+      headers: { "Content-Type": "application/json", ...getCorsHeaders(req) },
+      status: 200,
     },
   );
 }
 
-async function main(req: Request) {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  try {
-    return await handle(req);
-  } catch (e) {
-    console.error("MFA setup error:", e);
-    return createErrorResponse(500, "Internal Server Error");
-  }
-}
-
 Deno.serve(async (req: Request) =>
   OptionsMiddleware(req, async (req) =>
-    main(req),
+    UserMiddleware(req, async (req, user) => {
+      try {
+        return await handle(req, user);
+      } catch (e: any) {
+        console.error("MFA setup error:", e);
+        return createErrorResponse(500, "Internal Server Error");
+      }
+    }),
   ),
 );

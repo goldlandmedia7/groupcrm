@@ -11,17 +11,26 @@ const createHtmlPlugin = ({
   minify?: boolean;
 } = {}): Plugin => ({
   name: "vite-plugin-simple-html",
-  transformIndexHtml(html: string) {
-    let result = html;
-    if (inject?.data) {
-      for (const [key, value] of Object.entries(inject.data)) {
-        result = result.replaceAll(
-          new RegExp(`<%=\\s*${key}\\s*%>`, "g"),
-          value,
-        );
+  transformIndexHtml: {
+    order: "pre",
+    handler(html: string) {
+      let result = html;
+      if (inject?.data) {
+        for (const [key, value] of Object.entries(inject.data)) {
+          result = result.replaceAll(
+            new RegExp(`<%=\\s*${key}\\s*%>`, "g"),
+            value,
+          );
+        }
+        if (inject.data.mainScript) {
+          result = result.replace(
+            "/src/main.tsx",
+            `/${inject.data.mainScript.replace(/^\//, "")}`,
+          );
+        }
       }
-    }
-    return result;
+      return result;
+    },
   },
 });
 
@@ -48,12 +57,11 @@ export default defineConfig({
     }),
   ],
   define: {
-    "import.meta.env.VITE_IS_DEMO": JSON.stringify("true"),
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(
-      process.env.VITE_SUPABASE_URL ?? "https://demo.example.org",
+      process.env.VITE_SUPABASE_URL,
     ),
     "import.meta.env.VITE_SB_PUBLISHABLE_KEY": JSON.stringify(
-      process.env.VITE_SB_PUBLISHABLE_KEY ?? "https://demo.example.org",
+      process.env.VITE_SB_PUBLISHABLE_KEY,
     ),
   },
   base: "./",

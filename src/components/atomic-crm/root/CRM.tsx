@@ -4,8 +4,10 @@ import type {
   DashboardComponent,
   LayoutComponent,
 } from "ra-core";
-import { CustomRoutes, localStorageStore, Resource } from "ra-core";
-import { useEffect, useMemo } from "react";
+import { CustomRoutes, Resource, CanAccess } from "ra-core";
+import { localStorageStore } from "ra-core";
+import { AccessDeniedPage } from "../layout/AccessDeniedPage";
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
 import { Route, Navigate } from "react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -23,12 +25,38 @@ import deals from "../deals";
 import leads from "../leads";
 import projects from "../projects";
 import { MyDayPage } from "../my-day/MyDayPage";
-import { PortalsPage } from "../portals/PortalsPage";
-import { PerformancePage } from "../performance/PerformancePage";
-import { MessengerPage } from "../messenger/MessengerPage";
-import { QuotesPage } from "../quotes/QuotesPage";
-import { InvoicesPage } from "../invoices/InvoicesPage";
-import { FeedPage } from "../feed/FeedPage";
+const PortalsPage = lazy(() =>
+  import("../portals/PortalsPage").then((m) => ({ default: m.PortalsPage })),
+);
+const PerformancePage = lazy(() =>
+  import("../performance/PerformancePage").then((m) => ({
+    default: m.PerformancePage,
+  })),
+);
+const MessengerPage = lazy(() =>
+  import("../messenger/MessengerPage").then((m) => ({
+    default: m.MessengerPage,
+  })),
+);
+const QuotesPage = lazy(() =>
+  import("../quotes/QuotesPage").then((m) => ({ default: m.QuotesPage })),
+);
+const InvoicesPage = lazy(() =>
+  import("../invoices/InvoicesPage").then((m) => ({ default: m.InvoicesPage })),
+);
+const FeedPage = lazy(() =>
+  import("../feed/FeedPage").then((m) => ({ default: m.FeedPage })),
+);
+
+const LazyRoute = ({ children }: { children: ReactNode }) => (
+  <Suspense
+    fallback={
+      <div className="p-6 text-xs text-muted-foreground">Loading...</div>
+    }
+  >
+    {children}
+  </Suspense>
+);
 import { Layout } from "../layout/Layout";
 import { MobileLayout } from "../layout/MobileLayout";
 import { LoginPage } from "../login/LoginPage";
@@ -36,11 +64,12 @@ import { SignupPage } from "../login/SignupPage";
 import { ConfirmationRequired } from "../login/ConfirmationRequired";
 import { ImportPage } from "../misc/ImportPage";
 import { ChangelogPage } from "../misc/ChangelogPage";
-import { TenantProvider } from "@/hooks/useTenant";
+
 import {
   getAuthProvider as defaultAuthProviderBuilder,
   getDataProvider as defaultDataProviderBuilder,
 } from "../providers/supabase";
+import { withSessionConfigSync } from "../providers/commons/authSession";
 import sales from "../sales";
 import { SettingsPageMobile } from "../settings/SettingsPageMobile";
 import { ProfilePage } from "../settings/ProfilePage";
@@ -70,6 +99,11 @@ import { ContactShow } from "../contacts/ContactShow.tsx";
 import { CompanyShow } from "../companies/CompanyShow.tsx";
 import { NoteShowPage } from "../notes/NoteShowPage.tsx";
 import meetings from "../meetings";
+const GuestWaitingRoomPage = lazy(() =>
+  import("../meetings/GuestWaitingRoomPage").then((m) => ({
+    default: m.GuestWaitingRoomPage,
+  })),
+);
 
 const defaultStore = localStorageStore(undefined, "CRM");
 
@@ -182,64 +216,23 @@ export const CRM = ({
   // on login, pre-fetch the configuration to avoid a flickering
   // when accessing the app for the first time
   const wrappedAuthProvider = useMemo<AuthProvider>(
-    () => ({
-      ...authProvider,
-      login: async (params: any) => {
-        const result = await authProvider.login(params);
-        try {
-          const config = await dataProvider.getConfiguration();
-          if (Object.keys(config).length > 0) {
-            store.setItem(CONFIGURATION_STORE_KEY, config);
-          }
-        } catch {
-          // Non-critical: config will load via useConfigurationLoader
-        }
-        return result;
-      },
-      handleCallback: async (params: any) => {
-        if (!authProvider.handleCallback) {
-          throw new Error(
-            "handleCallback is not implemented in the authProvider",
-          );
-        }
-        const result = await authProvider.handleCallback(params);
-        try {
-          const config = await dataProvider.getConfiguration();
-          if (Object.keys(config).length > 0) {
-            store.setItem(CONFIGURATION_STORE_KEY, config);
-          }
-        } catch {
-          // Non-critical: config will load via useConfigurationLoader
-        }
-        return result;
-      },
-      logout: async (params: any) => {
-        try {
-          store.removeItem(CONFIGURATION_STORE_KEY);
-        } catch {
-          // Ignore
-        }
-        return authProvider.logout(params);
-      },
-    }),
+    () => withSessionConfigSync(authProvider, dataProvider, store),
     [authProvider, dataProvider, store],
   );
 
   const ResponsiveAdmin = isMobile ? MobileAdmin : DesktopAdmin;
 
   return (
-    <TenantProvider>
-      <ResponsiveAdmin
-        dataProvider={dataProvider}
-        authProvider={wrappedAuthProvider}
-        i18nProvider={i18nProvider}
-        store={store}
-        loginPage={LoginPage}
-        requireAuth
-        disableTelemetry
-        {...rest}
-      />
-    </TenantProvider>
+    <ResponsiveAdmin
+      dataProvider={dataProvider}
+      authProvider={wrappedAuthProvider}
+      i18nProvider={i18nProvider}
+      store={store}
+      loginPage={LoginPage}
+      requireAuth
+      disableTelemetry
+      {...rest}
+    />
   );
 };
 
@@ -258,7 +251,10 @@ const DesktopAdmin = (
       <CustomRoutes noLayout>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sign-up" element={<Navigate to="/login" replace />} />
-        <Route path={SignupPage.path} element={<Navigate to="/login" replace />} />
+        <Route
+          path={SignupPage.path}
+          element={<Navigate to="/login" replace />}
+        />
         <Route
           path={ConfirmationRequired.path}
           element={<ConfirmationRequired />}
@@ -269,19 +265,115 @@ const DesktopAdmin = (
           element={<ForgotPasswordPage />}
         />
         <Route path={OAuthConsentPage.path} element={<OAuthConsentPage />} />
+        <Route
+          path="/m/:joinCode"
+          element={
+            <LazyRoute>
+              <GuestWaitingRoomPage />
+            </LazyRoute>
+          }
+        />
       </CustomRoutes>
 
       <CustomRoutes>
         <Route path="/my-day" element={<MyDayPage />} />
-        <Route path="/quotes" element={<QuotesPage />} />
-        <Route path="/invoices" element={<InvoicesPage />} />
-        <Route path="/feed" element={<FeedPage />} />
-        <Route path="/messages" element={<MessengerPage />} />
-        <Route path="/portals" element={<PortalsPage />} />
-        <Route path="/performance" element={<PerformancePage />} />
+        <Route
+          path="/quotes"
+          element={
+            <CanAccess
+              resource="quotes"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <QuotesPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/invoices"
+          element={
+            <CanAccess
+              resource="invoices"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <InvoicesPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/feed"
+          element={
+            <LazyRoute>
+              <FeedPage />
+            </LazyRoute>
+          }
+        />
+        <Route
+          path="/messages"
+          element={
+            <LazyRoute>
+              <MessengerPage />
+            </LazyRoute>
+          }
+        />
+        <Route
+          path="/portals"
+          element={
+            <CanAccess
+              resource="portals"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <PortalsPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/performance"
+          element={
+            <CanAccess
+              resource="performance"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <PerformancePage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
         <Route path={ProfilePage.path} element={<ProfilePage />} />
-        <Route path={SettingsPage.path} element={<SettingsPage />} />
-        <Route path={ImportPage.path} element={<ImportPage />} />
+        <Route
+          path={SettingsPage.path}
+          element={
+            <CanAccess
+              resource="configuration"
+              action="edit"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <SettingsPage />
+            </CanAccess>
+          }
+        />
+        <Route
+          path={ImportPage.path}
+          element={
+            <CanAccess
+              resource="configuration"
+              action="edit"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <ImportPage />
+            </CanAccess>
+          }
+        />
         <Route path={ChangelogPage.path} element={<ChangelogPage />} />
       </CustomRoutes>
       <Resource name="deals" {...deals} />
@@ -359,7 +451,10 @@ const MobileAdmin = (
         <CustomRoutes noLayout>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/sign-up" element={<Navigate to="/login" replace />} />
-          <Route path={SignupPage.path} element={<Navigate to="/login" replace />} />
+          <Route
+            path={SignupPage.path}
+            element={<Navigate to="/login" replace />}
+          />
           <Route
             path={ConfirmationRequired.path}
             element={<ConfirmationRequired />}
@@ -370,18 +465,100 @@ const MobileAdmin = (
             element={<ForgotPasswordPage />}
           />
           <Route path={OAuthConsentPage.path} element={<OAuthConsentPage />} />
+          <Route
+            path="/m/:joinCode"
+            element={
+              <LazyRoute>
+                <GuestWaitingRoomPage />
+              </LazyRoute>
+            }
+          />
         </CustomRoutes>
         <CustomRoutes>
           <Route path="/my-day" element={<MyDayPage />} />
-          <Route path="/quotes" element={<QuotesPage />} />
-          <Route path="/invoices" element={<InvoicesPage />} />
-          <Route path="/feed" element={<FeedPage />} />
-          <Route path="/messages" element={<MessengerPage />} />
-          <Route path="/portals" element={<PortalsPage />} />
-          <Route path="/performance" element={<PerformancePage />} />
+          <Route
+            path="/quotes"
+            element={
+              <CanAccess
+                resource="quotes"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <QuotesPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/invoices"
+            element={
+              <CanAccess
+                resource="invoices"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <InvoicesPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/feed"
+            element={
+              <LazyRoute>
+                <FeedPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="/messages"
+            element={
+              <LazyRoute>
+                <MessengerPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="/portals"
+            element={
+              <CanAccess
+                resource="portals"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <PortalsPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/performance"
+            element={
+              <CanAccess
+                resource="performance"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <PerformancePage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
           <Route
             path={SettingsPageMobile.path}
-            element={<SettingsPageMobile />}
+            element={
+              <CanAccess
+                resource="configuration"
+                action="edit"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <SettingsPageMobile />
+              </CanAccess>
+            }
           />
           <Route path={ChangelogPage.path} element={<ChangelogPage />} />
         </CustomRoutes>

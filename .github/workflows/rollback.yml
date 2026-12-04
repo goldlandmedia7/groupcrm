@@ -1,0 +1,86 @@
+name: Production Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_gh_pages_sha:
+        description: "Previous stable commit SHA on the Production gh-pages branch (or leave blank to revert 1 commit)"
+        required: false
+        default: ""
+        type: string
+      reason:
+        description: "Reason for rollback (incident/ticket reference)"
+        required: true
+        type: string
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  deployments: write
+
+jobs:
+  rollback-production:
+    name: Rollback Production Frontend (Requires Reviewer Approval)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ vars.PROD_APP_URL || 'https://groupcrm.goldlandcontracting.ae' }}
+
+    steps:
+      - name: Checkout deployment branch history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.PROD_DEPLOY_BRANCH || 'gh-pages' }}
+          fetch-depth: 20
+          persist-credentials: false
+
+      - name: Restore previous stable Production build
+        env:
+          PROD_DEPLOY_REMOTE: https://git:${{ secrets.PROD_DEPLOY_TOKEN || secrets.GITHUB_TOKEN }}@github.com/${{ vars.PROD_DEPLOY_REPOSITORY || github.repository }}
+          DEPLOY_BRANCH: ${{ vars.PROD_DEPLOY_BRANCH || 'gh-pages' }}
+          TARGET_SHA: ${{ inputs.target_gh_pages_sha }}
+        run: |
+          set -euo pipefail
+          git config --global user.email support+actions@github.com
+          git config --global user.name github-actions-bot
+
+          if [ -n "$TARGET_SHA" ]; then
+            RESTORE_SHA=$(git rev-parse "${TARGET_SHA}^{commit}")
+          else
+            RESTORE_SHA=$(git rev-parse "HEAD~1")
+          fi
+
+          echo "Rolling back $DEPLOY_BRANCH to $RESTORE_SHA"
+          git reset --hard "$RESTORE_SHA"
+          git push --force-with-lease "$PROD_DEPLOY_REMOTE" "HEAD:${DEPLOY_BRANCH}"
+          echo "RESTORED_SHA=$RESTORE_SHA" >> "$GITHUB_ENV"
+
+      - name: Verify Production Frontend after rollback
+        if: ${{ vars.PROD_APP_URL != '' }}
+        env:
+          PROD_URL: ${{ vars.PROD_APP_URL }}
+        run: |
+          set -euo pipefail
+          sleep 10
+          FE_CODE=$(curl -s -L -o /dev/null -w "%{http_code}" "$PROD_URL")
+          echo "Post-rollback Frontend HTTP: $FE_CODE"
+          test "$FE_CODE" -eq 200
+
+      - name: Publish Rollback Report
+        if: always()
+        run: |
+          {
+            echo "## Production Rollback Report"
+            echo "- **Environment**: \`production\`"
+            echo "- **Restored \`gh-pages\` SHA**: \`${{ env.RESTORED_SHA || 'Unknown' }}\`"
+            echo "- **Reason**: ${{ inputs.reason }}"
+            echo "- **Triggered By**: \`${{ github.actor }}\`"
+            echo "- **Database Policy**: No destructive DB rollback executed (backward-compatible migrations preserved)."
+            echo "- **Status**: \`${{ job.status }}\`"
+            echo "- **Timestamp (UTC)**: $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          } >> "$GITHUB_STEP_SUMMARY"

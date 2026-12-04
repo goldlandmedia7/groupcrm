@@ -74,28 +74,50 @@ const Header = () => {
       to: "/messages",
       match: "/messages",
       icon: MessageSquare,
+      resource: "messages",
     },
-    { label: "Feed", to: "/feed", match: "/feed", icon: Megaphone },
-    { label: "Meetings", to: "/meetings", match: "/meetings", icon: Video },
+    {
+      label: "Feed",
+      to: "/feed",
+      match: "/feed",
+      icon: Megaphone,
+      resource: "feed_posts",
+    },
+    {
+      label: "Meetings",
+      to: "/meetings",
+      match: "/meetings",
+      icon: Video,
+      resource: "meetings",
+    },
     {
       label: translate("resources.companies.name", { smart_count: 2 }),
       to: "/companies",
       match: "/companies",
       icon: Building2,
+      resource: "companies",
     },
     {
       label: translate("resources.contacts.name", { smart_count: 2 }),
       to: "/contacts",
       match: "/contacts",
       icon: Users,
+      resource: "contacts",
     },
     {
       label: "Performance",
       to: "/performance",
       match: "/performance",
       icon: Activity,
+      resource: "performance",
     },
-    { label: "Portals", to: "/portals", match: "/portals", icon: ShieldCheck },
+    {
+      label: "Portals",
+      to: "/portals",
+      match: "/portals",
+      icon: ShieldCheck,
+      resource: "portals",
+    },
   ];
 
   const activeMoreItem = moreTabs.find((item) => currentPath === item.match);
@@ -103,10 +125,10 @@ const Header = () => {
 
   return (
     <>
-      <nav className="grow w-full overflow-hidden">
-        <header className="bg-secondary border-b border-border/40 w-full">
+      <nav className="grow w-full">
+        <header className="bg-secondary border-b border-border/40 w-full relative z-40">
           <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4">
-            <div className="flex justify-between items-center h-14 gap-2">
+            <div className="flex justify-between items-center h-14 gap-3">
               <Link
                 to="/"
                 className="flex items-center gap-2 text-secondary-foreground no-underline shrink-0"
@@ -138,28 +160,38 @@ const Header = () => {
                     to="/my-day"
                     isActive={currentPath === "/my-day"}
                   />
-                  <NavigationTab
-                    label={translate("resources.deals.name", {
-                      smart_count: 2,
-                    })}
-                    to="/deals"
-                    isActive={currentPath === "/deals"}
-                  />
-                  <NavigationTab
-                    label="Projects"
-                    to="/projects"
-                    isActive={currentPath === "/projects"}
-                  />
-                  <NavigationTab
-                    label="Quotes"
-                    to="/quotes"
-                    isActive={currentPath === "/quotes"}
-                  />
-                  <NavigationTab
-                    label="Invoices"
-                    to="/invoices"
-                    isActive={currentPath === "/invoices"}
-                  />
+                  {[
+                    {
+                      resource: "deals",
+                      label: translate("resources.deals.name", {
+                        smart_count: 2,
+                      }),
+                      to: "/deals",
+                    },
+                    {
+                      resource: "projects",
+                      label: "Projects",
+                      to: "/projects",
+                    },
+                    { resource: "quotes", label: "Quotes", to: "/quotes" },
+                    {
+                      resource: "invoices",
+                      label: "Invoices",
+                      to: "/invoices",
+                    },
+                  ].map((tab) => (
+                    <CanAccess
+                      key={tab.to}
+                      resource={tab.resource}
+                      action="list"
+                    >
+                      <NavigationTab
+                        label={tab.label}
+                        to={tab.to}
+                        isActive={currentPath === tab.to}
+                      />
+                    </CanAccess>
+                  ))}
 
                   {/* Responsive More Dropdown for Secondary Modules */}
                   <DropdownMenu>
@@ -180,23 +212,28 @@ const Header = () => {
                         const Icon = item.icon;
                         const isItemActive = currentPath === item.match;
                         return (
-                          <DropdownMenuItem
+                          <CanAccess
                             key={item.to}
-                            className={`cursor-pointer rounded-md ${
-                              isItemActive
-                                ? "bg-primary/10 text-primary font-bold"
-                                : "text-foreground hover:bg-muted"
-                            }`}
-                            render={
-                              <Link
-                                to={item.to}
-                                className="flex items-center gap-2.5 w-full px-2.5 py-2 text-xs"
-                              />
-                            }
+                            resource={item.resource}
+                            action="list"
                           >
-                            <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
-                            <span>{item.label}</span>
-                          </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className={`cursor-pointer rounded-md ${
+                                isItemActive
+                                  ? "bg-primary/10 text-primary font-bold"
+                                  : "text-foreground hover:bg-muted"
+                              }`}
+                              render={
+                                <Link
+                                  to={item.to}
+                                  className="flex items-center gap-2.5 w-full px-2.5 py-2 text-xs"
+                                />
+                              }
+                            >
+                              <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
+                              <span>{item.label}</span>
+                            </DropdownMenuItem>
+                          </CanAccess>
                         );
                       })}
                     </DropdownMenuContent>
@@ -235,8 +272,8 @@ const Header = () => {
                   </CanAccess>
                   <CanAccess resource="configuration" action="edit">
                     <SettingsMenu />
+                    <ImportFromJsonMenuItem />
                   </CanAccess>
-                  <ImportFromJsonMenuItem />
                   <ChangelogMenuItem />
                 </UserMenu>
               </div>

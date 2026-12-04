@@ -1,87 +1,129 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getCorsHeaders, OptionsMiddleware } from "../_shared/cors.ts";
+import { UserMiddleware } from "../_shared/authentication.ts";
+import { createErrorResponse } from "../_shared/utils.ts";
+import { mintLiveKitJwt } from "../_shared/livekitToken.ts";
 
 interface TokenRequest {
   meeting_id: string;
 }
 
-serve(async (req) => {
-  // Create Supabase service role client
-  const supabase = createClient(
-    Deno.env.get("VITE_SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { global: { headers: { Authorization: req.headers.get("Authorization")! } } }
-  );
+serve(async (req: Request) => {
+  return OptionsMiddleware(req, async (req) => {
+    return UserMiddleware(req, async (req, caller) => {
+      if (req.method !== "POST") {
+        return createErrorResponse(405, "Method Not Allowed");
+      }
 
-  // Parse request body
-  const body = (await req.json()) as TokenRequest;
+      const supabaseUrl =
+        Deno.env.get("SUPABASE_URL") ?? Deno.env.get("VITE_SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      const supabase = createClient(supabaseUrl, serviceKey);
 
-  // Validate meeting exists and user has permission
-  const { data: meeting, error: meError } = await supabase
-    .from("meetings")
-    .select(`
-      *,
-      host:auth.users!auth.users(id, email, role_id)
-    `)
-    .eq("id", body.meeting_id)
-    .single();
+      let body: TokenRequest;
+      try {
+        body = (await req.json()) as TokenRequest;
+      } catch {
+        return createErrorResponse(400, "Invalid JSON payload");
+      }
 
-  if (meError || !meeting) {
-    return new Response(
-      JSON.stringify({ error: "Meeting not found" }),
-      { headers: { "Content-Type": "application/json" }, status: 404 }
-    );
-  }
+      if (!body.meeting_id) {
+        return createErrorResponse(400, "Missing meeting_id");
+      }
 
-  const userId = req.headers.get("X-User-Id")!;
+      // Fetch meeting
+      const { data: meeting, error: meError } = await supabase
+        .from("meetings")
+        .select("id, tenant_id, host_id, project_id, room_name, status")
+        .eq("id", body.meeting_id)
+        .single();
 
-  // Check permissions: host, project members, and managers can get tokens
-  const userRoleId = meeting.host.role_id;
+      if (meError || !meeting) {
+        return createErrorResponse(404, "Meeting not found");
+      }
 
-  // Check if user is the host
-  const isHost = meeting.host.id === userId;
+      // Verify caller has active membership in the meeting's tenant
+      const { data: membership } = await supabase
+        .from("tenant_memberships")
+        .select("id, status")
+        .eq("tenant_id", meeting.tenant_id)
+        .eq("user_id", caller.id)
+        .eq("status", "active")
+        .maybeSingle();
 
-  // Check if user is a project member
-  let isProjectMember = false;
-  if (meeting.project_id) {
-    const { data: memberCheck, error: mcError } = await supabase
-      .from("project_members")
-      .select("id")
-      .eq("project_id", meeting.project_id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    isProjectMember = !mcError && !!memberCheck;
-  }
+      if (!membership) {
+        return createErrorResponse(
+          403,
+          "Forbidden: Caller is not an active member of this tenant",
+        );
+      }
 
-  // For now, allow host and project members; managers can be added later
-  const hasPermission = isHost || isProjectMember;
+      const isHost = meeting.host_id === caller.id;
 
-  if (!hasPermission) {
-    return new Response(
-      JSON.stringify({ error: "Insufficient permissions to access this meeting" }),
-      { headers: { "Content-Type": "application/json" }, status: 403 }
-    );
-  }
+      let isProjectMember = false;
+      if (meeting.project_id) {
+        const { data: memberCheck } = await supabase
+          .from("project_members")
+          .select("id")
+          .eq("project_id", meeting.project_id)
+          .eq("user_id", caller.id)
+          .maybeSingle();
+        isProjectMember = !!memberCheck;
+      }
 
-  // Domain for the meeting
-  const domain = Deno.env.get("JITSI_DOMAIN") || "meet.crm.local";
+      const { data: participantCheck } = await supabase
+        .from("meeting_participants")
+        .select("id")
+        .eq("meeting_id", meeting.id)
+        .eq("user_id", caller.id)
+        .maybeSingle();
 
-  // Generate a short-lived JWT token for Jitsi
-  // In a real implementation, this would be a properly signed JWT
-  const token = `${userId}-${body.meeting_id}-${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
+      const hasPermission = isHost || isProjectMember || !!participantCheck;
+      if (!hasPermission) {
+        return createErrorResponse(
+          403,
+          "Insufficient permissions to access this meeting",
+        );
+      }
 
-  // Token TTL: 30 minutes
-  const ttlMinutes = 30;
-  const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString();
+      const livekitUrl = Deno.env.get("LIVEKIT_URL");
+      const apiKey = Deno.env.get("LIVEKIT_API_KEY");
+      const apiSecret = Deno.env.get("LIVEKIT_API_SECRET");
+      if (!livekitUrl || !apiKey || !apiSecret) {
+        return createErrorResponse(
+          503,
+          "LiveKit server credentials (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET) are not configured",
+        );
+      }
 
-  return new Response(
-    JSON.stringify({ 
-      domain, 
-      room: meeting.room_name,
-      jwt: token,
-      expires_at: expiresAt,
-      meeting_id: meeting.id
-    }),
-    { headers: { "Content-Type": "application/json" }, status: 200 }
-  );
+      const { token, expiresAt } = await mintLiveKitJwt({
+        apiKey,
+        apiSecret,
+        room: meeting.room_name,
+        identity: caller.id,
+        name: caller.email || caller.id,
+        metadata: JSON.stringify({ role: isHost ? "host" : "member" }),
+        isHost,
+        ttlSeconds: 1800,
+      });
+
+      return new Response(
+        JSON.stringify({
+          url: livekitUrl,
+          room: meeting.room_name,
+          token,
+          expires_at: expiresAt,
+          meeting_id: meeting.id,
+        }),
+        {
+          headers: {
+            "Content-Type": "application/json",
+            ...getCorsHeaders(req),
+          },
+          status: 200,
+        },
+      );
+    });
+  });
 });

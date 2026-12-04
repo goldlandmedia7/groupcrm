@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useGetList, useCreate, useNotify } from "ra-core";
+import { useGetList, useCreate, useNotify, useGetIdentity } from "ra-core";
 import {
   Hash,
   Send,
@@ -20,13 +20,20 @@ import {
   Check,
   Star,
   X,
+  Phone,
+  Video,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { TEAM_MEMBERS } from "../providers/fakerest/dataGenerator/sales";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
+import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
+import { ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/commons/attachments";
+import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { NewChannelModal } from "./NewChannelModal";
 import { AttachProjectModal } from "./AttachProjectModal";
-import type { Conversation, Message, Project } from "../types";
+import { MeetingPanel } from "../meetings/MeetingPanel";
+import type { Conversation, Meeting, Message, Project } from "../types";
 
 export const MessengerPage = () => {
   const notify = useNotify();
@@ -50,7 +57,75 @@ export const MessengerPage = () => {
     file_name: string;
     file_type: string;
     file_size: string;
+    file_path?: string;
+    file_url?: string;
   } | null>(null);
+  const [activeCall, setActiveCall] = useState<{
+    meeting: Meeting;
+    mode: "audio" | "video";
+  } | null>(null);
+
+  const handleStartInstantCall = async (mode: "audio" | "video") => {
+    const prefix =
+      activeConversation?.operating_company === "abbadi"
+        ? "AT"
+        : activeConversation?.operating_company === "casavera"
+          ? "CV"
+          : "GL";
+    const tenantId = prefix === "AT" ? 2 : prefix === "CV" ? 3 : 1;
+    const code = `${prefix}-${Math.floor(Math.random() * 90000 + 10000)}`;
+    const now = new Date();
+    const durationMin = mode === "audio" ? 30 : 45;
+    const end = new Date(now.getTime() + durationMin * 60 * 1000);
+    const label = mode === "audio" ? "Voice Call" : "Video Meeting";
+
+    const newMeeting: Partial<Meeting> = {
+      title: `${activeConversation?.name || "Team"} — ${label}`,
+      tenant_id: tenantId,
+      kind: activeConversation?.type === "dm" ? "call" : "instant",
+      project_id: activeConversation?.project_id,
+      host_id: authUserId,
+      scheduled_start: now.toISOString(),
+      scheduled_end: end.toISOString(),
+      timezone: "Asia/Dubai",
+      status: "live",
+      room_name: `${prefix}-${mode.toUpperCase()}-${code}`,
+      join_code: code,
+      guest_access: "waiting_room",
+      max_guests: 20,
+      created_by: currentPersona.fullName || currentPersona.email || "Unknown",
+      created_at: now.toISOString(),
+      updated_at: now.toISOString(),
+    };
+
+    try {
+      const res = await create(
+        "meetings",
+        { data: newMeeting },
+        { returnPromise: true },
+      );
+      const created = res as { data?: Meeting } | Meeting;
+      const meetingObj =
+        "data" in created && created.data ? created.data : (created as Meeting);
+      broadcastCrmMutation("meetings");
+      setActiveCall({ meeting: meetingObj, mode });
+      await create("messages", {
+        data: {
+          conversation_id: selectedConvId,
+          tenant_id: activeConversation?.tenant_id,
+          sender_id: authUserId,
+          sender_name:
+            currentPersona.fullName || currentPersona.email || "Unknown",
+          sender_role: currentPersona.role || "Employee",
+          body: `Started a ${label} (${meetingObj.room_name}). Open Meetings -> #${meetingObj.id} to join.`,
+          created_at: now.toISOString(),
+        },
+      });
+      window.dispatchEvent(new CustomEvent("group-crm:message-sent"));
+    } catch {
+      notify(`Failed to start ${label.toLowerCase()}`, { type: "error" });
+    }
+  };
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -86,21 +161,129 @@ export const MessengerPage = () => {
     if (serverMessages.length > 0) setLocalMessages(serverMessages);
   }, [serverMessages]);
 
-  // Real-time synchronization for messages and conversations
+  // Real-time synchronization via Supabase Realtime (v2 postgres_changes) + local event bus
   useEffect(() => {
-    const handleMessageSync = () => {
+    const handleLocalSync = () => {
       refetchMessages();
       refetchConversations();
     };
-    window.addEventListener("group-crm:message-sent", handleMessageSync);
-    window.addEventListener("group-crm:mutation", handleMessageSync);
-    const interval = setInterval(handleMessageSync, 4000);
+    window.addEventListener("group-crm:message-sent", handleLocalSync);
+    window.addEventListener("group-crm:mutation", handleLocalSync);
+
+    if (!isSupabaseBackendAvailable()) {
+      return () => {
+        window.removeEventListener("group-crm:message-sent", handleLocalSync);
+        window.removeEventListener("group-crm:mutation", handleLocalSync);
+      };
+    }
+
+    const supabase = getSupabaseClient();
+    const conversationId = selectedConvId;
+
+    const messageChannel = supabase
+      .channel(`messages-${conversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        () => {
+          refetchMessages();
+          refetchConversations();
+        },
+      )
+      .subscribe();
+
+    const conversationChannel = supabase
+      .channel(`conversations-${conversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "conversations",
+          filter: `id=eq.${conversationId}`,
+        },
+        () => {
+          refetchConversations();
+        },
+      )
+      .subscribe();
+
     return () => {
-      window.removeEventListener("group-crm:message-sent", handleMessageSync);
-      window.removeEventListener("group-crm:mutation", handleMessageSync);
-      clearInterval(interval);
+      window.removeEventListener("group-crm:message-sent", handleLocalSync);
+      window.removeEventListener("group-crm:mutation", handleLocalSync);
+      supabase.removeChannel(messageChannel);
+      supabase.removeChannel(conversationChannel);
     };
-  }, [refetchMessages, refetchConversations]);
+  }, [selectedConvId, refetchMessages, refetchConversations]);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadFileToStorage = async (
+    file: File,
+    _conversationId: number,
+    tenantId?: number,
+  ) => {
+    if (!isSupabaseBackendAvailable()) {
+      return {
+        file_name: file.name,
+        file_type: file.type,
+        file_size: `${Math.max(0.1, file.size / 1024 / 1024).toFixed(1)} MB`,
+      };
+    }
+
+    const supabase = getSupabaseClient();
+    const pathPrefix =
+      tenantId !== undefined && tenantId !== null ? `${tenantId}/` : "";
+    const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+    const fileExt = file.name.split(".").pop() || "";
+    const fileName = fileExt ? `${uniqueId}.${fileExt}` : uniqueId;
+    const filePath = `${pathPrefix}${fileName}`;
+
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from(ATTACHMENTS_BUCKET)
+        .upload(filePath, file);
+
+      if (uploadError) {
+        console.error("Storage upload error", uploadError);
+        notify("Failed to upload attachment", { type: "error" });
+        return null;
+      }
+
+      const { data: signedUrlData, error: signedError } = await supabase.storage
+        .from(ATTACHMENTS_BUCKET)
+        .createSignedUrl(filePath, 3600);
+
+      if (signedError) {
+        console.error("Signed URL error", signedError);
+        notify("Failed to generate signed URL", { type: "error" });
+        return null;
+      }
+
+      const fileUrl = signedUrlData?.signedUrl || "";
+      if (!fileUrl) {
+        notify("Failed to get attachment URL", { type: "error" });
+        return null;
+      }
+
+      return {
+        file_name: file.name,
+        file_type: file.type,
+        file_size: `${Math.max(0.1, file.size / 1024 / 1024).toFixed(1)} MB`,
+        file_path: filePath,
+        file_url: fileUrl,
+      };
+    } catch (err) {
+      console.error("Attachment upload failed", err);
+      notify("Attachment upload failed", { type: "error" });
+      return null;
+    }
+  };
 
   useEffect(() => {
     const cParam = Number(searchParams.get("c"));
@@ -156,10 +339,33 @@ export const MessengerPage = () => {
   );
   const dmChatsList = filteredConversations.filter((c) => c.type === "dm");
 
-  // Current logged in persona (default to Navas)
-  const currentUserId = 0;
-  const currentPersona =
-    TEAM_MEMBERS.find((m) => m.id === currentUserId) || TEAM_MEMBERS[0];
+  // Current logged in persona from auth identity
+  const { identity } = useGetIdentity();
+
+  const currentPersona = useMemo(() => {
+    if (!identity)
+      return {
+        id: 0,
+        fullName: "System",
+        role: "Employee",
+        tenant_ids: ["goldland", "abbadi", "casavera"],
+      };
+    const sale = identity as any;
+    return {
+      id: sale.id ?? 0,
+      fullName:
+        sale.fullName ||
+        `${sale.first_name || ""} ${sale.last_name || ""}`.trim() ||
+        "Team Member",
+      avatar: sale.avatar,
+      email: sale.email,
+      role: sale.role || (sale.administrator ? "Administrator" : "Employee"),
+      title: sale.title || sale.department || "",
+      tenants: sale.tenants || ["goldland", "abbadi", "casavera"],
+    };
+  }, [identity]);
+
+  const authUserId = (identity as any)?.user_id || identity?.id;
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -181,12 +387,19 @@ export const MessengerPage = () => {
       linkedProjRef = activeConversation.project_name;
     }
 
+    // Fail fast if no authenticated user — never send with a dummy ID
+    if (!authUserId) {
+      notify("Authentication required to send messages", { type: "error" });
+      return;
+    }
+
     const newMessage: Message = {
       id: Date.now(),
       conversation_id: selectedConvId,
-      sender_id: currentPersona.id,
-      sender_name: currentPersona.first_name,
-      sender_role: currentPersona.job_title || "Team Lead",
+      tenant_id: activeConversation?.tenant_id,
+      sender_id: authUserId,
+      sender_name: currentPersona.fullName || "Unknown",
+      sender_role: currentPersona.role || "Employee",
       body: inputText.trim(),
       reactions: [],
       attachments: stagedAttachment
@@ -194,7 +407,7 @@ export const MessengerPage = () => {
             {
               file_name: stagedAttachment.file_name,
               file_type: stagedAttachment.file_type,
-              file_url: "#",
+              file_url: stagedAttachment.file_url || "",
               file_size: stagedAttachment.file_size,
             },
           ]
@@ -255,51 +468,65 @@ export const MessengerPage = () => {
     }
   };
 
-  const toggleReaction = (messageId: number, emoji: string) => {
+  const toggleReaction = async (messageId: number, emoji: string) => {
+    const targetMsg = localMessages.find((m) => m.id === messageId);
+    if (!targetMsg) return;
+
+    const existingReactions = targetMsg.reactions || [];
+    const foundReaction = existingReactions.find((r) => r.emoji === emoji);
+
+    let updatedReactions = existingReactions;
+    if (foundReaction) {
+      const userHasReacted = foundReaction.users.includes(currentPersona.id);
+      if (userHasReacted) {
+        updatedReactions = existingReactions
+          .map((r) =>
+            r.emoji === emoji
+              ? {
+                  ...r,
+                  count: r.count - 1,
+                  users: r.users.filter((u) => u !== currentPersona.id),
+                }
+              : r,
+          )
+          .filter((r) => r.count > 0);
+      } else {
+        updatedReactions = existingReactions.map((r) =>
+          r.emoji === emoji
+            ? {
+                ...r,
+                count: r.count + 1,
+                users: [...r.users, currentPersona.id],
+              }
+            : r,
+        );
+      }
+    } else {
+      updatedReactions = [
+        ...existingReactions,
+        { emoji, count: 1, users: [currentPersona.id] },
+      ];
+    }
+
     setLocalMessages((prev) =>
-      prev.map((msg) => {
-        if (msg.id !== messageId) return msg;
-        const existingReactions = msg.reactions || [];
-        const foundReaction = existingReactions.find((r) => r.emoji === emoji);
-
-        let updatedReactions;
-        if (foundReaction) {
-          const userHasReacted = foundReaction.users.includes(
-            currentPersona.id,
-          );
-          if (userHasReacted) {
-            updatedReactions = existingReactions
-              .map((r) =>
-                r.emoji === emoji
-                  ? {
-                      ...r,
-                      count: r.count - 1,
-                      users: r.users.filter((u) => u !== currentPersona.id),
-                    }
-                  : r,
-              )
-              .filter((r) => r.count > 0);
-          } else {
-            updatedReactions = existingReactions.map((r) =>
-              r.emoji === emoji
-                ? {
-                    ...r,
-                    count: r.count + 1,
-                    users: [...r.users, currentPersona.id],
-                  }
-                : r,
-            );
-          }
-        } else {
-          updatedReactions = [
-            ...existingReactions,
-            { emoji, count: 1, users: [currentPersona.id] },
-          ];
-        }
-
-        return { ...msg, reactions: updatedReactions };
-      }),
+      prev.map((msg) =>
+        msg.id === messageId ? { ...msg, reactions: updatedReactions } : msg,
+      ),
     );
+
+    if (!isSupabaseBackendAvailable()) return;
+
+    // Persist reaction to Supabase DB
+    try {
+      await getSupabaseClient()
+        .from("messages")
+        .update({
+          reactions: updatedReactions,
+        })
+        .eq("id", messageId);
+    } catch (err) {
+      console.error("Failed to persist reaction", err);
+    }
   };
 
   const getCompanyBadge = (comp?: string) => {
@@ -572,19 +799,45 @@ export const MessengerPage = () => {
               </div>
             </div>
 
-            {/* If linked to a project, provide 1-click jump to Project Operational Hub */}
-            {activeConversation?.project_id && (
-              <Link to={`/projects/${activeConversation.project_id}/show`}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-xs flex items-center gap-1.5 text-primary border-primary/30 hover:bg-primary/10 font-bold"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  View Project Hub ({activeConversation.project_name})
-                </Button>
-              </Link>
-            )}
+            {/* Call & Project Hub Actions */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => handleStartInstantCall("audio")}
+                className="text-xs flex items-center gap-1.5"
+                title="Start Voice Call"
+              >
+                <Phone className="w-3.5 h-3.5 text-emerald-500" />
+                Voice Call
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => handleStartInstantCall("video")}
+                className="text-xs flex items-center gap-1.5"
+                title="Start Video Meeting"
+              >
+                <Video className="w-3.5 h-3.5 text-primary" />
+                Video Call
+              </Button>
+
+              {activeConversation?.project_id && (
+                <Link to={`/projects/${activeConversation.project_id}/show`}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-xs flex items-center gap-1.5 text-primary border-primary/30 hover:bg-primary/10 font-bold"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    View Project Hub ({activeConversation.project_name})
+                  </Button>
+                </Link>
+              )}
+            </div>
           </div>
 
           {/* Messages Scroll Area */}
@@ -698,11 +951,24 @@ export const MessengerPage = () => {
                                   size="sm"
                                   variant="ghost"
                                   className="h-7 w-7 p-0 shrink-0"
-                                  onClick={() =>
-                                    notify(`Downloading ${att.file_name}...`, {
-                                      type: "info",
-                                    })
-                                  }
+                                  onClick={() => {
+                                    const url = (att as { file_url?: string })
+                                      .file_url;
+                                    if (url) {
+                                      window.open(
+                                        url,
+                                        "_blank",
+                                        "noopener,noreferrer",
+                                      );
+                                    } else {
+                                      notify(
+                                        `Downloading ${att.file_name}...`,
+                                        {
+                                          type: "info",
+                                        },
+                                      );
+                                    }
+                                  }}
                                 >
                                   <Download className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground" />
                                 </Button>
@@ -834,32 +1100,46 @@ export const MessengerPage = () => {
                     Link Project
                   </Button>
 
-                  {/* Attach Document mock */}
+                  {/* Attach Document */}
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      setStagedAttachment({
-                        file_name: "Inspection_Remedy_Notice_Rev1.pdf",
-                        file_type: "application/pdf",
-                        file_size: "1.8 MB",
-                      });
-                      notify("Attached Inspection_Remedy_Notice_Rev1.pdf", {
-                        type: "info",
-                      });
-                    }}
+                    onClick={() => fileInputRef.current?.click()}
                     className="h-7 text-xs flex items-center gap-1 text-muted-foreground hover:text-foreground"
                   >
                     <Paperclip className="w-3.5 h-3.5" />
                     Attach File
                   </Button>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target?.files?.[0];
+                      if (!file) return;
+                      const uploadResult = await uploadFileToStorage(
+                        file,
+                        selectedConvId,
+                        activeConversation?.tenant_id,
+                      );
+                      if (uploadResult) {
+                        setStagedAttachment(uploadResult);
+                        notify(`Attached ${uploadResult.file_name}`, {
+                          type: "info",
+                        });
+                      }
+                      e.target.value = "";
+                    }}
+                  />
                 </div>
 
                 <span className="text-[11px] text-muted-foreground">
                   Posting as{" "}
                   <strong>
-                    {currentPersona.first_name} {currentPersona.last_name}
+                    {currentPersona.fullName ||
+                      currentPersona.email ||
+                      "Unknown"}
                   </strong>
                 </span>
               </div>
@@ -887,6 +1167,24 @@ export const MessengerPage = () => {
           );
         }}
       />
+
+      {/* LiveKit Instant Call Modal */}
+      <Dialog
+        open={Boolean(activeCall)}
+        onOpenChange={(open) => {
+          if (!open) setActiveCall(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-5xl w-[95vw] p-0 border-0 bg-transparent shadow-none overflow-hidden">
+          {activeCall && (
+            <MeetingPanel
+              meeting={activeCall.meeting}
+              mode={activeCall.mode}
+              onEndCall={() => setActiveCall(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

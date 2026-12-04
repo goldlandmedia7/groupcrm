@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useGetList } from "ra-core";
 import {
   Card,
   CardContent,
@@ -17,6 +18,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { useActiveTenant } from "@/hooks/useTenant";
+import type { DailyReport, Deal, Project, Sale, Task } from "../types";
 
 interface EmployeeScore {
   id: string;
@@ -32,211 +34,285 @@ interface EmployeeScore {
   reliability: number; // 15 max
   learning: number; // 10 max
   total: number;
-  isWinner?: boolean;
-  citation?: string;
 }
 
-const EMPLOYEES_DATA: EmployeeScore[] = [
-  {
-    id: "e-1",
-    name: "Arshad",
-    role: "Site Inspection Engineer",
-    family: "engineering",
-    company: "Goldland",
-    companyCode: "GL",
-    avatar:
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=128&h=128&fit=crop&crop=faces",
-    quality: 34.0,
-    ownership: 24.5,
-    collaboration: 14.0,
-    reliability: 14.5,
-    learning: 9.0,
-    total: 96.0,
-    isWinner: true,
-    citation:
-      "Outstanding authority approval turnaround and proactive site inspection coordination across Palm Jumeirah and Business Bay projects with zero rework.",
-  },
-  {
-    id: "e-2",
-    name: "Junaid",
-    role: "Site MEP Engineer",
-    family: "engineering",
-    company: "Abbadi Tech",
-    companyCode: "AT",
-    avatar:
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=128&h=128&fit=crop&crop=faces",
-    quality: 32.5,
-    ownership: 24.0,
-    collaboration: 14.5,
-    reliability: 14.0,
-    learning: 8.5,
-    total: 93.5,
-  },
-  {
-    id: "e-3",
-    name: "Navas",
-    role: "Operations / MD & Submission Consultant",
-    family: "operations",
-    company: "Goldland",
-    companyCode: "GL",
-    avatar:
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=128&h=128&fit=crop&crop=faces",
-    quality: 33.0,
-    ownership: 23.5,
-    collaboration: 14.0,
-    reliability: 14.0,
-    learning: 8.0,
-    total: 92.5,
-  },
-  {
-    id: "e-4",
-    name: "Abrar",
-    role: "Operations & Turnkey Project Manager",
-    family: "operations",
-    company: "Casavera",
-    companyCode: "CV",
-    avatar:
-      "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=128&h=128&fit=crop&crop=faces",
-    quality: 31.5,
-    ownership: 24.0,
-    collaboration: 13.5,
-    reliability: 14.0,
-    learning: 8.5,
-    total: 91.5,
-  },
-  {
-    id: "e-5",
-    name: "Mohamed",
-    role: "Commercial Sales Consultant",
-    family: "sales",
-    company: "Goldland",
-    companyCode: "GL",
-    avatar:
-      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=128&h=128&fit=crop&crop=faces",
-    quality: 30.0,
-    ownership: 23.0,
-    collaboration: 13.0,
-    reliability: 13.5,
-    learning: 9.0,
-    total: 88.5,
-  },
-  {
-    id: "e-6",
-    name: "Aysha",
-    role: "Marketing & Lead Growth Specialist",
-    family: "sales",
-    company: "Group",
-    companyCode: "GP",
-    avatar:
-      "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=128&h=128&fit=crop&crop=faces",
-    quality: 30.5,
-    ownership: 22.0,
-    collaboration: 14.0,
-    reliability: 13.0,
-    learning: 8.0,
-    total: 87.5,
-  },
-];
+function classifyFamily(sale: Sale): "sales" | "engineering" | "operations" {
+  const combined =
+    `${sale.role_name || ""} ${sale.department || ""}`.toLowerCase();
+  if (
+    combined.includes("sales") ||
+    combined.includes("lead") ||
+    combined.includes("marketing")
+  ) {
+    return "sales";
+  }
+  if (
+    combined.includes("engineer") ||
+    combined.includes("architect") ||
+    combined.includes("designer") ||
+    combined.includes("mep")
+  ) {
+    return "engineering";
+  }
+  return "operations";
+}
+
+function resolveCompanyInfo(sale: Sale): {
+  company: EmployeeScore["company"];
+  companyCode: EmployeeScore["companyCode"];
+} {
+  const tenants = sale.tenant_ids || [];
+  if (tenants.length > 1) return { company: "Group", companyCode: "GP" };
+  if (tenants[0] === "goldland")
+    return { company: "Goldland", companyCode: "GL" };
+  if (tenants[0] === "abbadi")
+    return { company: "Abbadi Tech", companyCode: "AT" };
+  if (tenants[0] === "casavera")
+    return { company: "Casavera", companyCode: "CV" };
+  return { company: "Group", companyCode: "GP" };
+}
 
 export const PerformancePage = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
   const [selectedFamily, setSelectedFamily] = useState<string>("all");
 
-  const winner = EMPLOYEES_DATA.find((e) => e.isWinner) || EMPLOYEES_DATA[0];
+  const { data: sales = [], refetch: refetchSales } = useGetList<Sale>(
+    "sales",
+    {
+      pagination: { page: 1, perPage: 100 },
+      sort: { field: "id", order: "ASC" },
+    },
+  );
+  const { data: tasks = [], refetch: refetchTasks } = useGetList<Task>(
+    "tasks",
+    {
+      pagination: { page: 1, perPage: 500 },
+    },
+  );
+  const { data: projects = [], refetch: refetchProjects } = useGetList<Project>(
+    "projects",
+    { pagination: { page: 1, perPage: 200 } },
+  );
+  const { data: deals = [], refetch: refetchDeals } = useGetList<Deal>(
+    "deals",
+    {
+      pagination: { page: 1, perPage: 500 },
+    },
+  );
+  const { data: dailyReports = [], refetch: refetchReports } =
+    useGetList<DailyReport>("daily_reports", {
+      pagination: { page: 1, perPage: 500 },
+    });
 
-  const filteredEmployees = EMPLOYEES_DATA.filter((e) => {
-    // Filter by company
+  useEffect(() => {
+    const handleMutation = () => {
+      refetchSales();
+      refetchTasks();
+      refetchProjects();
+      refetchDeals();
+      refetchReports();
+    };
+    window.addEventListener("group-crm:mutation", handleMutation);
+    window.addEventListener("group-crm:task-update", handleMutation);
+    return () => {
+      window.removeEventListener("group-crm:mutation", handleMutation);
+      window.removeEventListener("group-crm:task-update", handleMutation);
+    };
+  }, [
+    refetchSales,
+    refetchTasks,
+    refetchProjects,
+    refetchDeals,
+    refetchReports,
+  ]);
+
+  const hasActivity =
+    tasks.length > 0 ||
+    projects.length > 0 ||
+    deals.length > 0 ||
+    dailyReports.length > 0;
+
+  const employeeScores = useMemo<EmployeeScore[]>(() => {
+    return sales
+      .filter((s) => !s.disabled)
+      .map((sale) => {
+        const { company, companyCode } = resolveCompanyInfo(sale);
+        const userTasks = tasks.filter(
+          (t) => t.owner_id === sale.id || t.sales_id === sale.id,
+        );
+        const completedTasks = userTasks.filter(
+          (t) => t.status === "completed" || Boolean(t.done_date),
+        );
+        const userProjects = projects.filter((p) => p.engineer_id === sale.id);
+        const userDeals = deals.filter((d) => d.sales_id === sale.id);
+        const wonDeals = userDeals.filter((d) => d.stage === "won");
+        const userReports = dailyReports.filter(
+          (r) => r.user_id === sale.id && r.status === "submitted",
+        );
+
+        const taskRatio =
+          userTasks.length > 0 ? completedTasks.length / userTasks.length : 0;
+        const quality = Math.min(
+          35,
+          wonDeals.length * 10 + userProjects.length * 5 + taskRatio * 20,
+        );
+        const ownership = Math.min(
+          25,
+          completedTasks.length * 5 + taskRatio * 15,
+        );
+        const collaboration = Math.min(
+          15,
+          userProjects.length * 5 + userReports.length * 3,
+        );
+        const reliability = Math.min(
+          15,
+          userReports.length * 5 + taskRatio * 10,
+        );
+        const learning = Math.min(
+          10,
+          userReports.length * 2 + completedTasks.length * 2,
+        );
+        const total = Number(
+          (
+            quality +
+            ownership +
+            collaboration +
+            reliability +
+            learning
+          ).toFixed(1),
+        );
+
+        return {
+          id: String(sale.id),
+          name: `${sale.first_name} ${sale.last_name}`.trim(),
+          role: sale.job_title || sale.role_name || "Team Member",
+          family: classifyFamily(sale),
+          company,
+          companyCode,
+          avatar: sale.avatar?.src || "",
+          quality,
+          ownership,
+          collaboration,
+          reliability,
+          learning,
+          total,
+        };
+      })
+      .sort((a, b) => b.total - a.total);
+  }, [sales, tasks, projects, deals, dailyReports]);
+
+  const filteredEmployees = employeeScores.filter((emp) => {
     if (!isGroup) {
       if (
         activeTenantId === "goldland" &&
-        e.companyCode !== "GL" &&
-        e.companyCode !== "GP"
+        emp.company !== "Goldland" &&
+        emp.company !== "Group"
       )
         return false;
       if (
         activeTenantId === "abbadi" &&
-        e.companyCode !== "AT" &&
-        e.companyCode !== "GP"
+        emp.company !== "Abbadi Tech" &&
+        emp.company !== "Group"
       )
         return false;
       if (
         activeTenantId === "casavera" &&
-        e.companyCode !== "CV" &&
-        e.companyCode !== "GP"
+        emp.company !== "Casavera" &&
+        emp.company !== "Group"
       )
         return false;
     }
-    // Filter by role family
-    if (selectedFamily !== "all" && e.family !== selectedFamily) return false;
+    if (selectedFamily !== "all" && emp.family !== selectedFamily) return false;
     return true;
   });
 
+  const winner = filteredEmployees[0];
+
   return (
     <div className="w-full space-y-6 pb-12">
-      {/* Title */}
+      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight">
-          Performance & Recognition
+          Performance &amp; Balanced Contribution Score
         </h1>
         <p className="text-sm text-muted-foreground">
-          Recognizing verified outcomes, milestone execution, and reliable
-          contribution across Goldland, Abbadi Tech & Casavera.
+          Live metrics computed from completed tasks, project milestones, won
+          deals, and daily updates across Goldland, Abbadi Tech &amp; Casavera.
         </p>
       </div>
 
-      {/* Spotlight: Employee of the Month */}
-      <Card className="border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-background to-background">
-        <CardContent className="p-6">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <img
-                  src={winner.avatar}
-                  alt={winner.name}
-                  className="h-16 w-16 rounded-full object-cover ring-2 ring-amber-500 shadow-md"
-                />
-                <span className="absolute -bottom-1 -right-1 bg-amber-500 text-slate-950 p-1 rounded-full shadow">
-                  <Trophy className="h-4 w-4" />
-                </span>
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Badge className="bg-amber-500 text-slate-950 hover:bg-amber-400 font-bold text-[10px] flex items-center gap-1">
-                    <Trophy className="h-3 w-3" />
-                    EMPLOYEE OF THE MONTH · NOVEMBER 2026
-                  </Badge>
-                  <span className="text-[11px] font-semibold text-amber-500">
-                    [{winner.companyCode}] {winner.company}
+      {/* Spotlight: Top Contributor (only when real activity exists) */}
+      {hasActivity && winner && winner.total > 0 ? (
+        <Card className="border-border bg-card">
+          <CardContent className="p-6">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              <div className="flex items-center gap-4">
+                <div className="relative">
+                  {winner.avatar ? (
+                    <img
+                      src={winner.avatar}
+                      alt={winner.name}
+                      className="h-16 w-16 rounded-full object-cover border border-border"
+                    />
+                  ) : (
+                    <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center font-bold text-lg">
+                      {winner.name.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <span className="absolute -bottom-1 -right-1 bg-primary text-primary-foreground p-1 rounded-full shadow">
+                    <Trophy className="h-4 w-4" />
                   </span>
                 </div>
-                <h2 className="text-xl font-bold">{winner.name}</h2>
-                <p className="text-xs text-muted-foreground">{winner.role}</p>
-                <p className="text-xs text-foreground/90 max-w-xl italic mt-1">
-                  "{winner.citation}"
-                </p>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className="font-bold text-[10px] flex items-center gap-1"
+                    >
+                      <Trophy className="h-3 w-3" />
+                      TOP CONTRIBUTOR
+                    </Badge>
+                    <span className="text-[11px] font-semibold text-muted-foreground">
+                      [{winner.companyCode}] {winner.company}
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-bold">{winner.name}</h2>
+                  <p className="text-xs text-muted-foreground">{winner.role}</p>
+                </div>
+              </div>
+
+              <div className="text-right shrink-0 border-l border-border/60 pl-6 space-y-1">
+                <span className="text-xs text-muted-foreground block font-medium">
+                  Balanced Contribution Score
+                </span>
+                <span className="text-3xl font-extrabold text-primary tabular-nums">
+                  {winner.total}
+                </span>
+                <span className="text-xs text-muted-foreground block">
+                  / 100 points
+                </span>
               </div>
             </div>
-
-            <div className="text-right shrink-0 border-l border-border/60 pl-6 space-y-1">
-              <span className="text-xs text-muted-foreground block font-medium">
-                Balanced Contribution Score
-              </span>
-              <span className="text-3xl font-extrabold text-amber-500">
-                {winner.total}
-              </span>
-              <span className="text-xs text-muted-foreground block">
-                / 100 points
-              </span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="border-border bg-card">
+          <CardContent className="p-6 flex items-center gap-3 text-sm text-muted-foreground">
+            <Trophy className="h-5 w-5 text-muted-foreground shrink-0" />
+            <span>
+              No live activity recorded yet. Contribution scores will update in
+              real time as staff create and complete leads, projects, tasks, and
+              daily updates.
+            </span>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Scoring Weights Overview */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Card className="p-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-            <Award className="h-4 w-4" /> Quality & Outcomes
+            <Award className="h-4 w-4" /> Quality &amp; Outcomes
           </div>
           <div className="text-lg font-bold mt-1">35%</div>
           <p className="text-[10px] text-muted-foreground">
@@ -258,7 +334,7 @@ export const PerformancePage = () => {
           </div>
           <div className="text-lg font-bold mt-1">15%</div>
           <p className="text-[10px] text-muted-foreground">
-            Handoffs & cross-company support
+            Handoffs &amp; cross-company support
           </p>
         </Card>
         <Card className="p-3">
@@ -267,7 +343,7 @@ export const PerformancePage = () => {
           </div>
           <div className="text-lg font-bold mt-1">15%</div>
           <p className="text-[10px] text-muted-foreground">
-            Commitment follow-through & SLA adherence
+            Commitment follow-through &amp; SLA adherence
           </p>
         </Card>
         <Card className="p-3">
@@ -276,7 +352,7 @@ export const PerformancePage = () => {
           </div>
           <div className="text-lg font-bold mt-1">10%</div>
           <p className="text-[10px] text-muted-foreground">
-            Process improvement & knowledge sharing
+            Process improvement &amp; knowledge sharing
           </p>
         </Card>
       </div>
@@ -299,7 +375,7 @@ export const PerformancePage = () => {
           <div>
             <CardTitle className="text-base">Contribution Rankings</CardTitle>
             <CardDescription className="text-xs">
-              Current monthly normalized ratings for operating company staff
+              Live normalized ratings computed from active CRM records
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -310,9 +386,9 @@ export const PerformancePage = () => {
               className="h-8 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
             >
               <option value="all">All Families</option>
-              <option value="engineering">Engineering & Drafting</option>
-              <option value="sales">Commercial & Sales</option>
-              <option value="operations">Operations & Management</option>
+              <option value="engineering">Engineering &amp; Drafting</option>
+              <option value="sales">Commercial &amp; Sales</option>
+              <option value="operations">Operations &amp; Management</option>
             </select>
           </div>
         </CardHeader>
@@ -340,31 +416,23 @@ export const PerformancePage = () => {
                     className="hover:bg-muted/30 transition-colors"
                   >
                     <td className="px-4 py-3 font-bold text-center w-12">
-                      {idx === 0 ? (
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-500 font-bold text-xs">
-                          1
-                        </span>
-                      ) : idx === 1 ? (
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-400/20 text-slate-400 font-bold text-xs">
-                          2
-                        </span>
-                      ) : idx === 2 ? (
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-700/20 text-amber-600 font-bold text-xs">
-                          3
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground font-semibold">
-                          #{idx + 1}
-                        </span>
-                      )}
+                      <span className="text-muted-foreground font-semibold">
+                        #{idx + 1}
+                      </span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
-                        <img
-                          src={emp.avatar}
-                          alt={emp.name}
-                          className="h-7 w-7 rounded-full object-cover shrink-0"
-                        />
+                        {emp.avatar ? (
+                          <img
+                            src={emp.avatar}
+                            alt={emp.name}
+                            className="h-7 w-7 rounded-full object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="h-7 w-7 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold shrink-0">
+                            {emp.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
                         <div>
                           <p className="font-semibold text-foreground">
                             {emp.name}
@@ -383,23 +451,23 @@ export const PerformancePage = () => {
                         {emp.companyCode} · {emp.company}
                       </Badge>
                     </td>
-                    <td className="px-3 py-3 text-center font-mono">
+                    <td className="px-3 py-3 text-center font-mono tabular-nums">
                       {emp.quality.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center font-mono">
+                    <td className="px-3 py-3 text-center font-mono tabular-nums">
                       {emp.ownership.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center font-mono">
+                    <td className="px-3 py-3 text-center font-mono tabular-nums">
                       {emp.collaboration.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center font-mono">
+                    <td className="px-3 py-3 text-center font-mono tabular-nums">
                       {emp.reliability.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center font-mono">
+                    <td className="px-3 py-3 text-center font-mono tabular-nums">
                       {emp.learning.toFixed(1)}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <span className="font-extrabold text-sm text-primary">
+                      <span className="font-extrabold text-sm text-primary tabular-nums">
                         {emp.total.toFixed(1)}
                       </span>
                     </td>

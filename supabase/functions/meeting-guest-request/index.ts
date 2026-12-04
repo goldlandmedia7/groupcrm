@@ -1,109 +1,121 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getCorsHeaders, OptionsMiddleware } from "../_shared/cors.ts";
+import { createErrorResponse } from "../_shared/utils.ts";
 
 interface GuestRequestBody {
-  meeting_id: string;
+  meeting_id?: string;
+  join_code?: string;
   guest_name: string;
   guest_email?: string;
 }
 
-serve(async (req) => {
-  // Create Supabase service role client (no auth check - public endpoint)
-  const supabase = createClient(
-    Deno.env.get("VITE_SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { headers: { } }
-  );
+function generateOpaqueTicket(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
 
-  // Parse request body
-  const body = (await req.json()) as GuestRequestBody;
+serve(async (req: Request) => {
+  return OptionsMiddleware(req, async (req) => {
+    if (req.method !== "POST") {
+      return createErrorResponse(405, "Method Not Allowed");
+    }
 
-  // Validate meeting exists
-  const { data: meeting, error: meError } = await supabase
-    .from("meetings")
-    .select("id, status, guest_link_expires_at, max_guests, guest_access")
-    .eq("id", body.meeting_id)
-    .single();
+    const supabaseUrl =
+      Deno.env.get("SUPABASE_URL") ?? Deno.env.get("VITE_SUPABASE_URL") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const supabase = createClient(supabaseUrl, serviceKey);
 
-  if (meError || !meeting) {
-    return new Response(
-      JSON.stringify({ error: "Meeting not found" }),
-      { headers: { "Content-Type": "application/json" }, status: 404 }
-    );
-  }
+    let body: GuestRequestBody;
+    try {
+      body = (await req.json()) as GuestRequestBody;
+    } catch {
+      return createErrorResponse(400, "Invalid JSON payload");
+    }
 
-  // Check if meeting is live or scheduled
-  if (meeting.status !== "live" && meeting.status !== "scheduled") {
-    return new Response(
-      JSON.stringify({ error: "Meeting is not in a state that accepts guests" }),
-      { headers: { "Content-Type": "application/json" }, status: 400 }
-    );
-  }
-
-  // Check guest limit
-  const currentGuests = 0; // Would query meeting_participants count
-  if (currentGuests >= (meeting.max_guests ?? 20)) {
-    return new Response(
-      JSON.stringify({ error: "Maximum guest limit reached" }),
-      { headers: { "Content-Type": "application/json" }, status: 400 }
-    );
-  }
-
-  // Check if guest access is enabled
-  if (meeting.guest_access === "off") {
-    return new Response(
-      JSON.stringify({ error: "Guest access is disabled for this meeting" }),
-      { headers: { "Content-Type": "application/json" }, status: 403 }
-    );
-  }
-
-  // Check if guest link has expired
-  if (meeting.guest_link_expires_at) {
-    const expires = new Date(meeting.guest_link_expires_at);
-    const now = new Date();
-    if (now > expires) {
-      return new Response(
-        JSON.stringify({ error: "Guest link has expired" }),
-        { headers: { "Content-Type": "application/json" }, status: 410 }
+    if ((!body.meeting_id && !body.join_code) || !body.guest_name?.trim()) {
+      return createErrorResponse(
+        400,
+        "Missing meeting_id/join_code or guest_name",
       );
     }
-  }
 
-  // Generate an opaque ticket (random string that works once)
-  const ticket = Math.random().toString(36).substring(2, 20) + Date.now().toString(36);
-  
-  // Rate limit: check if too many requests from this IP (simplified - would use actual IP)
-  // In production, would check IP-based rate limiting
+    let query = supabase
+      .from("meetings")
+      .select(
+        "id, title, status, guest_link_expires_at, max_guests, guest_access",
+      );
+    query = body.meeting_id
+      ? query.eq("id", body.meeting_id)
+      : query.eq("join_code", body.join_code!.trim());
 
-  // Create a waiting row
-  const { error: insertError } = await supabase
-    .from("meeting_participants")
-    .insert({
-      meeting_id: body.meeting_id,
-      guest_name: body.guest_name,
-      guest_email: body.guest_email,
-      role: "guest",
-      invite_status: "invited",
-      requested_at: new Date().toISOString(),
-    });
+    const { data: meeting, error: meError } = await query.maybeSingle();
 
-  if (insertError) {
+    const isExpired =
+      meeting?.guest_link_expires_at &&
+      new Date() > new Date(meeting.guest_link_expires_at);
+
+    // Uniform 404 response for unknown, disabled, or expired meetings to prevent probing
+    if (
+      meError ||
+      !meeting ||
+      meeting.guest_access === "off" ||
+      (meeting.status !== "live" && meeting.status !== "scheduled") ||
+      isExpired
+    ) {
+      return createErrorResponse(404, "Meeting unavailable or expired");
+    }
+
+    // Check actual guest count
+    const { count: currentGuests } = await supabase
+      .from("meeting_participants")
+      .select("*", { count: "exact", head: true })
+      .eq("meeting_id", meeting.id)
+      .eq("role", "guest");
+
+    if ((currentGuests ?? 0) >= (meeting.max_guests ?? 20)) {
+      return createErrorResponse(403, "Maximum guest limit reached");
+    }
+
+    const initialStatus =
+      meeting.guest_access === "open" ? "admitted" : "waiting";
+
+    const { data: inserted, error: insertError } = await supabase
+      .from("meeting_participants")
+      .insert({
+        meeting_id: meeting.id,
+        guest_name: body.guest_name.trim().slice(0, 100),
+        guest_email: body.guest_email?.trim().slice(0, 150) || null,
+        role: "guest",
+        invite_status: initialStatus,
+        requested_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
+
+    if (insertError) {
+      return createErrorResponse(500, "Failed to create guest request");
+    }
+
     return new Response(
-      JSON.stringify({ error: "Failed to create guest request", details: insertError }),
-      { headers: { "Content-Type": "application/json" }, status: 500 }
+      JSON.stringify({
+        meeting_id: meeting.id,
+        meeting_title: meeting.title,
+        participant_id: inserted.id,
+        ticket: inserted.id,
+        status: initialStatus,
+        message:
+          initialStatus === "admitted"
+            ? "Admitted to meeting"
+            : "Waiting for host admission",
+      }),
+      {
+        headers: { "Content-Type": "application/json", ...getCorsHeaders(req) },
+        status: 201,
+      },
     );
-  }
-
-  // Generate a guest join code
-  const joinCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-
-  return new Response(
-    JSON.stringify({ 
-      ticket,
-      join_code: joinCode,
-      status: "waiting",
-      message: "Guest request created. Awaiting host admission."
-    }),
-    { headers: { "Content-Type": "application/json" }, status: 201 }
-  );
+  });
 });

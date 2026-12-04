@@ -1,13 +1,13 @@
 import type { AuthProvider } from "ra-core";
 
 import type { Sale } from "../../types";
-import { canAccess } from "../commons/canAccess";
+import { canAccessProfile, toCrmIdentity } from "../commons/canAccess";
+import { getCachedFakeUser, USER_STORAGE_KEY } from "../commons/authSession";
 import { dataProvider } from "./dataProvider";
 import { TEAM_MEMBERS } from "./dataGenerator/sales";
 
 export const DEFAULT_USER: Sale = TEAM_MEMBERS[0];
-
-export const USER_STORAGE_KEY = "user";
+export { USER_STORAGE_KEY };
 
 export async function findUserByCredential(
   input: string,
@@ -106,8 +106,8 @@ export const authProvider: AuthProvider = {
   checkError: () => Promise.resolve(),
   checkAuth: () => {
     const isLoggedOut = localStorage.getItem("group-crm:logged-out") === "true";
-    const userItem = localStorage.getItem(USER_STORAGE_KEY);
-    if (!userItem) {
+    const rawUser = localStorage.getItem(USER_STORAGE_KEY);
+    if (!rawUser) {
       if (isLoggedOut) {
         return Promise.reject({ redirectTo: "/login" });
       }
@@ -115,40 +115,23 @@ export const authProvider: AuthProvider = {
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(DEFAULT_USER));
       return Promise.resolve();
     }
-    try {
-      const user = JSON.parse(userItem);
-      if (user && (user.id !== undefined || user.email)) {
-        return Promise.resolve();
-      }
-    } catch {
-      // Invalid JSON in localStorage
+    const user = getCachedFakeUser();
+    if (user) {
+      return Promise.resolve();
     }
+    localStorage.removeItem(USER_STORAGE_KEY);
     return Promise.reject({ redirectTo: "/login" });
   },
   canAccess: async ({ signal: _signal, ...params }) => {
-    const userItem = localStorage.getItem(USER_STORAGE_KEY);
-    const localUser = userItem ? (JSON.parse(userItem) as Sale) : null;
-    if (!localUser) return false;
-
-    const role = localUser.administrator ? "admin" : "user";
-    return canAccess(role, params);
+    const localUser = getCachedFakeUser();
+    return canAccessProfile(localUser, params);
   },
   getIdentity: () => {
-    const userItem = localStorage.getItem(USER_STORAGE_KEY);
-    const user = userItem ? (JSON.parse(userItem) as Sale) : null;
+    const user = getCachedFakeUser();
     if (!user) {
       return Promise.reject(new Error("Not authenticated"));
     }
-    return Promise.resolve({
-      id: user.id,
-      fullName: `${user.first_name} ${user.last_name}`,
-      avatar: user.avatar?.src,
-      email: user.email,
-      role:
-        user.role_name || (user.administrator ? "Administrator" : "Employee"),
-      title: user.job_title || user.department,
-      tenants: user.tenant_ids || ["goldland", "abbadi", "casavera"],
-    });
+    return Promise.resolve(toCrmIdentity(user));
   },
   async getAuthorizationDetails() {
     await new Promise((resolve) => setTimeout(resolve, 500));

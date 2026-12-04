@@ -1,5 +1,12 @@
 import { useState, useMemo } from "react";
-import { useGetList, useCreate, useUpdate, useNotify } from "ra-core";
+import {
+  useGetIdentity,
+  useGetList,
+  useCreate,
+  useUpdate,
+  useNotify,
+} from "ra-core";
+import { useRealtimeSync, broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import {
   Megaphone,
   Award,
@@ -20,19 +27,28 @@ import { CreatePostModal } from "./CreatePostModal";
 import type { FeedPost } from "../types";
 
 export const FeedPage = () => {
+  const { identity } = useGetIdentity();
   const notify = useNotify();
   const [create] = useCreate();
   const [update] = useUpdate();
 
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [likedPosts, setLikedPosts] = useState<Record<string | number, boolean>>({});
-  const [activeCommentPostId, setActiveCommentPostId] = useState<string | number | null>(null);
+  const [likedPosts, setLikedPosts] = useState<
+    Record<string | number, boolean>
+  >({});
+  const [activeCommentPostId, setActiveCommentPostId] = useState<
+    string | number | null
+  >(null);
   const [commentText, setCommentText] = useState("");
 
   const { data: posts = [], refetch } = useGetList<FeedPost>("feed_posts", {
     pagination: { page: 1, perPage: 50 },
     sort: { field: "created_at", order: "DESC" },
+  });
+
+  useRealtimeSync(() => {
+    refetch();
   });
 
   const filteredPosts = useMemo(() => {
@@ -42,12 +58,15 @@ export const FeedPage = () => {
 
   const handleCreatePost = async (newPost: Omit<FeedPost, "id">) => {
     await create("feed_posts", { data: newPost });
+    broadcastCrmMutation("feed_posts");
     refetch();
   };
 
   const handleLike = async (post: FeedPost) => {
     const isCurrentlyLiked = Boolean(likedPosts[post.id]);
-    const nextCount = isCurrentlyLiked ? post.likes_count - 1 : post.likes_count + 1;
+    const nextCount = isCurrentlyLiked
+      ? post.likes_count - 1
+      : post.likes_count + 1;
 
     setLikedPosts((prev) => ({ ...prev, [post.id]: !isCurrentlyLiked }));
 
@@ -61,6 +80,7 @@ export const FeedPage = () => {
       data: updated,
       previousData: post,
     });
+    broadcastCrmMutation("feed_posts");
     refetch();
   };
 
@@ -69,7 +89,7 @@ export const FeedPage = () => {
 
     const newComment = {
       id: `c_${Date.now()}`,
-      author: "Navas (MD)",
+      author: identity?.fullName || "Team Member",
       text: commentText.trim(),
       created_at: new Date().toISOString(),
     };
@@ -85,6 +105,7 @@ export const FeedPage = () => {
       data: updated,
       previousData: post,
     });
+    broadcastCrmMutation("feed_posts");
 
     setCommentText("");
     notify("Comment posted", { type: "info" });
@@ -134,7 +155,8 @@ export const FeedPage = () => {
               GroupCRM Company Feed & Recognitions
             </h2>
             <p className="text-xs text-muted-foreground">
-              Live group pulse, project milestone celebrations, and peer appreciation badges.
+              Live group pulse, project milestone celebrations, and peer
+              appreciation badges.
             </p>
           </div>
         </div>
@@ -158,7 +180,8 @@ export const FeedPage = () => {
             NV
           </div>
           <div className="flex-1 bg-muted/40 border border-border rounded-xl px-4 py-2.5 text-xs text-muted-foreground">
-            What's new across our sites & studios? Share an announcement or award an appreciation badge...
+            What's new across our sites & studios? Share an announcement or
+            award an appreciation badge...
           </div>
           <Button type="button" size="sm" className="text-xs gap-1">
             <Award className="w-3.5 h-3.5" /> Award Badge
@@ -266,7 +289,8 @@ export const FeedPage = () => {
                         </Badge>
                       </div>
                       <p className="text-[11px] text-muted-foreground">
-                        {post.author_role} • {new Date(post.created_at).toLocaleDateString()}
+                        {post.author_role} •{" "}
+                        {new Date(post.created_at).toLocaleDateString()}
                       </p>
                     </div>
                   </div>
@@ -274,7 +298,9 @@ export const FeedPage = () => {
 
                 {/* Post Title & Content */}
                 <div className="space-y-2">
-                  <h3 className="text-base font-bold text-foreground">{post.title}</h3>
+                  <h3 className="text-base font-bold text-foreground">
+                    {post.title}
+                  </h3>
                   <p className="text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap">
                     {post.content}
                   </p>
@@ -282,7 +308,9 @@ export const FeedPage = () => {
 
                 {/* If Appreciation: GroupCRM Recognition Badge Widget */}
                 {post.type === "appreciation" && badgeMeta && (
-                  <div className={`p-4 rounded-xl border flex items-center gap-4 ${badgeMeta.color}`}>
+                  <div
+                    className={`p-4 rounded-xl border flex items-center gap-4 ${badgeMeta.color}`}
+                  >
                     <div className="p-3 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 shrink-0">
                       <BadgeIcon className="w-7 h-7" />
                     </div>
@@ -291,9 +319,14 @@ export const FeedPage = () => {
                         GroupCRM Appreciation Award
                       </span>
                       <p className="text-sm font-bold text-foreground">
-                        Awarded to: <strong className="text-amber-300">{post.recipient_name}</strong>
+                        Awarded to:{" "}
+                        <strong className="text-amber-300">
+                          {post.recipient_name}
+                        </strong>
                       </p>
-                      <p className="text-xs text-muted-foreground">{badgeMeta.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {badgeMeta.title}
+                      </p>
                     </div>
                   </div>
                 )}
@@ -310,7 +343,9 @@ export const FeedPage = () => {
                           : "border-border/60 hover:text-foreground hover:bg-muted/40"
                       }`}
                     >
-                      <Heart className={`w-3.5 h-3.5 ${isLiked ? "fill-current" : ""}`} />
+                      <Heart
+                        className={`w-3.5 h-3.5 ${isLiked ? "fill-current" : ""}`}
+                      />
                       <span>{post.likes_count} Likes</span>
                     </button>
 
@@ -322,7 +357,10 @@ export const FeedPage = () => {
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border/60 hover:text-foreground hover:bg-muted/40 transition-all"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{post.comments_count || (post.comments?.length ?? 0)} Comments</span>
+                      <span>
+                        {post.comments_count || (post.comments?.length ?? 0)}{" "}
+                        Comments
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -335,8 +373,12 @@ export const FeedPage = () => {
                       <div className="space-y-2 pl-4 border-l-2 border-primary/30">
                         {post.comments.map((comment) => (
                           <div key={comment.id} className="text-xs space-y-0.5">
-                            <span className="font-bold text-foreground">{comment.author}</span>
-                            <p className="text-muted-foreground">{comment.text}</p>
+                            <span className="font-bold text-foreground">
+                              {comment.author}
+                            </span>
+                            <p className="text-muted-foreground">
+                              {comment.text}
+                            </p>
                           </div>
                         ))}
                       </div>

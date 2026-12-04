@@ -1,36 +1,99 @@
+import { useMemo } from "react";
 import { Link } from "react-router";
+import { useGetList } from "ra-core";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, ArrowRight, Star } from "lucide-react";
+import { Trophy, ArrowRight } from "lucide-react";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import type { Deal, Sale, Task } from "../types";
 
 export const EmployeeOfTheMonthWidget = () => {
+  const { data: sales = [], refetch: refetchSales } = useGetList<Sale>(
+    "sales",
+    {
+      pagination: { page: 1, perPage: 100 },
+    },
+  );
+  const { data: tasks = [], refetch: refetchTasks } = useGetList<Task>(
+    "tasks",
+    {
+      pagination: { page: 1, perPage: 500 },
+    },
+  );
+  const { data: deals = [], refetch: refetchDeals } = useGetList<Deal>(
+    "deals",
+    {
+      pagination: { page: 1, perPage: 500 },
+    },
+  );
+
+  useRealtimeSync(() => {
+    refetchSales();
+    refetchTasks();
+    refetchDeals();
+  });
+
+  const topPerformer = useMemo(() => {
+    if (tasks.length === 0 && deals.length === 0) return null;
+    const ranked = sales
+      .filter((s) => !s.disabled)
+      .map((sale) => {
+        const completedTasks = tasks.filter(
+          (t) =>
+            (t.owner_id === sale.id || t.sales_id === sale.id) &&
+            (t.status === "completed" || Boolean(t.done_date)),
+        ).length;
+        const wonDeals = deals.filter(
+          (d) => d.sales_id === sale.id && d.stage === "won",
+        ).length;
+        const score = Math.min(100, completedTasks * 10 + wonDeals * 20);
+        return { sale, score, completedTasks, wonDeals };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    return ranked[0]?.score > 0 ? ranked[0] : null;
+  }, [sales, tasks, deals]);
+
+  if (!topPerformer) return null;
+
+  const { sale, score, completedTasks, wonDeals } = topPerformer;
+  const fullName = `${sale.first_name} ${sale.last_name}`.trim();
+
   return (
-    <Card className="border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-background to-background mb-4">
+    <Card className="border-border bg-card mb-4">
       <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="relative shrink-0">
-            <img
-              src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=128&h=128&fit=crop&crop=faces"
-              alt="Arshad"
-              className="h-12 w-12 rounded-full object-cover ring-2 ring-amber-500 shadow"
-            />
-            <span className="absolute -bottom-1 -right-1 bg-amber-500 text-slate-950 p-0.5 rounded-full shadow">
+            {sale.avatar?.src ? (
+              <img
+                src={sale.avatar.src}
+                alt={fullName}
+                className="h-12 w-12 rounded-full object-cover border border-border"
+              />
+            ) : (
+              <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center font-bold text-sm">
+                {fullName.slice(0, 2).toUpperCase()}
+              </div>
+            )}
+            <span className="absolute -bottom-1 -right-1 bg-primary text-primary-foreground p-0.5 rounded-full shadow">
               <Trophy className="h-3 w-3" />
             </span>
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wide flex items-center gap-1">
-                <Star className="h-2.5 w-2.5 fill-amber-500" />
-                Employee of the Month
+              <span className="text-[10px] font-bold text-primary uppercase tracking-wide">
+                Top Contributor
               </span>
-              <Badge variant="outline" className="text-[9px] font-bold border-amber-500/40 text-amber-500">
-                GL · Goldland
+              <Badge variant="outline" className="text-[9px] font-bold">
+                {sale.department || "Operations"}
               </Badge>
             </div>
-            <h4 className="text-sm font-bold">Arshad · Site Inspection Engineer</h4>
+            <h4 className="text-sm font-bold">
+              {fullName} · {sale.role_name || "Team Member"}
+            </h4>
             <p className="text-[11px] text-muted-foreground line-clamp-1">
-              Top contribution score (96.0/100) — zero rework across Palm Jumeirah & Business Bay submissions.
+              Score {score}/100 · {completedTasks} tasks completed · {wonDeals}{" "}
+              deals won
             </p>
           </div>
         </div>
@@ -47,4 +110,3 @@ export const EmployeeOfTheMonthWidget = () => {
 };
 
 export default EmployeeOfTheMonthWidget;
-

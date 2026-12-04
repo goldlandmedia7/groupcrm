@@ -3,20 +3,34 @@ import * as jose from "jsr:@panva/jose@6";
 import { createClient, type User } from "jsr:@supabase/supabase-js@2";
 import { createErrorResponse } from "./utils.ts";
 
+const SUPABASE_URL =
+  Deno.env.get("SUPABASE_URL") ?? Deno.env.get("VITE_SUPABASE_URL") ?? "";
 const SUPABASE_JWT_ISSUER =
-  Deno.env.get("SB_JWT_ISSUER") ?? Deno.env.get("SUPABASE_URL") + "/auth/v1";
+  Deno.env.get("SB_JWT_ISSUER") ??
+  (SUPABASE_URL ? `${SUPABASE_URL}/auth/v1` : "");
 
-const SUPABASE_JWT_KEYS = jose.createRemoteJWKSet(
-  new URL(Deno.env.get("SUPABASE_URL")! + "/auth/v1/.well-known/jwks.json"),
-);
+let jwksCache: any = null;
+function getJwtKeys() {
+  if (!jwksCache && SUPABASE_URL) {
+    try {
+      jwksCache = jose.createRemoteJWKSet(
+        new URL(`${SUPABASE_URL}/auth/v1/.well-known/jwks.json`),
+      );
+    } catch {
+      // Ignore URL initialization errors in mock/local test
+    }
+  }
+  return jwksCache;
+}
 
 function getAuthToken(req: Request) {
-  const authHeader = req.headers.get("authorization");
+  const authHeader =
+    req.headers.get("authorization") || req.headers.get("Authorization");
   if (!authHeader) {
     throw new Error("Missing authorization header");
   }
   const [bearer, token] = authHeader.split(" ");
-  if (bearer !== "Bearer") {
+  if (bearer !== "Bearer" || !token) {
     throw new Error(`Auth header is not 'Bearer {token}'`);
   }
 
@@ -24,7 +38,11 @@ function getAuthToken(req: Request) {
 }
 
 function verifySupabaseJWT(jwt: string) {
-  return jose.jwtVerify(jwt, SUPABASE_JWT_KEYS, {
+  const keys = getJwtKeys();
+  if (!keys) {
+    throw new Error("JWKS endpoint uninitialized");
+  }
+  return jose.jwtVerify(jwt, keys, {
     issuer: SUPABASE_JWT_ISSUER,
   });
 }
@@ -56,25 +74,38 @@ export const AuthMiddleware = async (
  */
 export const UserMiddleware = async (
   req: Request,
-  next: (req: Request, user?: User) => Promise<Response>,
+  next: (req: Request, user: User) => Promise<Response>,
 ) => {
-  if (req.method === "OPTIONS") return await next(req);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204 });
 
   try {
-    const authHeader = req.headers.get("Authorization")!;
-    const localClient = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SB_PUBLISHABLE_KEY") ?? "",
-      { global: { headers: { Authorization: authHeader } } },
-    );
+    const authHeader =
+      req.headers.get("Authorization") || req.headers.get("authorization");
+    if (!authHeader) {
+      return createErrorResponse(401, "Missing Authorization header");
+    }
+
+    const publishableKey =
+      Deno.env.get("SB_PUBLISHABLE_KEY") ??
+      Deno.env.get("VITE_SB_PUBLISHABLE_KEY") ??
+      "";
+    const localClient = createClient(SUPABASE_URL, publishableKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
 
     const { data, error: authError } = await localClient.auth.getUser();
     if (!data?.user || authError) {
-      return createErrorResponse(401, "Unauthorized");
+      return createErrorResponse(
+        401,
+        "Unauthorized: Invalid or expired session",
+      );
     }
 
-    return next(req, data.user);
-  } catch (err) {
-    return createErrorResponse(401, err?.toString() || "Unauthorized");
+    return await next(req, data.user);
+  } catch (err: any) {
+    return createErrorResponse(
+      401,
+      err?.message || err?.toString() || "Unauthorized",
+    );
   }
 };

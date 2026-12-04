@@ -1,4 +1,4 @@
-.PHONY: build help
+.PHONY: build help check-rls db-baseline-check
 
 # Run silently, show output on failure
 run-silent = $1 >/tmp/atomic-crm-$2.log 2>&1 || (cat /tmp/atomic-crm-$2.log && false)
@@ -131,6 +131,12 @@ test-e2e-ci: start-e2e-ci
 lint:
 	npm run lint
 	npm run prettier
+
+check-rls: ## Verify every table with RLS policies actually has RLS enabled
+	node scripts/check-rls.mjs
+
+db-baseline-check: ## Report tables migrations use but never create (db reset breakers)
+	node scripts/db-baseline-check.mjs
 
 publish:
 	npm publish

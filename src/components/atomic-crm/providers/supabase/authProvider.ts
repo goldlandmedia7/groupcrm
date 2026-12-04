@@ -1,7 +1,12 @@
 import type { AuthProvider } from "ra-core";
 import { supabaseAuthProvider } from "ra-supabase-core";
 
-import { canAccess } from "../commons/canAccess";
+import { canAccessProfile, toCrmIdentity } from "../commons/canAccess";
+import {
+  clearAuthSessionCache,
+  CURRENT_SALE_CACHE_KEY,
+  IS_INITIALIZED_CACHE_KEY,
+} from "../commons/authSession";
 import { getSupabaseClient } from "./supabase";
 import { workspaceDomainAllowlist } from "../../login/authConfig";
 
@@ -14,18 +19,9 @@ const getBaseAuthProvider = () =>
         throw new Error();
       }
 
-      return {
-        id: sale.id,
-        fullName: `${sale.first_name} ${sale.last_name}`,
-        avatar: sale.avatar?.src,
-      };
+      return toCrmIdentity(sale);
     },
   });
-
-// To speed up checks, we cache the initialization state
-// and the current sale in the local storage. They are cleared on logout.
-const IS_INITIALIZED_CACHE_KEY = "RaStore.auth.is_initialized";
-const CURRENT_SALE_CACHE_KEY = "RaStore.auth.current_sale";
 
 function getLocalStorage(): Storage | null {
   if (typeof window !== "undefined" && window.localStorage) {
@@ -69,16 +65,12 @@ const getSale = async () => {
   }
 
   // Check that the user's email is in the workspace domain allowlist
-  const { data: userData } = await getSupabaseClient()
-    .from("auth.users")
-    .select("email")
-    .eq("id", dataSession?.session?.user.id)
-    .single();
-
-  if (userData) {
-    const emailDomain = userData.email.split("@")[1];
-    if (!workspaceDomainAllowlist.includes(emailDomain) && workspaceDomainAllowlist.length > 0) {
-      // User is not in the allowlist, sign them out
+  const userEmail = dataSession.session.user.email;
+  if (userEmail && workspaceDomainAllowlist.length > 0) {
+    const emailDomain = userEmail.split("@")[1]?.toLowerCase();
+    if (!emailDomain || !workspaceDomainAllowlist.includes(emailDomain)) {
+      // User is not in the allowlist, sign them out immediately
+      clearCache();
       await getSupabaseClient().auth.signOut();
       throw new Error("Account domain is not authorized");
     }
@@ -86,12 +78,18 @@ const getSale = async () => {
 
   const { data: dataSale, error: errorSale } = await getSupabaseClient()
     .from("sales")
-    .select("id, first_name, last_name, avatar, administrator")
+    .select(
+      "id, first_name, last_name, avatar, administrator, disabled, role_name, department",
+    )
     .match({ user_id: dataSession?.session?.user.id })
     .single();
 
-  // Shouldn't happen after login but just in case
-  if (dataSale == null || errorSale) {
+  // Reject missing or disabled accounts immediately
+  if (dataSale == null || errorSale || dataSale.disabled) {
+    if (dataSale?.disabled) {
+      clearCache();
+      await getSupabaseClient().auth.signOut();
+    }
     return undefined;
   }
 
@@ -122,7 +120,7 @@ export const getAuthProvider = (): AuthProvider => {
       return baseAuthProvider.login(params);
     },
     logout: async (params) => {
-      clearCache();
+      clearAuthSessionCache();
       return baseAuthProvider.logout(params);
     },
     checkAuth: async (params) => {
@@ -169,8 +167,7 @@ export const getAuthProvider = (): AuthProvider => {
       if (sale == null) return false;
 
       // Compute access rights from the sale role
-      const role = sale.administrator ? "admin" : "user";
-      return canAccess(role, params);
+      return canAccessProfile(sale, params);
     },
     getAuthorizationDetails(authorizationId: string) {
       return getSupabaseClient().auth.oauth.getAuthorizationDetails(

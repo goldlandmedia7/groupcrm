@@ -149,64 +149,70 @@ export function UserMenu({ children }: UserMenuProps) {
           {children}
           {Children.count(children) > 0 && <DropdownMenuSeparator />}
 
-          {/* Quick Persona Switcher Submenu */}
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="cursor-pointer gap-2">
-              <UserCheck className="w-4 h-4 text-amber-500" />
-              <span>Switch Employee Persona</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-64 max-h-80 overflow-y-auto">
-              <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
-                Executive & Operations
-              </DropdownMenuLabel>
-              {TEAM_MEMBERS.slice(0, 10).map((m) => (
-                <DropdownMenuItem
-                  key={m.id}
-                  onClick={() => handleSwitchPersona(m.email)}
-                  className="cursor-pointer flex items-center justify-between py-1.5"
-                >
-                  <div className="flex flex-col">
-                    <span className="text-xs font-medium">
-                      {m.first_name} {m.last_name}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground line-clamp-1">
-                      {m.role_name}
-                    </span>
-                  </div>
-                  <span className="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
-                    {m.tenant_ids?.length === 3
-                      ? "ALL"
-                      : m.tenant_ids?.[0]?.slice(0, 2).toUpperCase()}
-                  </span>
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
-                Design & Sales
-              </DropdownMenuLabel>
-              {TEAM_MEMBERS.slice(10).map((m) => (
-                <DropdownMenuItem
-                  key={m.id}
-                  onClick={() => handleSwitchPersona(m.email)}
-                  className="cursor-pointer flex items-center justify-between py-1.5"
-                >
-                  <div className="flex flex-col">
-                    <span className="text-xs font-medium">
-                      {m.first_name} {m.last_name}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground line-clamp-1">
-                      {m.role_name}
-                    </span>
-                  </div>
-                  <span className="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
-                    {m.tenant_ids?.length === 3
-                      ? "ALL"
-                      : m.tenant_ids?.[0]?.slice(0, 2).toUpperCase()}
-                  </span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+          {/* Quick Persona Switcher Submenu (Dev / Demo Only) */}
+          {!import.meta.env.PROD && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="cursor-pointer gap-2">
+                <UserCheck className="w-4 h-4 text-amber-500" />
+                <span>Switch Employee Persona</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-64 max-h-80 overflow-y-auto">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
+                    Executive &amp; Operations
+                  </DropdownMenuLabel>
+                  {TEAM_MEMBERS.slice(0, 10).map((m) => (
+                    <DropdownMenuItem
+                      key={m.id}
+                      onClick={() => handleSwitchPersona(m.email)}
+                      className="cursor-pointer flex items-center justify-between py-1.5"
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-xs font-medium">
+                          {m.first_name} {m.last_name}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground line-clamp-1">
+                          {m.role_name}
+                        </span>
+                      </div>
+                      <span className="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+                        {m.tenant_ids?.length === 3
+                          ? "ALL"
+                          : m.tenant_ids?.[0]?.slice(0, 2).toUpperCase()}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
+                    Design &amp; Sales
+                  </DropdownMenuLabel>
+                  {TEAM_MEMBERS.slice(10).map((m) => (
+                    <DropdownMenuItem
+                      key={m.id}
+                      onClick={() => handleSwitchPersona(m.email)}
+                      className="cursor-pointer flex items-center justify-between py-1.5"
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-xs font-medium">
+                          {m.first_name} {m.last_name}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground line-clamp-1">
+                          {m.role_name}
+                        </span>
+                      </div>
+                      <span className="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+                        {m.tenant_ids?.length === 3
+                          ? "ALL"
+                          : m.tenant_ids?.[0]?.slice(0, 2).toUpperCase()}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
 
           <DropdownMenuSeparator />
           <DropdownMenuItem

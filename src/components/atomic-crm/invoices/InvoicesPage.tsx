@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useGetList, useCreate, useUpdate, useNotify } from "ra-core";
+import { useRealtimeSync, broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import {
   Receipt,
   Plus,
@@ -37,6 +38,10 @@ export const InvoicesPage = () => {
     sort: { field: "issue_date", order: "DESC" },
   });
 
+  useRealtimeSync(() => {
+    refetch();
+  });
+
   const formatAED = (value: number) => {
     return new Intl.NumberFormat("en-AE", {
       style: "currency",
@@ -48,7 +53,8 @@ export const InvoicesPage = () => {
   // Filtered Invoices
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
-      if (entityFilter !== "all" && inv.tenant_id !== entityFilter) return false;
+      if (entityFilter !== "all" && inv.tenant_id !== entityFilter)
+        return false;
       if (statusFilter !== "all" && inv.status !== statusFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -56,7 +62,8 @@ export const InvoicesPage = () => {
         const matchClient = inv.client_name.toLowerCase().includes(q);
         const matchCompany = inv.client_company.toLowerCase().includes(q);
         const matchProj = (inv.project_name || "").toLowerCase().includes(q);
-        if (!matchNum && !matchClient && !matchCompany && !matchProj) return false;
+        if (!matchNum && !matchClient && !matchCompany && !matchProj)
+          return false;
       }
       return true;
     });
@@ -64,11 +71,24 @@ export const InvoicesPage = () => {
 
   // Financial KPI Metrics
   const metrics = useMemo(() => {
-    const totalBilled = invoices.reduce((acc, curr) => acc + curr.net_payable, 0);
-    const totalCollected = invoices.reduce((acc, curr) => acc + curr.amount_paid, 0);
-    const totalRetention = invoices.reduce((acc, curr) => acc + curr.retention_amount, 0);
+    const totalBilled = invoices.reduce(
+      (acc, curr) => acc + curr.net_payable,
+      0,
+    );
+    const totalCollected = invoices.reduce(
+      (acc, curr) => acc + curr.amount_paid,
+      0,
+    );
+    const totalRetention = invoices.reduce(
+      (acc, curr) => acc + curr.retention_amount,
+      0,
+    );
     const overdueReceivables = invoices
-      .filter((inv) => inv.status === "overdue" || (inv.balance_due > 0 && new Date(inv.due_date) < new Date()))
+      .filter(
+        (inv) =>
+          inv.status === "overdue" ||
+          (inv.balance_due > 0 && new Date(inv.due_date) < new Date()),
+      )
       .reduce((acc, curr) => acc + curr.balance_due, 0);
 
     return { totalBilled, totalCollected, totalRetention, overdueReceivables };
@@ -76,6 +96,7 @@ export const InvoicesPage = () => {
 
   const handleCreateInvoice = async (data: Omit<Invoice, "id">) => {
     await create("invoices", { data });
+    broadcastCrmMutation("invoices");
     refetch();
   };
 
@@ -85,6 +106,7 @@ export const InvoicesPage = () => {
       data: updated,
       previousData: updated,
     });
+    broadcastCrmMutation("invoices");
     refetch();
     if (selectedInvoice && selectedInvoice.id === updated.id) {
       setSelectedInvoice(updated);
@@ -92,7 +114,10 @@ export const InvoicesPage = () => {
   };
 
   const handleWhatsApp = (inv: Invoice) => {
-    const cleanPhone = (inv.client_phone || "+971501234567").replace(/[^0-9]/g, "");
+    const cleanPhone = (inv.client_phone || "+971501234567").replace(
+      /[^0-9]/g,
+      "",
+    );
     const message = [
       `*PAYMENT REMINDER*`,
       `*${inv.company_name}*`,
@@ -115,7 +140,9 @@ export const InvoicesPage = () => {
 
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank");
-    notify(`Opened WhatsApp payment reminder for ${inv.client_name}`, { type: "info" });
+    notify(`Opened WhatsApp payment reminder for ${inv.client_name}`, {
+      type: "info",
+    });
   };
 
   return (
@@ -132,7 +159,8 @@ export const InvoicesPage = () => {
                 GroupCRM Commercial Invoices & Retention
               </h2>
               <p className="text-xs text-muted-foreground">
-                Progressive UAE Tax Invoices with 5% VAT, 10% DLP contract retention, and WhatsApp collections.
+                Progressive UAE Tax Invoices with 5% VAT, 10% DLP contract
+                retention, and WhatsApp collections.
               </p>
             </div>
           </div>
@@ -179,7 +207,9 @@ export const InvoicesPage = () => {
               </p>
               <span className="text-[10px] text-emerald-500/80">
                 {metrics.totalBilled > 0
-                  ? Math.round((metrics.totalCollected / metrics.totalBilled) * 100)
+                  ? Math.round(
+                      (metrics.totalCollected / metrics.totalBilled) * 100,
+                    )
                   : 0}
                 % Collection Rate
               </span>
@@ -199,7 +229,9 @@ export const InvoicesPage = () => {
               <p className="text-2xl font-black text-blue-400 mt-1">
                 {formatAED(metrics.totalRetention)}
               </p>
-              <span className="text-[10px] text-blue-400/80">10% Standard Escrow</span>
+              <span className="text-[10px] text-blue-400/80">
+                10% Standard Escrow
+              </span>
             </div>
             <div className="p-3 rounded-2xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
               <Lock className="w-5 h-5" />
@@ -216,7 +248,9 @@ export const InvoicesPage = () => {
               <p className="text-2xl font-black text-amber-400 mt-1">
                 {formatAED(metrics.overdueReceivables)}
               </p>
-              <span className="text-[10px] text-amber-400/80">Requires Follow-up</span>
+              <span className="text-[10px] text-amber-400/80">
+                Requires Follow-up
+              </span>
             </div>
             <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
               <AlertTriangle className="w-5 h-5" />
@@ -278,20 +312,22 @@ export const InvoicesPage = () => {
 
           {/* Status Filters */}
           <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-border/60 text-xs font-medium">
-            {["all", "pending", "partially_paid", "paid", "overdue"].map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1.5 rounded-lg capitalize transition-all ${
-                  statusFilter === st
-                    ? "bg-background text-foreground shadow"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {st === "all" ? "All Status" : st.replace("_", " ")}
-              </button>
-            ))}
+            {["all", "pending", "partially_paid", "paid", "overdue"].map(
+              (st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-2.5 py-1.5 rounded-lg capitalize transition-all ${
+                    statusFilter === st
+                      ? "bg-background text-foreground shadow"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {st === "all" ? "All Status" : st.replace("_", " ")}
+                </button>
+              ),
+            )}
           </div>
         </div>
 
@@ -351,11 +387,17 @@ export const InvoicesPage = () => {
                 </div>
 
                 <div className="text-xs text-foreground">
-                  <span className="font-bold">{inv.client_name}</span> ({inv.client_company})
+                  <span className="font-bold">{inv.client_name}</span> (
+                  {inv.client_company})
                 </div>
 
                 <div className="text-xs text-muted-foreground flex items-center gap-3">
-                  <span>Project: <strong className="text-foreground">{inv.project_name || "Commercial Contract"}</strong></span>
+                  <span>
+                    Project:{" "}
+                    <strong className="text-foreground">
+                      {inv.project_name || "Commercial Contract"}
+                    </strong>
+                  </span>
                   <span>•</span>
                   <span>Due: {inv.due_date}</span>
                 </div>
@@ -364,12 +406,17 @@ export const InvoicesPage = () => {
               {/* Right Column: Financial Figures & Actions */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 w-full lg:w-auto justify-between lg:justify-end">
                 <div className="text-left sm:text-right">
-                  <div className="text-xs text-muted-foreground">Net Invoiced:</div>
+                  <div className="text-xs text-muted-foreground">
+                    Net Invoiced:
+                  </div>
                   <div className="text-lg font-black text-foreground">
                     {formatAED(inv.net_payable)}
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    Bal Due: <span className="font-bold text-amber-400">{formatAED(inv.balance_due)}</span>
+                    Bal Due:{" "}
+                    <span className="font-bold text-amber-400">
+                      {formatAED(inv.balance_due)}
+                    </span>
                     {inv.retention_amount > 0 && (
                       <span className="ml-2 text-blue-400 font-medium">
                         (DLP: {formatAED(inv.retention_amount)})
@@ -419,7 +466,9 @@ export const InvoicesPage = () => {
           <div className="text-center py-12 text-muted-foreground border border-dashed rounded-2xl">
             <Receipt className="w-10 h-10 mx-auto opacity-30 mb-2" />
             <p className="text-sm font-semibold">No tax invoices found.</p>
-            <p className="text-xs">Adjust your search or click "Issue Progressive Invoice".</p>
+            <p className="text-xs">
+              Adjust your search or click "Issue Progressive Invoice".
+            </p>
           </div>
         )}
       </div>

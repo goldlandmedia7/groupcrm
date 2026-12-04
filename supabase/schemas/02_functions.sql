@@ -512,8 +512,9 @@ BEGIN
     RETURN exists (
         select 1
         from public.tenant_memberships ucm
+        left join public.roles r on ucm.role_id = r.id
         where ucm.user_id = auth.uid()
-          and ucm.tenant_id = $1
+          and (ucm.tenant_id = $1 or r.scope = 'group')
           and ucm.status = 'active'
     );
 END;
@@ -528,70 +529,19 @@ BEGIN
         select 1
         from public.role_permissions rp
         join public.roles r on rp.role_id = r.id
-        where r.scope_default in ('tenant', 'group')
-          or rp.scope = 'tenant'
+        where (r.scope in ('tenant', 'group') or rp.scope in ('tenant', 'group'))
         and rp.role_id in (
             select ucm.role_id
             from public.tenant_memberships ucm
+            left join public.roles rm on ucm.role_id = rm.id
             where ucm.user_id = auth.uid()
-              and ucm.tenant_id = $1
+              and (ucm.tenant_id = $1 or rm.scope = 'group')
               and ucm.status = 'active'
         )
         and rp.permission_id = (
             select p.id from public.permissions p where p.entity = entity and p.action = action
         )
     );
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION "public"."private_is_member"(tenant_id bigint) RETURNS boolean
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-BEGIN
-    return exists (
-        select 1
-        from public.tenant_memberships ucm
-        join public.roles r on ucm.role_id = r.id
-        where ucm.user_id = auth.uid()
-          and ucm.tenant_id = tenant_id
-          and r.scope = 'tenant'
-          and ucm.status = 'active'
-    );
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION "public"."private_can"(tenant_id bigint, entity text, action text) RETURNS boolean
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO ''
-    AS $$
-DECLARE
-    role_id bigint;
-    permission_id bigint;
-BEGIN
-    -- First check if user is a member of the tenant
-    select ucm.role_id into role_id
-    from public.tenant_memberships ucm
-    where ucm.user_id = auth.uid()
-      and ucm.tenant_id = tenant_id
-      and ucm.status = 'active';
-
-    if role_id is null then
-        return false;
-    end if;
-
-    -- Check entity-specific permission
-    select p.id into permission_id
-    from public.permissions p
-    where p.entity = entity
-      and p.action = action
-      and p.role_id = role_id;
-
-    if permission_id is null then
-        return false;
-    end if;
-
-    return true;
 END;
 $$;
 

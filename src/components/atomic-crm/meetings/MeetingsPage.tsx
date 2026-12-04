@@ -1,16 +1,14 @@
 import { useState } from "react";
 import {
+  CanAccess,
+  useGetIdentity,
   useGetList,
   useCreate,
   useRedirect,
   useNotify,
 } from "ra-core";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useRealtimeSync, broadcastCrmMutation } from "@/hooks/useRealtimeSync";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,11 +37,14 @@ import type { Meeting } from "../types";
 
 export const MeetingsPage = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
+  const { data: identity } = useGetIdentity();
   const redirect = useRedirect();
   const notify = useNotify();
   const [create] = useCreate();
 
-  const [activeTab, setActiveTab] = useState<"live" | "upcoming" | "past" | "mine">("upcoming");
+  const [activeTab, setActiveTab] = useState<
+    "live" | "upcoming" | "past" | "mine"
+  >("upcoming");
   const [searchTerm, setSearchTerm] = useState("");
   const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
 
@@ -60,9 +61,17 @@ export const MeetingsPage = () => {
   const [newAgenda, setNewAgenda] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { data: meetings = [], isPending, refetch } = useGetList<Meeting>("meetings", {
+  const {
+    data: meetings = [],
+    isPending,
+    refetch,
+  } = useGetList<Meeting>("meetings", {
     pagination: { page: 1, perPage: 100 },
     sort: { field: "scheduled_start", order: "DESC" },
+  });
+
+  useRealtimeSync(() => {
+    refetch();
   });
 
   const now = new Date();
@@ -91,10 +100,14 @@ export const MeetingsPage = () => {
       if (m.status === "ended" || m.status === "cancelled") return false;
       if (m.status !== "live" && startTime < now) return false;
     } else if (activeTab === "past") {
-      if (m.status !== "ended" && m.status !== "cancelled" && startTime >= now) return false;
+      if (m.status !== "ended" && m.status !== "cancelled" && startTime >= now)
+        return false;
     } else if (activeTab === "mine") {
-      // Hosted by user or contains user
-      if (m.host_id !== 0 && m.created_by !== "Navas (MD)") return false;
+      const myId = identity?.id;
+      const myName = identity?.fullName;
+      const isHost = myId !== undefined && String(m.host_id) === String(myId);
+      const isCreator = Boolean(myName && m.created_by === myName);
+      if (!isHost && !isCreator) return false;
     }
 
     // 3. Search Filter
@@ -147,7 +160,7 @@ export const MeetingsPage = () => {
     e.stopPropagation();
     const guestUrl = `${window.location.origin}/#/m/${m.join_code}`;
     const text = encodeURIComponent(
-      `Hello, please join our meeting "${m.title}" using this secure link: ${guestUrl} (Passcode: ${m.join_code})`
+      `Hello, please join our meeting "${m.title}" using this secure link: ${guestUrl} (Passcode: ${m.join_code})`,
     );
     window.open(`https://wa.me/?text=${text}`, "_blank");
   };
@@ -171,7 +184,7 @@ export const MeetingsPage = () => {
         tenant_id: newTenantId,
         kind: newKind,
         agenda: newAgenda.trim() || undefined,
-        host_id: 0,
+        host_id: typeof identity?.id === "number" ? identity.id : 0,
         scheduled_start: start.toISOString(),
         scheduled_end: end.toISOString(),
         timezone: "Asia/Dubai",
@@ -180,15 +193,18 @@ export const MeetingsPage = () => {
         join_code: code,
         guest_access: "waiting_room",
         max_guests: 20,
-        created_by: "Navas (MD)",
+        created_by: identity?.fullName || "Team Member",
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
 
       await create("meetings", { data: newMeeting });
+      broadcastCrmMutation("meetings");
       notify(
-        newKind === "instant" ? "Instant call room started!" : "Meeting scheduled successfully!",
-        { type: "success" }
+        newKind === "instant"
+          ? "Instant call room started!"
+          : "Meeting scheduled successfully!",
+        { type: "success" },
       );
       setIsNewDialogOpen(false);
       setNewTitle("");
@@ -212,36 +228,41 @@ export const MeetingsPage = () => {
       {/* Top Header & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Meetings & Client Links</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Meetings & Client Links
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Instant project calls, authority consultation links, and secure client waiting rooms.
+            Instant project calls, authority consultation links, and secure
+            client waiting rooms.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleStartInstantCall}
-            className="gap-1.5 text-xs font-semibold border-amber-500/40 text-amber-500 hover:bg-amber-500/10"
-          >
-            <Zap className="h-3.5 w-3.5" />
-            Instant Call
-          </Button>
+        <CanAccess resource="meetings" action="create">
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleStartInstantCall}
+              className="gap-1.5 text-xs font-semibold border-amber-500/40 text-amber-500 hover:bg-amber-500/10"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              Instant Call
+            </Button>
 
-          <Button
-            size="sm"
-            onClick={() => {
-              setNewKind("scheduled");
-              setNewTitle("");
-              setIsNewDialogOpen(true);
-            }}
-            className="gap-1.5 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow"
-          >
-            <Plus className="h-4 w-4" />
-            New Meeting
-          </Button>
-        </div>
+            <Button
+              size="sm"
+              onClick={() => {
+                setNewKind("scheduled");
+                setNewTitle("");
+                setIsNewDialogOpen(true);
+              }}
+              className="gap-1.5 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow"
+            >
+              <Plus className="h-4 w-4" />
+              New Meeting
+            </Button>
+          </div>
+        </CanAccess>
       </div>
 
       {/* Tabs & Search Filter Bar */}
@@ -263,7 +284,10 @@ export const MeetingsPage = () => {
             </span>
             Live now
             {liveCount > 0 && (
-              <Badge variant="secondary" className="h-4 px-1 text-[9px] font-bold">
+              <Badge
+                variant="secondary"
+                className="h-4 px-1 text-[9px] font-bold"
+              >
                 {liveCount}
               </Badge>
             )}
@@ -323,7 +347,10 @@ export const MeetingsPage = () => {
       {isPending ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-44 rounded-lg bg-muted/40 animate-pulse" />
+            <div
+              key={i}
+              className="h-44 rounded-lg bg-muted/40 animate-pulse"
+            />
           ))}
         </div>
       ) : filteredMeetings.length === 0 ? (
@@ -363,7 +390,10 @@ export const MeetingsPage = () => {
                         ● LIVE NOW
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-[10px] capitalize">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] capitalize"
+                      >
                         {m.status}
                       </Badge>
                     )}
@@ -395,7 +425,8 @@ export const MeetingsPage = () => {
                     </span>
                     <span className="flex items-center gap-1">
                       <Users className="h-3 w-3 shrink-0" />
-                      {m.participants?.length || 1} attendee{m.participants?.length === 1 ? "" : "s"}
+                      {m.participants?.length || 1} attendee
+                      {m.participants?.length === 1 ? "" : "s"}
                     </span>
                   </div>
 
@@ -409,7 +440,9 @@ export const MeetingsPage = () => {
                         redirect(`/meetings/${m.id}/show`);
                       }}
                       className={`h-7 px-3 text-xs font-semibold gap-1.5 flex-1 ${
-                        isLive ? "bg-red-600 hover:bg-red-700 text-white font-bold" : ""
+                        isLive
+                          ? "bg-red-600 hover:bg-red-700 text-white font-bold"
+                          : ""
                       }`}
                     >
                       <Video className="h-3 w-3" />
@@ -449,10 +482,13 @@ export const MeetingsPage = () => {
           <DialogHeader>
             <DialogTitle className="text-base flex items-center gap-2">
               <Video className="h-4 w-4 text-primary" />
-              {newKind === "instant" ? "Start Instant Call" : "Schedule New Meeting"}
+              {newKind === "instant"
+                ? "Start Instant Call"
+                : "Schedule New Meeting"}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Generate a secure room with host waiting-room controls and instant client links.
+              Generate a secure room with host waiting-room controls and instant
+              client links.
             </DialogDescription>
           </DialogHeader>
 
@@ -469,7 +505,9 @@ export const MeetingsPage = () => {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Operating Company</Label>
+                <Label className="text-[11px] font-semibold">
+                  Operating Company
+                </Label>
                 <select
                   value={newTenantId}
                   onChange={(e) => setNewTenantId(Number(e.target.value))}
@@ -482,7 +520,9 @@ export const MeetingsPage = () => {
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Duration (Minutes)</Label>
+                <Label className="text-[11px] font-semibold">
+                  Duration (Minutes)
+                </Label>
                 <select
                   value={newDuration}
                   onChange={(e) => setNewDuration(e.target.value)}
@@ -498,7 +538,9 @@ export const MeetingsPage = () => {
 
             {newKind === "scheduled" && (
               <div className="space-y-1">
-                <Label className="text-[11px] font-semibold">Date & Time (Asia/Dubai)</Label>
+                <Label className="text-[11px] font-semibold">
+                  Date & Time (Asia/Dubai)
+                </Label>
                 <Input
                   type="datetime-local"
                   value={newDate}
@@ -509,7 +551,9 @@ export const MeetingsPage = () => {
             )}
 
             <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">Agenda & Objectives</Label>
+              <Label className="text-[11px] font-semibold">
+                Agenda & Objectives
+              </Label>
               <Textarea
                 value={newAgenda}
                 onChange={(e) => setNewAgenda(e.target.value)}

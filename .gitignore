@@ -41,6 +41,9 @@ dist/
 # Shadcn Registry
 public/r/
 
+# Supabase secrets & signing keys
+supabase/signing_keys.json
+
 # Local-only files
 /README.md
 

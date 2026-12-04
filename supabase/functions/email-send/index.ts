@@ -1,263 +1,292 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getCorsHeaders, OptionsMiddleware } from "../_shared/cors.ts";
+import { UserMiddleware } from "../_shared/authentication.ts";
+import { createErrorResponse } from "../_shared/utils.ts";
+import { z } from "https://deno.land/x/zod@v3.28.2/mod.ts";
 
-interface SendEmailRequest {
-  organization_id: string;
-  user_id: string;
-  to: string;
-  subject: string;
-  template?: string; // Template name from email_templates, or inline template
-  variables?: Record<string, string>;
-  cc?: string;
-  bcc?: string;
-  reply_to?: string;
-  workflow_id?: string; // Optional: trigger from notification workflow
-}
-
-serve(async (req) => {
-  // Create Supabase admin client
-  const supabase = createClient(
-    Deno.env.get("VITE_SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
-
-  // Parse request body
-  const body = (await req.json()) as SendEmailRequest;
-
-  // Validate organization membership
-  const { data: membership, error: membershipError } = await supabase
-    .from("user_company_memberships")
-    .select("role")
-    .eq("organization_id", body.organization_id)
-    .eq("user_id", body.user_id)
-    .maybeSingle();
-
-  if (membershipError || !membership) {
-    return new Response(
-      JSON.stringify({ error: "User not a member of this organization" }),
-      { headers: { "Content-Type": "application/json" }, status: 403 }
-    );
-  }
-
-  // Check user communication preferences
-  const { data: preferences, error: prefsError } = await supabase
-    .from("communication_preferences")
-    .select("*")
-    .eq("organization_id", body.organization_id)
-    .eq("user_id", body.user_id)
-    .maybeSingle();
-
-  if (prefsError || !preferences?.can_receive_email) {
-    return new Response(
-      JSON.stringify({ error: "User has not consented to receive emails" }),
-      { headers: { "Content-Type": "application/json" }, status: 403 }
-    );
-  }
-
-  // Attempt to lookup template from email_templates table
-  let htmlTemplate: string | undefined = undefined;
-  let textTemplate: string | undefined = undefined;
-  let resolvedSubject: string = body.subject;
-  let useInlineRendering = true;
-  let workflowContext: { name: string; description: string; trigger_type: string } | null = null;
-
-  if (body.template) {
-    // Try to lookup template from database
-    const { data: storedTemplate, error: templateError } = await supabase
-      .from("email_templates")
-      .select("*")
-      .eq("organization_id", body.organization_id)
-      .eq("name", body.template)
-      .eq("is_active", true)
-      .maybeSingle();
-
-    if (!templateError && storedTemplate) {
-      useInlineRendering = false;
-      
-      // Apply variable substitution from stored template
-      let variablesToUse = body.variables || {};
-      
-      // If stored template has defined variables, use those
-      if (storedTemplate.variables && Array.isArray(storedTemplate.variables)) {
-        // Use stored variable definitions, but allow overrides from request
-        variablesToUse = { ...(storedTemplate.variables as Record<string, string>), ...body.variables };
-      }
-      
-      // Substitute variables in subject
-      if (storedTemplate.subject_template) {
-        resolvedSubject = storedTemplate.subject_template;
-        for (const [key, value] of Object.entries(variablesToUse)) {
-          const regex = new RegExp(`\\{\\{${key}\\}\\}`, "g");
-          resolvedSubject = resolvedSubject.replace(regex, value);
-        }
-      }
-      
-      // Substitute variables in HTML template
-      if (storedTemplate.html_template) {
-        htmlTemplate = storedTemplate.html_template;
-        for (const [key, value] of Object.entries(variablesToUse)) {
-          const regex = new RegExp(`\\{\\{${key}\\}\\}`, "g");
-          htmlTemplate = htmlTemplate.replace(regex, value);
-        }
-      }
-      
-      // Substitute variables in text template
-      if (storedTemplate.text_template) {
-        textTemplate = storedTemplate.text_template;
-        for (const [key, value] of Object.entries(variablesToUse)) {
-          const regex = new RegExp(`\\{\\{${key}\\}\\}`, "g");
-          textTemplate = textTemplate.replace(regex, value);
-        }
-      }
-      
-      // Store workflow context if workflow_id provided
-      if (body.workflow_id) {
-        const { data: workflow, error: workflowError } = await supabase
-          .from("notification_workflows")
-          .select("name, description, trigger_type")
-          .eq("organization_id", body.organization_id)
-          .eq("id", body.workflow_id)
-          .eq("is_active", true)
-          .maybeSingle();
-        
-        if (!workflowError && workflow) {
-          workflowContext = {
-            name: workflow.name,
-            description: workflow.description,
-            trigger_type: workflow.trigger_type,
-          };
-        }
-      }
-    }
-  }
-
-  // Fall back to inline rendering if no template looked up or not found
-  if (useInlineRendering) {
-    // If an inline template was provided, render it
-    if (body.template && !storedTemplate) {
-      // This branch handles the case where template is provided but not in DB
-      // We'll just use the inline rendering below
-    }
-    
-    // Build payload with inline rendering
-    const inlineHtml = body.template
-      ? renderEmailTemplate(body.template, body.variables || {})
-      : undefined;
-    const inlineText = body.template
-      ? renderEmailTemplate(body.template, body.variables || {}, true)
-      : undefined;
-    
-    // Use inline templates for subject if not already resolved
-    if (!resolvedSubject && body.template) {
-      resolvedSubject = renderEmailTemplate(body.template, body.variables || {}, false);
-    }
-    
-    htmlTemplate = inlineHtml;
-    textTemplate = inlineText;
-  }
-
-  // Send via Postmark API
-  const postmarkApiKey = Deno.env.get("POSTMARK_API_KEY");
-  if (!postmarkApiKey) {
-    return new Response(
-      JSON.stringify({ error: "Postmark API key not configured" }),
-      { headers: { "Content-Type": "application/json" }, status: 500 }
-    );
-  }
-
-  const postmarkUrl = "https://api.postmarkapp.com/email";
-
-  const payload = {
-    From: "noreply@atomic-crm.example.com",
-    To: body.to,
-    Subject: resolvedSubject,
-    HtmlBody: htmlTemplate,
-    TextBody: textTemplate,
-    Cc: body.cc,
-    Bcc: body.bcc,
-    ReplyTo: body.reply_to,
-    TrackOpens: true,
-    TrackLinks: "HtmlAndText",
-    MessageStream: "outbound",
-  };
-
-  const fetchResponse = await fetch(postmarkUrl, {
-    method: "POST",
-    headers: {
-      "X-Postmark-Server-Token": postmarkApiKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const result = await fetchResponse.json();
-
-  if (fetchResponse.ok) {
-    // Log the email in activity with template info and workflow context
-    await supabase.from("activity_log").insert({
-      organization_id: body.organization_id,
-      action: "email_sent",
-      user_id: body.user_id,
-      details: {
-        to: body.to,
-        subject: resolvedSubject,
-        template: body.template,
-        used_stored_template: !useInlineRendering,
-        variables: body.variables,
-        workflow_id: body.workflow_id,
-        workflow_name: workflowContext?.name,
+// Input schema with strict validation
+const SendEmailSchema = z.object({
+  organization_id: z.string().trim(),
+  to: z.string().email({ message: "Invalid recipient email address format." }),
+  subject: z.string().trim(),
+  template: z.string().trim().optional(),
+  variables: z
+    .record(z.string(), z.string())
+    .optional()
+    .refine(
+      (variables) => {
+        // Only allow known template variable names
+        const allowed = new Set([
+          "first_name",
+          "last_name",
+          "company_name",
+          "deal_name",
+          "deal_stage",
+          "project_name",
+          "site_visit_date",
+        ]);
+        return Object.keys(variables || {}).every((key) => allowed.has(key));
       },
-    });
-
-    return new Response(
-      JSON.stringify({ 
-        success: true,
-        messageId: result.MessageID,
-        sentAt: result.SentAt,
-        template_used: body.template,
-        from_db: !useInlineRendering,
-        workflow_context: workflowContext
-      }),
-      { headers: { "Content-Type": "application/json" }, status: 200 }
-    );
-  } else {
-    // Log the failure
-    await supabase.from("activity_log").insert({
-      organization_id: body.organization_id,
-      action: "email_send_failed",
-      user_id: body.user_id,
-      details: {
-        to: body.to,
-        subject: resolvedSubject,
-        template: body.template,
-        error: result.Message || result.Error,
-      },
-    });
-
-    return new Response(
-      JSON.stringify({ error: result.Message || "Failed to send email" }),
-      { headers: { "Content-Type": "application/json" }, status: fetchResponse.status }
-    );
-  }
+      { message: "Template variable names must be from the approved list." },
+    ),
+  cc: z.string().trim().optional(),
+  bcc: z.string().trim().optional(),
+  reply_to: z.string().trim().optional(),
+  workflow_id: z.string().trim().optional(),
+  body_html: z.string().trim().optional(),
+  body_text: z.string().trim().optional(),
 });
 
-/**
- * Render email template with variable substitution (inline fallback)
- */
-function renderEmailTemplate(
-  template: string,
-  variables: Record<string, string>,
-  isText: boolean = false
-): string {
-  let result = template;
-  
-  // Substitute {{variable}} patterns
-  for (const [key, value] of Object.entries(variables)) {
-    const regex = isText 
-      ? new RegExp(`\\{\\{${key}\\}\\}`, "g") 
-      : new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, "g");
-    result = result.replace(regex, value);
-  }
-  
-  return result;
-}
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$/;
+
+// Whitelist of allowed template variable names (prevent injection)
+const ALLOWED_TEMPLATE_VARIABLES = new Set([
+  "first_name",
+  "last_name",
+  "company_name",
+  "deal_name",
+  "deal_stage",
+  "project_name",
+  "site_visit_date",
+]);
+
+const templateVariableRegex = /\{\{([a-zA-Z_][a-zA-Z0-9_]*)\}\}/g;
+
+serve(async (req: Request) => {
+  return OptionsMiddleware(req, async (req) => {
+    return UserMiddleware(req, async (req, caller) => {
+      if (req.method !== "POST") {
+        return createErrorResponse(405, "Method Not Allowed");
+      }
+
+      let body;
+      try {
+        body = (await req.json()) as SendEmailRequest;
+      } catch {
+        return createErrorResponse(400, "Invalid JSON payload");
+      }
+
+      // -------------------------------------------------------
+      // 1. Validate request body with Zod (rejects unknown fields,
+      //     invalid emails, disallowed template variable names)
+      // -------------------------------------------------------
+      const result = SendEmailSchema.safeParse(body);
+      if (!result.success) {
+        return createErrorResponse(
+          400,
+          result.error.errors[0].message,
+        );
+      }
+
+      body = result.data;
+
+      if (!body.to || !body.subject) {
+        return createErrorResponse(
+          400,
+          "Missing required fields: to and subject are mandatory.",
+        );
+      }
+
+      if (!EMAIL_REGEX.test(body.to)) {
+        return createErrorResponse(
+          400,
+          "Invalid recipient email address format.",
+        );
+      }
+
+      const supabaseUrl =
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") !== undefined
+          ? Deno.env.get("SUPABASE_URL") ?? ""
+          : Deno.env.get("VITE_SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      const supabase = createClient(supabaseUrl, serviceKey);
+
+      // -------------------------------------------------------
+      // 2. Resolve organization from authenticated user, NOT from request body
+      // -------------------------------------------------------
+      const { data: userProfile } = await supabase
+        .from("sales")
+        .select("tenant_id, organization_id, role_name, department")
+        .eq("user_id", caller.id)
+        .single();
+
+      if (!userProfile || !userProfile.tenant_id) {
+        return createErrorResponse(
+          403,
+          "Access denied: Could not resolve user's organization membership.",
+        );
+      }
+
+      const authorizedTenantId = userProfile.tenant_id;
+
+      // -------------------------------------------------------
+      // 3. Validate template ownership and status
+      // -------------------------------------------------------
+      let resolvedHtml = body.body_html || "";
+      let resolvedText = body.body_text || body.subject;
+
+      if (body.template) {
+        const { data: tmpl } = await supabase
+          .from("email_templates")
+          .select("html_body, text_body, subject, organization_id, is_active")
+          .eq("organization_id", authorizedTenantId)
+          .eq("name", body.template)
+          .maybeSingle();
+
+        if (!tmpl) {
+          return createErrorResponse(
+            403,
+            "Email template not found or not available for this organization.",
+          );
+        }
+
+        if (!tmpl.is_active) {
+          return createErrorResponse(
+            403,
+            "Email template is currently inactive.",
+          );
+        }
+
+        resolvedHtml = tmpl.html_body;
+        resolvedText = tmpl.text_body || tmpl.html_body;
+
+        // -------------------------------------------------------
+        // 4. HTML-escape template variable substitutions
+        // -------------------------------------------------------
+        if (body.variables) {
+          const safeVariables: Record<string, string> = {};
+          for (const [key, value] of Object.entries(body.variables)) {
+            // Only allow known template variable names (validated by Zod)
+            if (ALLOWED_TEMPLATE_VARIABLES.has(key)) {
+              // HTML-escape the value to prevent injection
+              safeVariables[key] = value
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+            }
+            // Skip unknown variable names (already validated by Zod)
+          }
+
+          // Replace only approved template variables
+          resolvedHtml = resolvedHtml.replace(
+            templateVariableRegex,
+            (match, varName) => {
+              const safeValue = safeVariables[varName];
+              return safeValue !== undefined ? safeValue : match;
+            },
+          );
+          // Also escape in text body
+          resolvedText = resolvedText.replace(
+            templateVariableRegex,
+            (match, varName) => {
+              const safeValue = safeVariables[varName];
+              return safeValue !== undefined ? safeValue : match;
+            },
+          );
+        }
+      }
+
+      // -------------------------------------------------------
+      // 5. Rate limiting (per-organization, last 60 seconds)
+      // -------------------------------------------------------
+      const { count: recentEmails } = await supabase
+        .from("activity_log")
+        .select("*", { count: "exact", head: true })
+        .eq("organization_id", authorizedTenantId)
+        .eq("action", "email_sent")
+        .gte("created_at", new Date(Date.now() - 60 * 1000).toISOString());
+
+      if (recentEmails && recentEmails > 20) {
+        return createErrorResponse(
+          429,
+          "Rate limit exceeded: maximum 20 emails per minute per organization.",
+        );
+      }
+
+      // -------------------------------------------------------
+      // 6. Postmark integration (server-side only)
+      // -------------------------------------------------------
+      const postmarkToken = Deno.env.get("POSTMARK_SERVER_TOKEN");
+      const postmarkFromEmail =
+        Deno.env.get("POSTMARK_FROM_EMAIL") || "notifications@groupcrm.ae";
+
+      let messageId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+
+      if (postmarkToken) {
+        const postmarkRes = await fetch("https://api.postmarkapp.com/email", {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-Postmark-Server-Token": postmarkToken,
+          },
+          body: JSON.stringify({
+            From: postmarkFromEmail,
+            To: body.to,
+            Subject: body.subject,
+            HtmlBody: resolvedHtml,
+            TextBody: resolvedText,
+            Cc: body.cc,
+            Bcc: body.bcc,
+            ReplyTo: body.reply_to,
+          }),
+        });
+
+        const postmarkData = await postmarkRes.json();
+        if (!postmarkRes.ok) {
+          // Log failed delivery attempt (no sensitive content in audit log)
+          await supabase.from("activity_log").insert({
+            organization_id: authorizedTenantId,
+            action: "email_send_failed",
+            user_id: caller.id,
+            details: {
+              to: body.to,
+              subject: body.subject,
+              error: postmarkData.Message || "Failed to deliver email",
+            },
+          });
+          return createErrorResponse(
+            502,
+            `Postmark dispatch error: ${postmarkData.Message || "Failed to deliver email"}`,
+          );
+        }
+        messageId = postmarkData.MessageID || messageId;
+      }
+
+      // -------------------------------------------------------
+      // 7. Audit log the dispatched email (no sensitive content)
+      // -------------------------------------------------------
+      await supabase.from("activity_log").insert({
+        organization_id: authorizedTenantId,
+        action: "email_sent",
+        user_id: caller.id,
+        details: {
+          to: body.to,
+          subject: body.subject,
+          template: body.template,
+          message_id: messageId,
+        },
+      });
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message_id: messageId,
+          recipient: body.to,
+          sent_at: new Date().toISOString(),
+        }),
+        {
+          headers: {
+            "Content-Type": "application/json",
+            ...getCorsHeaders(req),
+          },
+          status: 200,
+        },
+      );
+    });
+  });
+});

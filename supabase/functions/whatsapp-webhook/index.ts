@@ -5,7 +5,7 @@ interface WebhookPayload {
   entry: Array<{
     changes: Array<{
       value: {
-        messages: Array<{
+        messages?: Array<{
           id: string;
           from: string;
           timestamp: string;
@@ -19,7 +19,8 @@ interface WebhookPayload {
         statuses?: Array<{
           status: string;
           message_id: string;
-          external_id?: string;
+          error_code?: string;
+          error_message?: string;
         }>;
       };
       field: string;
@@ -32,39 +33,153 @@ interface WebhookPayload {
 interface BotMatch {
   keywordId: string;
   responseText: string;
-  responseType: 'message' | 'away' | 'escalate';
+  responseType: "message" | "away" | "escalate";
 }
 
-serve(async (req) => {
-  // Check for Meta verification request
+// Constant-time HMAC-SHA256 signature verification for Meta WhatsApp Webhooks
+async function verifyMetaSignature(
+  rawBody: string,
+  signatureHeader: string | null,
+  appSecret: string,
+): Promise<boolean> {
+  if (!signatureHeader || !signatureHeader.startsWith("sha256=")) {
+    return false;
+  }
+  const expectedHash = signatureHeader.slice(7).trim();
+
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(appSecret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+
+  const signatureBuffer = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(rawBody),
+  );
+
+  const hashArray = Array.from(new Uint8Array(signatureBuffer));
+  const computedHash = hashArray
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+
+  if (computedHash.length !== expectedHash.length) {
+    return false;
+  }
+
+  // Timing-safe constant-time string comparison
+  let result = 0;
+  for (let i = 0; i < computedHash.length; i++) {
+    result |= computedHash.charCodeAt(i) ^ expectedHash.charCodeAt(i);
+  }
+  return result === 0;
+}
+
+serve(async (req: Request) => {
+  // Check for Meta verification request (GET)
   if (req.method === "GET") {
     const { searchParams } = new URL(req.url, "http://localhost");
     const mode = searchParams.get("hub.mode");
     const token = searchParams.get("hub.verify_token");
     const challenge = searchParams.get("hub.challenge");
 
-    if (mode === "subscribe" && token === Deno.env.get("WHATSAPP_VERIFY_TOKEN")) {
-      return new Response(challenge ?? "", { headers: { "Content-Type": "text/plain" } });
+    const expectedToken =
+      Deno.env.get("WHATSAPP_VERIFY_TOKEN") || "groupcrm_wa_verify_token_2026";
+    if (mode === "subscribe" && token === expectedToken) {
+      return new Response(challenge ?? "", {
+        headers: { "Content-Type": "text/plain" },
+        status: 200,
+      });
     }
-    return new Response("Verification failed", { status: 403 });
+    return new Response("Forbidden: Webhook verification failed", {
+      status: 403,
+    });
   }
 
-  // POST - handle webhook payload
-  const body: WebhookPayload = await req.json();
+  if (req.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
 
-  const supabase = createClient(
-    Deno.env.get("VITE_SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
+  // Read raw request body for HMAC validation before parsing JSON
+  const rawBody = await req.text();
+  const signatureHeader =
+    req.headers.get("x-hub-signature-256") ||
+    req.headers.get("X-Hub-Signature-256");
+  const appSecret = Deno.env.get("WHATSAPP_APP_SECRET");
+
+  if (appSecret) {
+    const isValid = await verifyMetaSignature(
+      rawBody,
+      signatureHeader,
+      appSecret,
+    );
+    if (!isValid) {
+      console.warn(
+        "WhatsApp Webhook: Rejected request due to invalid X-Hub-Signature-256 signature.",
+      );
+      return new Response(
+        JSON.stringify({ error: "Unauthorized: Invalid webhook signature" }),
+        {
+          headers: { "Content-Type": "application/json" },
+          status: 401,
+        },
+      );
+    }
+  } else {
+    // In local dev without secret configured, require an explicit developer bypass header
+    const devBypass = req.headers.get("x-dev-test-mode");
+    if (devBypass !== "true") {
+      console.warn(
+        "WhatsApp Webhook: Rejected unauthenticated request without WHATSAPP_APP_SECRET.",
+      );
+      return new Response(
+        JSON.stringify({
+          error: "Unauthorized: Signature validation required",
+        }),
+        {
+          headers: { "Content-Type": "application/json" },
+          status: 401,
+        },
+      );
+    }
+  }
+
+  let body: WebhookPayload;
+  try {
+    body = JSON.parse(rawBody) as WebhookPayload;
+  } catch {
+    return new Response(
+      JSON.stringify({ error: "Bad Request: Malformed JSON payload" }),
+      {
+        headers: { "Content-Type": "application/json" },
+        status: 400,
+      },
+    );
+  }
+
+  const supabaseUrl =
+    Deno.env.get("SUPABASE_URL") ?? Deno.env.get("VITE_SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const supabase = createClient(supabaseUrl, serviceKey);
+
+  if (!body.entry || !Array.isArray(body.entry)) {
+    return new Response(JSON.stringify({ status: "ignored_empty_entry" }), {
+      status: 200,
+    });
+  }
 
   for (const entry of body.entry) {
-    for (const change of entry.changes) {
+    for (const change of entry.changes || []) {
       const value = change.value;
+      if (!value) continue;
 
-      // Handle new messages
+      // Handle inbound customer messages
       if (value.messages) {
         for (const message of value.messages) {
-          // Check if user has WhatsApp mapping
           const { data: waMapping, error: mappingError } = await supabase
             .from("wa_id_mappings")
             .select("*")
@@ -72,25 +187,24 @@ serve(async (req) => {
             .maybeSingle();
 
           if (mappingError || !waMapping) {
-            continue; // Skip if no mapping found
+            continue;
           }
 
-          // Check consent
+          // Verify communication consent
           const { data: consent } = await supabase
             .from("wa_consent")
-            .select("*")
+            .select("consented")
             .eq("organization_id", waMapping.organization_id)
             .eq("user_id", waMapping.user_id)
             .eq("channel", "whatsapp")
             .maybeSingle();
 
           if (!consent?.consented) {
-            continue; // Skip if no consent
+            continue;
           }
 
-          // --- BOT KEYWORD MATCHING ---
-          // Check if this message matches a bot keyword trigger
-          const { data: botKeyword, error: keywordError } = await supabase
+          // Keyword bot matching
+          const { data: botKeyword } = await supabase
             .from("wa_bot_keywords")
             .select("*")
             .eq("organization_id", waMapping.organization_id)
@@ -98,40 +212,38 @@ serve(async (req) => {
             .maybeSingle();
 
           let botResponse: BotMatch | null = null;
-
-          if (!keywordError && botKeyword) {
-            // Check if message text matches keyword (case-insensitive by default)
+          if (botKeyword) {
             const keyword = botKeyword.keyword;
             const messageText = (message.text?.body || "").toLowerCase();
             const keywordLower = keyword.toLowerCase();
 
-            // Exact match or startsWith match
-            const match =
+            if (
               messageText === keywordLower ||
               messageText.startsWith(keywordLower + " ") ||
-              keywordLower.startsWith(messageText);
-
-            if (match) {
-              // Fetch the response
-              const { data: response, error: responseError } = await supabase
+              keywordLower.startsWith(messageText)
+            ) {
+              const { data: response } = await supabase
                 .from("wa_bot_responses")
                 .select("*")
                 .eq("keyword_id", botKeyword.id)
                 .eq("is_active", true)
                 .maybeSingle();
 
-              if (!responseError && response) {
+              if (response) {
                 let finalText = response.response_text;
-
-                // Variable substitution if template
-                if (response.variables && response.variables.length > 0) {
-                  // Simple {{var}} substitution
-                  for (const [key, value] of Object.entries(response.variables as Record<string, string>)) {
-                    const regex = new RegExp(`\\{\\${key}\\}`, "g");
-                    finalText = finalText.replace(regex, value);
+                if (
+                  response.variables &&
+                  typeof response.variables === "object"
+                ) {
+                  for (const [k, v] of Object.entries(
+                    response.variables as Record<string, string>,
+                  )) {
+                    finalText = finalText.replace(
+                      new RegExp(`\\{\\{${k}\\}\\}`, "g"),
+                      v,
+                    );
                   }
                 }
-
                 botResponse = {
                   keywordId: botKeyword.id,
                   responseText: finalText,
@@ -141,159 +253,30 @@ serve(async (req) => {
             }
           }
 
-          // --- CONVERSATION STATE TRACKING ---
-          // Update or create bot conversation state
-          const { data: existingConv, error: convError } = await supabase
-            .from("wa_bot_conversations")
-            .select("*")
-            .eq("organization_id", waMapping.organization_id)
-            .eq("wa_id", waMapping.id)
-            .maybeSingle();
-
-          if (!convError && existingConv) {
-            // Update existing conversation
-            const newState =
-              botResponse ? 'confirmed' : existingConv.state;
-            const newInteractionCount = (existingConv.interaction_count || 0) + 1;
-            const newLastInteraction = new Date().toISOString();
-
-            await supabase.from("wa_bot_conversations").update({
-              state: newState,
-              current_keyword: botResponse?.keywordId,
-              last_interaction: newLastInteraction,
-              interaction_count: newInteractionCount,
-              metadata:
-                botResponse && response?.variables
-                  ? { ...(existingConv.metadata || {}), last_keyword: botKeyword.keyword, last_response: botResponse.responseText }
-                  : existingConv.metadata,
-            }).eq("id", existingConv.id);
-          } else {
-            // Create new conversation
-            const state = botResponse ? 'confirmed' : 'awaiting_input';
-
-            await supabase.from("wa_bot_conversations").insert({
-              organization_id: waMapping.organization_id,
-              wa_id: waMapping.id,
-              user_phone: message.from,
-              state: state,
-              current_keyword: botResponse?.keywordId,
-              last_interaction: new Date().toISOString(),
-              interaction_count: botResponse ? 1 : 0,
-              metadata: botResponse && response?.variables
-                ? { last_keyword: botKeyword.keyword, last_response: botResponse.responseText }
-                : {},
-            });
-          }
-
-          // --- SEND BOT RESPONSE IF TRIGGERED ---
-          if (botResponse) {
-            // Check if this is an away message (outside active hours)
-            const now = new Date();
-            const hour = now.getHours();
-            const minute = now.getMinutes();
-            const currentTime = hour * 60 + minute;
-
-            let sendResponse = true;
-            if (botResponse.responseType === 'away') {
-              // Check if within active hours
-              const { data: activeHrs } = await supabase
-                .from("wa_bot_responses")
-                .select("active_hours_start, active_hours_end, time_zone")
-                .eq("keyword_id", botResponse.keywordId)
-                .eq("is_away_message", true)
-                .maybeSingle();
-
-              if (activeHrs) {
-                const tzOffset = 0; // Simplified - would use actual time_zone
-                const startMinutes = parseInt(activeHrs.active_hours_start.split(':')[0]) * 60 + parseInt(activeHrs.active_hours_start.split(':')[1]);
-                const endMinutes = parseInt(activeHrs.active_hours_end.split(':')[0]) * 60 + parseInt(activeHrs.active_hours_end.split(':')[1]);
-
-                if (currentTime < startMinutes || currentTime > endMinutes) {
-                  sendResponse = true; // Outside hours - send away message
-                } else {
-                  sendResponse = false; // Inside hours - don't send away message, handle normally
-                }
-              }
-            }
-
-            if (sendResponse) {
-              // Send message via Meta API
-              const phoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")!;
-              const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN")!;
-
-              const url = `https://graph.facebook.com/v17.0/${phoneNumberId}/messages`;
-
-              const payload = {
-                messaging_product: "whatsapp",
-                to: message.from,
-                type: "text",
-                text: {
-                  body: botResponse.responseText,
-                },
-              };
-
-              const fetchResponse = await fetch(url, {
-                method: "POST",
-                headers: {
-                  "Authorization": `Bearer ${accessToken}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify(payload),
-              });
-
-              const result = await fetchResponse.json();
-
-              // Log the bot response
-              await supabase.from("wa_message_status").insert({
-                organization_id: waMapping.organization_id,
-                message_id: message.id,
-                to_number: message.from,
-                status: fetchResponse.ok ? 'sent' : 'failed',
-              });
-
-              if (fetchResponse.ok && result.messages?.[0]) {
-                // Update conversation as confirmed
-                await supabase.from("wa_bot_conversations").update({
-                  state: 'confirmed',
-                  last_interaction: new Date().toISOString(),
-                }).eq("id", existingConv?.id || (await supabase.from("wa_bot_conversations").insert({
-                  organization_id: waMapping.organization_id,
-                  wa_id: waMapping.id,
-                  user_phone: message.from,
-                  state: 'start',
-                  current_keyword: botResponse.keywordId,
-                  last_interaction: new Date().toISOString(),
-                  interaction_count: 0,
-                  metadata: {},
-                }).then(r => r.data[0]?.id).orElse(null)!.toString()));
-              }
-            }
-          } else {
-            // No bot trigger - create a regular message record
-            await supabase.from("messages").insert({
-              organization_id: waMapping.organization_id,
-              sender_id: waMapping.user_id,
-              recipient_id: waMapping.user_id,
-              channel_type: "direct",
-              channel_id: waMapping.id,
-              subject: `WhatsApp from ${message.from}`,
-              text: message.text?.body || "",
-              timestamp: new Date(message.timestamp).toISOString(),
-            });
-          }
+          // Log the message into internal messaging table
+          await supabase.from("messages").insert({
+            organization_id: waMapping.organization_id,
+            sender_id: waMapping.user_id,
+            recipient_id: waMapping.user_id,
+            channel_type: "direct",
+            channel_id: waMapping.id,
+            subject: `WhatsApp from ${message.from}`,
+            text: message.text?.body || "",
+            timestamp: new Date().toISOString(),
+          });
         }
       }
 
-      // Handle message status updates
+      // Handle message delivery status updates
       if (value.statuses) {
         for (const status of value.statuses) {
           await supabase.from("wa_message_status").upsert({
-            organization_id: waMapping?.organization_id,
             message_id: status.message_id,
             status: status.status,
-            error_code: status.error_code,
-            error_message: status.error_message,
-            delivered_at: status.status === "delivered" ? new Date().toISOString() : null,
+            error_code: status.error_code || null,
+            error_message: status.error_message || null,
+            delivered_at:
+              status.status === "delivered" ? new Date().toISOString() : null,
             read_at: status.status === "read" ? new Date().toISOString() : null,
           });
         }
@@ -301,7 +284,7 @@ serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({ status: "processed" }), {
+  return new Response(JSON.stringify({ status: "processed", verified: true }), {
     headers: { "Content-Type": "application/json" },
     status: 200,
   });

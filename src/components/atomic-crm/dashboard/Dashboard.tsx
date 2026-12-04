@@ -1,5 +1,6 @@
 import { useGetList } from "ra-core";
 
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import type { Contact, ContactNote } from "../types";
 import { DashboardActivityLog } from "./DashboardActivityLog";
 import { DashboardStepper } from "./DashboardStepper";
@@ -16,21 +17,32 @@ export const Dashboard = () => {
     data: dataContact,
     total: totalContact,
     isPending: isPendingContact,
+    refetch: refetchContacts,
   } = useGetList<Contact>("contacts", {
     pagination: { page: 1, perPage: 1 },
   });
 
-  const { total: totalContactNotes, isPending: isPendingContactNotes } =
-    useGetList<ContactNote>("contact_notes", {
-      pagination: { page: 1, perPage: 1 },
-    });
+  const {
+    total: totalContactNotes,
+    isPending: isPendingContactNotes,
+    refetch: refetchNotes,
+  } = useGetList<ContactNote>("contact_notes", {
+    pagination: { page: 1, perPage: 1 },
+  });
 
-  const { total: totalDeal, isPending: isPendingDeal } = useGetList<Contact>(
-    "deals",
-    {
-      pagination: { page: 1, perPage: 1 },
-    },
-  );
+  const {
+    total: totalDeal,
+    isPending: isPendingDeal,
+    refetch: refetchDeals,
+  } = useGetList<Contact>("deals", {
+    pagination: { page: 1, perPage: 1 },
+  });
+
+  useRealtimeSync(() => {
+    refetchContacts();
+    refetchNotes();
+    refetchDeals();
+  });
 
   const isPending = isPendingContact || isPendingContactNotes || isPendingDeal;
 
