@@ -202,9 +202,7 @@ const Header = () => {
                           : "text-secondary-foreground/70 border-transparent hover:text-secondary-foreground/80"
                       }`}
                     >
-                      <span>
-                        {activeMoreItem ? activeMoreItem.label : "More"}
-                      </span>
+                      <span>More</span>
                       <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48 p-1 z-50">
