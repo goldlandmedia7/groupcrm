@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, OptionsMiddleware } from "../_shared/cors.ts";
 import { UserMiddleware } from "../_shared/authentication.ts";
 import { createErrorResponse } from "../_shared/utils.ts";
-import { z } from "https://deno.land/x/zod@v3.28.2/mod.ts";
+import { z } from "npm:zod@^3.23.8";
 
 // Input schema with strict validation
 const SendEmailSchema = z.object({

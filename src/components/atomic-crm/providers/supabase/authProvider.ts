@@ -78,9 +78,7 @@ const getSale = async () => {
 
   const { data: dataSale, error: errorSale } = await getSupabaseClient()
     .from("sales")
-    .select(
-      "id, first_name, last_name, avatar, administrator, disabled, role_name, department",
-    )
+    .select("id, first_name, last_name, avatar, administrator, disabled")
     .match({ user_id: dataSession?.session?.user.id })
     .single();
 
