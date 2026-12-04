@@ -11,10 +11,10 @@ Follow these non-negotiable engineering rules whenever working on `c:\CRM\atomic
 - **Never mix Goldland Website and Group CRM databases:**
   - `cdqenmdmpgzdiljzvcse` is **ONLY** for the Goldland Contracting public website (`goldlandcontracting.ae`). Never link `atomic-crm` to it or push CRM migrations to it.
   - `wzeepawnofhelprgptnk` is **Group CRM Production** (`connect.goldlandcontracting.ae` / `main`).
-  - Once `groupcrm-qa` is created in the client's Supabase org, **QA (`qa-groupcrm.goldlandcontracting.ae` / `develop`) and local dev (`.env.development.local`) must point ONLY to `groupcrm-qa`**, never directly to Production.
+  - `nkwewheqnlvaacqhazmo` is **Group CRM QA** (`qa-connect.goldlandcontracting.ae` / `develop`) and **local dev** (`.env.development.local` / `.env.local` / `.env`) — never point local dev or QA to Production (`wzeepawnofhelprgptnk`).
 - **Vercel Environment Scoping:**
   - `Production` env vars (`VITE_SUPABASE_URL`, `VITE_SB_PUBLISHABLE_KEY`) → Production Supabase (`wzeepawnofhelprgptnk`).
-  - `Preview` env vars → QA Supabase (`groupcrm-qa`).
+  - `Preview` env vars → QA Supabase (`nkwewheqnlvaacqhazmo`).
   - Never put `sb_secret_*` or `SUPABASE_SERVICE_ROLE_KEY` in any `VITE_*` variable.
 
 ## 2. QA-First Git & Release Flow
