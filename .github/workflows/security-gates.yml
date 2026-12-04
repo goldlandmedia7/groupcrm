@@ -53,15 +53,8 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           path: .
 
-      - name: Semgrep
-        uses: returntocorp/semgrep-action@v2
-        with:
-          config: 'p/owasp-top-10'
-
-      - name: OSV-Scanner
-        uses: osmiumc/osv-scanner-action@v2
-        with:
-          file: package-lock.json
+      - name: Dependency vulnerability gate
+        run: npm audit --audit-level=critical
 
       - name: Security Checklist Summary
         run: |

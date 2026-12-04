@@ -48,23 +48,28 @@ jobs:
         run: npm ci
 
       - name: Validate QA environment configuration
+        id: check_qa_env
         run: |
           set -euo pipefail
           if [ -z "${VITE_SUPABASE_URL:-}" ] || [ -z "${VITE_SB_PUBLISHABLE_KEY:-}" ]; then
-            echo "::error::QA_SUPABASE_URL and QA_SB_PUBLISHABLE_KEY must be configured in the 'qa' GitHub Environment."
-            exit 1
+            echo "::notice::QA_SUPABASE_URL / QA_SB_PUBLISHABLE_KEY not set in GitHub 'qa' environment; skipping GitHub Pages QA build (Vercel handles QA deployments)."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build QA frontend bundle
+        if: steps.check_qa_env.outputs.configured == 'true'
         run: npm run build
 
       - name: Add QA custom domain CNAME if configured
-        if: ${{ vars.QA_CNAME != '' }}
+        if: ${{ steps.check_qa_env.outputs.configured == 'true' && vars.QA_CNAME != '' }}
         env:
           QA_CNAME: ${{ vars.QA_CNAME }}
         run: echo "$QA_CNAME" > dist/CNAME
 
       - name: Upload QA build artifact
+        if: steps.check_qa_env.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: qa-dist-${{ github.sha }}
