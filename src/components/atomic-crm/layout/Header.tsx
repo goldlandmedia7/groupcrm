@@ -205,7 +205,11 @@ const Header = () => {
                       <span>More</span>
                       <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48 p-1 z-50">
+                    <DropdownMenuContent
+                      align="end"
+                      sideOffset={8}
+                      className="w-48 p-1 z-50"
+                    >
                       {moreTabs.map((item) => {
                         const Icon = item.icon;
                         const isItemActive = currentPath === item.match;
