@@ -140,7 +140,31 @@ export const getAuthProvider = (): AuthProvider => {
     },
     logout: async (params) => {
       clearAuthSessionCache();
-      return baseAuthProvider.logout(params);
+      try {
+        return await baseAuthProvider.logout(params);
+      } catch {
+        // Ignore 403/network errors on remote signOut; local session is cleared
+        return undefined;
+      }
+    },
+    checkError: async (error) => {
+      const status = error?.status ?? error?.statusCode;
+      // Never log out on 403 RLS/permission errors for individual resources
+      if (status === 403) {
+        return;
+      }
+      if (status === 401) {
+        const { data } = await getSupabaseClient().auth.getSession();
+        if (data?.session) {
+          const { data: refreshed, error: refreshError } =
+            await getSupabaseClient().auth.refreshSession();
+          if (!refreshError && refreshed?.session) {
+            return;
+          }
+        }
+        clearAuthSessionCache();
+        throw error;
+      }
     },
     checkAuth: async (params) => {
       // Users are on the set-password page, nothing to do
