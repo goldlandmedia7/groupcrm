@@ -99,7 +99,7 @@ prod-start: build supabase-deploy
 	open http://127.0.0.1:3000 && npx serve -l tcp://127.0.0.1:3000 dist
 
 qa-deploy: supabase-deploy ## Deploy to QA (from develop)
-	@echo "QA deployment ready"
+	@echo "✅ QA deployment: db push + functions deploy"
 
 prod-deploy: build supabase-deploy ## Deploy to production (from main)
 	npm run ghpages:deploy
