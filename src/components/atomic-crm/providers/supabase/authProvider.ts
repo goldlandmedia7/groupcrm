@@ -192,9 +192,20 @@ export const getAuthProvider = (): AuthProvider => {
       const isInitialized = await getIsInitialized();
 
       if (!isInitialized) {
+        clearAuthSessionCache();
         await getSupabaseClient().auth.signOut();
         throw {
           redirectTo: "/sign-up",
+          message: false,
+        };
+      }
+
+      const { data: sessionData, error: sessionError } =
+        await getSupabaseClient().auth.getSession();
+      if (sessionError || !sessionData?.session) {
+        clearAuthSessionCache();
+        throw {
+          redirectTo: "/login",
           message: false,
         };
       }
