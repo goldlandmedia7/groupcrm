@@ -218,7 +218,10 @@ export const getAuthProvider = (): AuthProvider => {
 
       // Get the current user
       const sale = await getSale();
-      if (sale == null) return false;
+      if (sale == null) {
+        const { data } = await getSupabaseClient().auth.getSession();
+        return Boolean(data?.session);
+      }
 
       // Compute access rights from the sale role
       return canAccessProfile(sale, params);
