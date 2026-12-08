@@ -93,7 +93,17 @@ const getSale = async () => {
 
       const { data: dataSale, error: errorSale } = await getSupabaseClient()
         .from("sales")
-        .select("id, first_name, last_name, avatar, administrator, disabled")
+        .select(
+          `
+          id, first_name, last_name, avatar, administrator, disabled,
+          tenant_memberships!inner (
+            role_id,
+            status,
+            tenant_id,
+            roles!inner (key, label)
+          )
+        `,
+        )
         .match({ user_id: dataSession?.session?.user.id })
         .single();
 
@@ -106,8 +116,21 @@ const getSale = async () => {
         return undefined;
       }
 
-      storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(dataSale));
-      return dataSale;
+      // Extract the first active role key from tenant_memberships
+      const memberships = dataSale.tenant_memberships || [];
+      const activeMembership = memberships.find(
+        (m: any) => m.status === "active",
+      );
+      const roleKey = activeMembership?.roles?.key;
+
+      // Stringify the sale data and add the role key
+      const saleData = {
+        ...dataSale,
+        role_key: roleKey,
+      };
+
+      storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(saleData));
+      return saleData;
     } finally {
       inflightSalePromise = null;
     }
@@ -154,14 +177,18 @@ export const getAuthProvider = (): AuthProvider => {
         return;
       }
       if (status === 401) {
+        // Try to refresh the session first
         const { data } = await getSupabaseClient().auth.getSession();
         if (data?.session) {
           const { data: refreshed, error: refreshError } =
             await getSupabaseClient().auth.refreshSession();
           if (!refreshError && refreshed?.session) {
+            // Session refreshed successfully, don't log out
             return;
           }
         }
+        // Refresh failed or no session - clear cache and let the error propagate
+        // which will cause the user to be redirected to login
         clearAuthSessionCache();
         throw error;
       }

@@ -306,6 +306,76 @@ const DesktopAdmin = (
           }
         />
         <Route
+          path="/deals"
+          element={
+            <CanAccess
+              resource="deals"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <DealsPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/leads"
+          element={
+            <CanAccess
+              resource="leads"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <LeadsPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/companies"
+          element={
+            <CanAccess
+              resource="companies"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <CompaniesPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/projects"
+          element={
+            <CanAccess
+              resource="projects"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <ProjectsPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/quotations"
+          element={
+            <CanAccess
+              resource="quotations"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <QuotationsPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
           path="/feed"
           element={
             <LazyRoute>
@@ -500,6 +570,76 @@ const MobileAdmin = (
               >
                 <LazyRoute>
                   <InvoicesPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/deals"
+            element={
+              <CanAccess
+                resource="deals"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <DealsPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/leads"
+            element={
+              <CanAccess
+                resource="leads"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <LeadsPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/companies"
+            element={
+              <CanAccess
+                resource="companies"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <CompaniesPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/projects"
+            element={
+              <CanAccess
+                resource="projects"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <ProjectsPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/quotations"
+            element={
+              <CanAccess
+                resource="quotations"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <QuotationsPage />
                 </LazyRoute>
               </CanAccess>
             }
