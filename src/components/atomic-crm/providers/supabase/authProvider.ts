@@ -166,7 +166,7 @@ export const getAuthProvider = (): AuthProvider => {
         throw error;
       }
     },
-    checkAuth: async (params) => {
+    checkAuth: async (_params) => {
       // Users are on the set-password page, nothing to do
       if (
         window.location.pathname === "/set-password" ||
@@ -203,6 +203,11 @@ export const getAuthProvider = (): AuthProvider => {
       const { data: sessionData, error: sessionError } =
         await getSupabaseClient().auth.getSession();
       if (sessionError || !sessionData?.session) {
+        const { data: refreshed, error: refreshError } =
+          await getSupabaseClient().auth.refreshSession();
+        if (!refreshError && refreshed?.session) {
+          return;
+        }
         clearAuthSessionCache();
         throw {
           redirectTo: "/login",
@@ -210,7 +215,7 @@ export const getAuthProvider = (): AuthProvider => {
         };
       }
 
-      return baseAuthProvider.checkAuth(params);
+      return;
     },
     canAccess: async (params) => {
       const isInitialized = await getIsInitialized();
