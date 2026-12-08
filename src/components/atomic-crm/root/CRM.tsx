@@ -562,6 +562,9 @@ const MobileAdmin = (
           />
           <Route path={ChangelogPage.path} element={<ChangelogPage />} />
         </CustomRoutes>
+        <Resource name="deals" {...deals} />
+        <Resource name="projects" {...projects} />
+        <Resource name="leads" {...leads} />
         <Resource
           name="contacts"
           list={ContactListMobile}
@@ -570,7 +573,7 @@ const MobileAdmin = (
         >
           <Route path=":id/notes/:noteId" element={<NoteShowPage />} />
         </Resource>
-        <Resource name="companies" show={CompanyShow} />
+        <Resource name="companies" list={companies.list} show={CompanyShow} />
         <Resource name="contact_notes" />
         <Resource name="deal_notes" />
         <Resource name="tasks" list={MobileTasksList} />
