@@ -15,7 +15,13 @@ import {
   ShieldCheck,
   Calendar,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddDocumentModal } from "./AddDocumentModal";
@@ -26,7 +32,10 @@ interface DocumentsNOCTabProps {
   onRefresh: () => void;
 }
 
-export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) => {
+export const DocumentsNOCTab = ({
+  project,
+  onRefresh,
+}: DocumentsNOCTabProps) => {
   const [update] = useUpdate();
   const notify = useNotify();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -54,7 +63,7 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
           },
           previousData: project,
         },
-        { mutationMode: "optimistic" }
+        { mutationMode: "optimistic" },
       );
       notify("Permit / NOC registered successfully", { type: "success" });
       onRefresh();
@@ -80,31 +89,46 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
     switch (status) {
       case "approved":
         return (
-          <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20 flex items-center gap-1">
+          <Badge
+            variant="outline"
+            className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20 flex items-center gap-1"
+          >
             <ShieldCheck className="w-3 h-3" /> Approved
           </Badge>
         );
       case "under_review":
         return (
-          <Badge variant="outline" className="text-xs bg-blue-500/10 text-blue-400 border-blue-500/20 flex items-center gap-1">
+          <Badge
+            variant="outline"
+            className="text-xs bg-blue-500/10 text-blue-400 border-blue-500/20 flex items-center gap-1"
+          >
             <Clock className="w-3 h-3" /> Under Review
           </Badge>
         );
       case "revision_required":
         return (
-          <Badge variant="outline" className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/20 flex items-center gap-1">
+          <Badge
+            variant="outline"
+            className="text-xs bg-amber-500/10 text-amber-500 border-amber-500/20 flex items-center gap-1"
+          >
             <AlertCircle className="w-3 h-3" /> Comments Issued
           </Badge>
         );
       case "pending_submission":
         return (
-          <Badge variant="outline" className="text-xs bg-slate-500/10 text-slate-400 border-slate-500/20 flex items-center gap-1">
+          <Badge
+            variant="outline"
+            className="text-xs bg-slate-500/10 text-slate-400 border-slate-500/20 flex items-center gap-1"
+          >
             <Clock className="w-3 h-3" /> Pending Submission
           </Badge>
         );
       case "expired":
         return (
-          <Badge variant="outline" className="text-xs bg-red-500/10 text-red-500 border-red-500/20 flex items-center gap-1">
+          <Badge
+            variant="outline"
+            className="text-xs bg-red-500/10 text-red-500 border-red-500/20 flex items-center gap-1"
+          >
             <AlertCircle className="w-3 h-3" /> Expired
           </Badge>
         );
@@ -112,7 +136,9 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
   };
 
   const approvedCount = docs.filter((d) => d.status === "approved").length;
-  const underReviewCount = docs.filter((d) => d.status === "under_review" || d.status === "revision_required").length;
+  const underReviewCount = docs.filter(
+    (d) => d.status === "under_review" || d.status === "revision_required",
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -126,14 +152,19 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
               Shared Project Workspace Drive
             </CardTitle>
             <CardDescription className="text-xs">
-              Direct access to live CAD files, 3D Revit models, and stamped drawings.
+              Direct access to live CAD files, 3D Revit models, and stamped
+              drawings.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-0">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => notify("Connecting to Google Drive Project Folder...", { type: "info" })}
+              onClick={() =>
+                notify("Connecting to Google Drive Project Folder...", {
+                  type: "info",
+                })
+              }
               className="text-xs flex items-center gap-1.5"
             >
               <ExternalLink className="w-3.5 h-3.5" />
@@ -150,7 +181,8 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
               UAE Authority Portal Shortcuts
             </CardTitle>
             <CardDescription className="text-xs">
-              Quick launchpad to Dubai Municipality, DCD, DEWA, and developer portals.
+              Quick launchpad to Dubai Municipality, DCD, DEWA, and developer
+              portals.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-0">
@@ -234,9 +266,12 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
         <Card className="border-dashed border-border/80">
           <CardContent className="p-8 text-center space-y-3">
             <FileText className="w-8 h-8 text-muted-foreground mx-auto" />
-            <p className="text-sm font-semibold">No permit or drawing documents found</p>
+            <p className="text-sm font-semibold">
+              No permit or drawing documents found
+            </p>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              Track building permits, Civil Defence NOCs, DEWA drawings, and community gate passes.
+              Track building permits, Civil Defence NOCs, DEWA drawings, and
+              community gate passes.
             </p>
             <Button
               size="sm"
@@ -262,7 +297,9 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
 
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-sm text-foreground">{doc.title}</span>
+                    <span className="font-bold text-sm text-foreground">
+                      {doc.title}
+                    </span>
                     {getStatusBadge(doc.status)}
                     <Badge variant="outline" className="text-[10px] font-mono">
                       {doc.category.toUpperCase()}
@@ -270,9 +307,13 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
                   </div>
 
                   <p className="text-xs text-muted-foreground flex items-center gap-2">
-                    <strong className="text-foreground/90 font-medium">{doc.authority}</strong>
+                    <strong className="text-foreground/90 font-medium">
+                      {doc.authority}
+                    </strong>
                     <span>·</span>
-                    <span className="font-mono text-primary font-semibold">{doc.reference_no}</span>
+                    <span className="font-mono text-primary font-semibold">
+                      {doc.reference_no}
+                    </span>
                   </p>
 
                   {doc.notes && (
@@ -284,12 +325,14 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground pt-0.5">
                     {doc.submission_date && (
                       <span className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" /> Submitted: {doc.submission_date}
+                        <Calendar className="w-3 h-3" /> Submitted:{" "}
+                        {doc.submission_date}
                       </span>
                     )}
                     {doc.approval_date && (
                       <span className="flex items-center gap-1 text-emerald-500 font-medium">
-                        <ShieldCheck className="w-3 h-3" /> Approved: {doc.approval_date}
+                        <ShieldCheck className="w-3 h-3" /> Approved:{" "}
+                        {doc.approval_date}
                       </span>
                     )}
                     {doc.expiry_date && (
@@ -307,7 +350,11 @@ export const DocumentsNOCTab = ({ project, onRefresh }: DocumentsNOCTabProps) =>
                   size="sm"
                   variant="outline"
                   className="h-8 text-xs flex items-center gap-1"
-                  onClick={() => notify(`Opening document ${doc.reference_no}...`, { type: "info" })}
+                  onClick={() =>
+                    notify(`Opening document ${doc.reference_no}...`, {
+                      type: "info",
+                    })
+                  }
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download ({doc.file_type || "PDF"})

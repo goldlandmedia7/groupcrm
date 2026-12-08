@@ -1,9 +1,5 @@
 export type AuthorityCategory =
-  | "all"
-  | "municipalities"
-  | "civil_defence"
-  | "utilities"
-  | "developers";
+  "all" | "municipalities" | "civil_defence" | "utilities" | "developers";
 
 export interface AuthorityPortal {
   id: string;

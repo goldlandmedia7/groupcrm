@@ -11,7 +11,13 @@ import {
   Sun,
   Camera,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddDailyLogModal } from "./AddDailyLogModal";
@@ -30,7 +36,9 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
 
   const logs = project.daily_logs || [];
 
-  const handleAddLog = async (newLogData: Omit<ProjectDailyLogEntry, "id" | "created_at">) => {
+  const handleAddLog = async (
+    newLogData: Omit<ProjectDailyLogEntry, "id" | "created_at">,
+  ) => {
     const newEntry: ProjectDailyLogEntry = {
       ...newLogData,
       id: `log-${Date.now()}`,
@@ -50,7 +58,7 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
           },
           previousData: project,
         },
-        { mutationMode: "optimistic" }
+        { mutationMode: "optimistic" },
       );
       notify("Site Daily Log entry recorded", { type: "success" });
       onRefresh();
@@ -66,7 +74,8 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
       log.work_summary.toLowerCase().includes(q) ||
       log.author_name.toLowerCase().includes(q) ||
       log.date.includes(q) ||
-      (log.materials_received && log.materials_received.toLowerCase().includes(q))
+      (log.materials_received &&
+        log.materials_received.toLowerCase().includes(q))
     );
   });
 
@@ -82,11 +91,17 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                <HardHat className="w-4 h-4 text-primary" /> Active Manpower on Site
+                <HardHat className="w-4 h-4 text-primary" /> Active Manpower on
+                Site
               </span>
-              <p className="text-2xl font-black">{totalManpowerToday} Workers</p>
+              <p className="text-2xl font-black">
+                {totalManpowerToday} Workers
+              </p>
             </div>
-            <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
+            <Badge
+              variant="outline"
+              className="text-xs bg-primary/10 text-primary border-primary/20"
+            >
               Today
             </Badge>
           </CardContent>
@@ -96,11 +111,15 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-emerald-500" /> Site Entries Recorded
+                <Calendar className="w-4 h-4 text-emerald-500" /> Site Entries
+                Recorded
               </span>
               <p className="text-2xl font-black">{totalEntries} Logs</p>
             </div>
-            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+            <Badge
+              variant="outline"
+              className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+            >
               Chronological
             </Badge>
           </CardContent>
@@ -110,7 +129,8 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
           <CardContent className="p-4 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-amber-500" /> Active Site Blockers
+                <AlertTriangle className="w-4 h-4 text-amber-500" /> Active Site
+                Blockers
               </span>
               <p className="text-2xl font-black">{activeBlockers.length}</p>
             </div>
@@ -158,7 +178,8 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
             <HardHat className="w-8 h-8 text-muted-foreground mx-auto" />
             <p className="text-sm font-semibold">No daily site logs found</p>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              Start recording on-site operations, trade manpower, and material arrivals for this project.
+              Start recording on-site operations, trade manpower, and material
+              arrivals for this project.
             </p>
             <Button
               size="sm"
@@ -173,7 +194,10 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
       ) : (
         <div className="space-y-4">
           {filteredLogs.map((log) => (
-            <Card key={log.id} className="border-border/60 hover:border-border transition-colors">
+            <Card
+              key={log.id}
+              className="border-border/60 hover:border-border transition-colors"
+            >
               <CardHeader className="pb-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
@@ -181,16 +205,22 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
                       {log.author_name.slice(0, 1)}
                     </div>
                     <div>
-                      <CardTitle className="text-sm font-bold">{log.author_name}</CardTitle>
+                      <CardTitle className="text-sm font-bold">
+                        {log.author_name}
+                      </CardTitle>
                       <CardDescription className="text-xs">
-                        {log.author_role} · <span className="font-mono">{log.date}</span>
+                        {log.author_role} ·{" "}
+                        <span className="font-mono">{log.date}</span>
                       </CardDescription>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {log.manpower_count > 0 && (
-                      <Badge variant="outline" className="text-xs flex items-center gap-1">
+                      <Badge
+                        variant="outline"
+                        className="text-xs flex items-center gap-1"
+                      >
                         <Users className="w-3 h-3 text-primary" />
                         {log.manpower_count} Men on Site
                       </Badge>
@@ -216,18 +246,24 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
                   {log.manpower_breakdown && (
                     <div className="p-2.5 rounded-lg bg-background border border-border/50 space-y-1">
                       <span className="font-semibold text-muted-foreground flex items-center gap-1">
-                        <Users className="w-3 h-3 text-primary" /> Manpower Breakdown:
+                        <Users className="w-3 h-3 text-primary" /> Manpower
+                        Breakdown:
                       </span>
-                      <p className="text-foreground">{log.manpower_breakdown}</p>
+                      <p className="text-foreground">
+                        {log.manpower_breakdown}
+                      </p>
                     </div>
                   )}
 
                   {log.materials_received && (
                     <div className="p-2.5 rounded-lg bg-background border border-border/50 space-y-1">
                       <span className="font-semibold text-muted-foreground flex items-center gap-1">
-                        <PackageCheck className="w-3 h-3 text-emerald-500" /> Materials Delivered:
+                        <PackageCheck className="w-3 h-3 text-emerald-500" />{" "}
+                        Materials Delivered:
                       </span>
-                      <p className="text-foreground">{log.materials_received}</p>
+                      <p className="text-foreground">
+                        {log.materials_received}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -237,7 +273,9 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
                   <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/25 flex items-start gap-2 text-red-400">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-bold">Site Blocker / Issue Reported:</p>
+                      <p className="font-bold">
+                        Site Blocker / Issue Reported:
+                      </p>
                       <p className="mt-0.5">{log.blockers_or_delays}</p>
                     </div>
                   </div>
@@ -247,7 +285,10 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
                 {log.photos_count && log.photos_count > 0 ? (
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">
                     <Camera className="w-3.5 h-3.5 text-primary" />
-                    <span>{log.photos_count} Site inspection photos attached to Shared Drive</span>
+                    <span>
+                      {log.photos_count} Site inspection photos attached to
+                      Shared Drive
+                    </span>
                   </div>
                 ) : null}
               </CardContent>

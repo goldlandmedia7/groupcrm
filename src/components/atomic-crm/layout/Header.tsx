@@ -180,17 +180,12 @@ const Header = () => {
                       to: "/invoices",
                     },
                   ].map((tab) => (
-                    <CanAccess
+                    <NavigationTab
                       key={tab.to}
-                      resource={tab.resource}
-                      action="list"
-                    >
-                      <NavigationTab
-                        label={tab.label}
-                        to={tab.to}
-                        isActive={currentPath === tab.to}
-                      />
-                    </CanAccess>
+                      label={tab.label}
+                      to={tab.to}
+                      isActive={currentPath === tab.to}
+                    />
                   ))}
 
                   {/* Responsive More Dropdown for Secondary Modules */}
@@ -202,38 +197,35 @@ const Header = () => {
                           : "text-secondary-foreground/70 border-transparent hover:text-secondary-foreground/80"
                       }`}
                     >
-                      <span>
-                        {activeMoreItem ? activeMoreItem.label : "More"}
-                      </span>
+                      <span>More</span>
                       <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48 p-1 z-50">
+                    <DropdownMenuContent
+                      align="end"
+                      sideOffset={8}
+                      className="w-48 p-1 z-50"
+                    >
                       {moreTabs.map((item) => {
                         const Icon = item.icon;
                         const isItemActive = currentPath === item.match;
                         return (
-                          <CanAccess
+                          <DropdownMenuItem
                             key={item.to}
-                            resource={item.resource}
-                            action="list"
+                            className={`cursor-pointer rounded-md ${
+                              isItemActive
+                                ? "bg-primary/10 text-primary font-bold"
+                                : "text-foreground hover:bg-muted"
+                            }`}
+                            render={
+                              <Link
+                                to={item.to}
+                                className="flex items-center gap-2.5 w-full px-2.5 py-2 text-xs"
+                              />
+                            }
                           >
-                            <DropdownMenuItem
-                              className={`cursor-pointer rounded-md ${
-                                isItemActive
-                                  ? "bg-primary/10 text-primary font-bold"
-                                  : "text-foreground hover:bg-muted"
-                              }`}
-                              render={
-                                <Link
-                                  to={item.to}
-                                  className="flex items-center gap-2.5 w-full px-2.5 py-2 text-xs"
-                                />
-                              }
-                            >
-                              <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
-                              <span>{item.label}</span>
-                            </DropdownMenuItem>
-                          </CanAccess>
+                            <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
+                            <span>{item.label}</span>
+                          </DropdownMenuItem>
                         );
                       })}
                     </DropdownMenuContent>

@@ -68,9 +68,7 @@ export const DealsChart = memo(() => {
       return {
         date: format(month, "MMM"),
         won: dealsByMonth[month]
-          .filter(
-            (deal: Deal) => deal.stage === "won" || deal.stage === "WON",
-          )
+          .filter((deal: Deal) => deal.stage === "won" || deal.stage === "WON")
           .reduce((acc: number, deal: Deal) => {
             acc += Number(deal.amount) || 0;
             return acc;
@@ -129,7 +127,10 @@ export const DealsChart = memo(() => {
           valueScale={{
             type: "linear",
             min: (Number.isFinite(range.min) ? range.min : 0) * 1.2,
-            max: Math.max((Number.isFinite(range.max) ? range.max : 0) * 1.2, 1000),
+            max: Math.max(
+              (Number.isFinite(range.max) ? range.max : 0) * 1.2,
+              1000,
+            ),
           }}
           indexScale={{ type: "band", round: true }}
           enableGridX={true}

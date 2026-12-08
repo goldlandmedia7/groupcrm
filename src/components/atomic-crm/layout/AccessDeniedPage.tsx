@@ -23,6 +23,7 @@ export const AccessDeniedPage = () => {
           <Button
             variant="outline"
             size="sm"
+            nativeButton={false}
             render={
               <Link to="/my-day" className="inline-flex items-center gap-1.5" />
             }

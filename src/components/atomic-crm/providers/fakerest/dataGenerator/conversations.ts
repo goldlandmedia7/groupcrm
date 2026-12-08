@@ -8,7 +8,8 @@ export function generateConversations(_db: any): Conversation[] {
       tenant_id: 1,
       type: "channel",
       name: "all-hands-announcements",
-      description: "Group-wide management briefings, UAE official holiday schedules & executive memos.",
+      description:
+        "Group-wide management briefings, UAE official holiday schedules & executive memos.",
       posting_policy: "managers_only",
       operating_company: "group",
       unread_count: 1,
@@ -20,7 +21,8 @@ export function generateConversations(_db: any): Conversation[] {
       tenant_id: 1,
       type: "channel",
       name: "goldland-permits-approvals",
-      description: "Dubai Municipality (DM), Civil Defence (DCD), and developer permitting coordination.",
+      description:
+        "Dubai Municipality (DM), Civil Defence (DCD), and developer permitting coordination.",
       posting_policy: "everyone",
       operating_company: "goldland",
       unread_count: 2,
@@ -32,7 +34,8 @@ export function generateConversations(_db: any): Conversation[] {
       tenant_id: 2,
       type: "channel",
       name: "abbadi-mep-field-ops",
-      description: "HVAC maintenance, DEWA load sanction testing, electrical switchgear & site reports.",
+      description:
+        "HVAC maintenance, DEWA load sanction testing, electrical switchgear & site reports.",
       posting_policy: "everyone",
       operating_company: "abbadi",
       unread_count: 0,
@@ -44,7 +47,8 @@ export function generateConversations(_db: any): Conversation[] {
       tenant_id: 3,
       type: "channel",
       name: "casavera-design-studio",
-      description: "Luxury interior fit-out, Italian marble concepts, joinery drawings & client presentations.",
+      description:
+        "Luxury interior fit-out, Italian marble concepts, joinery drawings & client presentations.",
       posting_policy: "everyone",
       operating_company: "casavera",
       unread_count: 3,
@@ -56,7 +60,8 @@ export function generateConversations(_db: any): Conversation[] {
       tenant_id: 1,
       type: "channel",
       name: "procurement-and-logistics",
-      description: "Supplier purchase orders, air freight tracking from Italy, site material deliveries.",
+      description:
+        "Supplier purchase orders, air freight tracking from Italy, site material deliveries.",
       posting_policy: "everyone",
       operating_company: "group",
       unread_count: 0,
@@ -72,7 +77,8 @@ export function generateConversations(_db: any): Conversation[] {
       project_id: 1,
       project_name: "GL-PRJ-2026-001",
       name: "GL-PRJ-2026-001 · Dubai Mall Fashion Avenue Fit-out",
-      description: "Dedicated project thread for Dubai Mall Fashion Avenue retail fit-out & DM approvals.",
+      description:
+        "Dedicated project thread for Dubai Mall Fashion Avenue retail fit-out & DM approvals.",
       posting_policy: "everyone",
       operating_company: "goldland",
       unread_count: 2,
@@ -86,7 +92,8 @@ export function generateConversations(_db: any): Conversation[] {
       project_id: 2,
       project_name: "GL-PRJ-2026-002",
       name: "GL-PRJ-2026-002 · Business Bay Commercial Tower Approval",
-      description: "DDA structural comments, egress staircase adjustments & MEP submission coordination.",
+      description:
+        "DDA structural comments, egress staircase adjustments & MEP submission coordination.",
       posting_policy: "everyone",
       operating_company: "goldland",
       unread_count: 0,
@@ -100,7 +107,8 @@ export function generateConversations(_db: any): Conversation[] {
       project_id: 3,
       project_name: "AT-PRJ-2026-001",
       name: "AT-PRJ-2026-001 · Dubai Hills Compound MEP Maintenance",
-      description: "Quarterly preventative maintenance coordination for 24 residential villas.",
+      description:
+        "Quarterly preventative maintenance coordination for 24 residential villas.",
       posting_policy: "everyone",
       operating_company: "abbadi",
       unread_count: 0,
@@ -114,7 +122,8 @@ export function generateConversations(_db: any): Conversation[] {
       project_id: 4,
       project_name: "AT-PRJ-2026-002",
       name: "AT-PRJ-2026-002 · Emirates Hills DEWA Load Sanction 350kW",
-      description: "DEWA main distribution panel upgrade, trenching excavation, earthing resistance testing.",
+      description:
+        "DEWA main distribution panel upgrade, trenching excavation, earthing resistance testing.",
       posting_policy: "everyone",
       operating_company: "abbadi",
       unread_count: 1,
@@ -128,7 +137,8 @@ export function generateConversations(_db: any): Conversation[] {
       project_id: 5,
       project_name: "CV-PRJ-2026-001",
       name: "CV-PRJ-2026-001 · Arabian Ranches III Luxury Villa Turnkey",
-      description: "Turnkey luxury villa: marble bookmatching, walk-in closets, kitchen joinery.",
+      description:
+        "Turnkey luxury villa: marble bookmatching, walk-in closets, kitchen joinery.",
       posting_policy: "everyone",
       operating_company: "casavera",
       unread_count: 1,
@@ -142,7 +152,8 @@ export function generateConversations(_db: any): Conversation[] {
       project_id: 6,
       project_name: "CV-PRJ-2026-002",
       name: "CV-PRJ-2026-002 · Downtown Penthouse Interior Staging",
-      description: "Calacatta Viola marble feature wall, champagne brass trim, Italian imported furniture.",
+      description:
+        "Calacatta Viola marble feature wall, champagne brass trim, Italian imported furniture.",
       posting_policy: "everyone",
       operating_company: "casavera",
       unread_count: 0,
@@ -157,7 +168,8 @@ export function generateConversations(_db: any): Conversation[] {
       type: "dm",
       dm_user_id: 3, // Abrar (GM)
       name: "Abrar (Operations Director)",
-      description: "Direct discussion regarding multi-company operations, site allocation & budget approvals.",
+      description:
+        "Direct discussion regarding multi-company operations, site allocation & budget approvals.",
       posting_policy: "everyone",
       operating_company: "group",
       unread_count: 1,
@@ -170,7 +182,8 @@ export function generateConversations(_db: any): Conversation[] {
       type: "dm",
       dm_user_id: 5, // Asma (Interior Designer)
       name: "Asma (Lead Interior Designer)",
-      description: "Casavera project coordination, VIP client presentations & material selection sign-offs.",
+      description:
+        "Casavera project coordination, VIP client presentations & material selection sign-offs.",
       posting_policy: "everyone",
       operating_company: "casavera",
       unread_count: 2,
@@ -183,7 +196,8 @@ export function generateConversations(_db: any): Conversation[] {
       type: "dm",
       dm_user_id: 6, // Faseela (Permitting)
       name: "Faseela (Permitting Specialist)",
-      description: "Dubai Municipality (DM) and Civil Defence (DCD) submission tracking & inspection bookings.",
+      description:
+        "Dubai Municipality (DM) and Civil Defence (DCD) submission tracking & inspection bookings.",
       posting_policy: "everyone",
       operating_company: "goldland",
       unread_count: 0,
@@ -196,7 +210,8 @@ export function generateConversations(_db: any): Conversation[] {
       type: "dm",
       dm_user_id: 7, // Sadiq (Senior MEP)
       name: "Sadiq (Senior MEP Engineer)",
-      description: "Abbadi Tech site testing, chiller inspections, and DEWA power sanction reviews.",
+      description:
+        "Abbadi Tech site testing, chiller inspections, and DEWA power sanction reviews.",
       posting_policy: "everyone",
       operating_company: "abbadi",
       unread_count: 0,

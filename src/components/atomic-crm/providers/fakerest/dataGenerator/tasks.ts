@@ -149,7 +149,8 @@ const REALISTIC_PERSONA_TASKS: Array<{
     priority: "high",
     status: "on_hold",
     carriedOver: 2,
-    holdReason: "Client traveling overseas until Wednesday; sign-off rescheduled",
+    holdReason:
+      "Client traveling overseas until Wednesday; sign-off rescheduled",
     type: "call",
   },
   {
@@ -389,12 +390,15 @@ export const generateTasks = (db: Db): Task[] => {
       id: idx + 1,
       contact_id: contact?.id ?? null,
       project_id: projectId,
-      tenant_id: item.company === "goldland" ? 1 : item.company === "abbadi" ? 2 : 3,
+      tenant_id:
+        item.company === "goldland" ? 1 : item.company === "abbadi" ? 2 : 3,
       operating_company: item.company,
       sales_id: item.userId,
       owner_id: item.userId,
       creator_id: 3, // Abrar (GM) or Navas (MD)
-      assignee_name: member ? `${member.first_name} ${member.last_name}` : "Team Member",
+      assignee_name: member
+        ? `${member.first_name} ${member.last_name}`
+        : "Team Member",
       project_name: item.project,
       type: item.type || defaultTaskTypes[0].value,
       text: item.text,
@@ -404,8 +408,11 @@ export const generateTasks = (db: Db): Task[] => {
       priority: item.priority,
       task_date: today,
       due_date: `${today}T18:00:00.000Z`,
-      done_date: item.status === "completed" ? `${today}T16:30:00.000Z` : undefined,
-      created_at: new Date(Date.now() - (item.carriedOver + 1) * 86400000).toISOString(),
+      done_date:
+        item.status === "completed" ? `${today}T16:30:00.000Z` : undefined,
+      created_at: new Date(
+        Date.now() - (item.carriedOver + 1) * 86400000,
+      ).toISOString(),
     };
   });
 };

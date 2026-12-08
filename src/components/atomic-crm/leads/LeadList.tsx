@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslate } from "ra-core";
 import { useTenantContext } from "@/hooks/useTenant";
 
@@ -55,7 +50,8 @@ export const LeadList = () => {
       try {
         const { data, error } = await supabaseAdmin
           .from("leads")
-          .select(`
+          .select(
+            `
             *,
             sales:tenant_memberships!inner (role_id),
             contacts (
@@ -64,7 +60,8 @@ export const LeadList = () => {
               email,
               phone
             )
-          `)
+          `,
+          )
           .eq("tenant_id", activeTenantId)
           .order("created_at", { ascending: false });
 
@@ -86,7 +83,9 @@ export const LeadList = () => {
             priority: l.priority || "normal",
             risk_flag: l.risk_flag,
             next_followup_at: l.next_followup_at || new Date().toISOString(),
-            estimated_value: l.estimated_value ? Number(l.estimated_value) : undefined,
+            estimated_value: l.estimated_value
+              ? Number(l.estimated_value)
+              : undefined,
             lost_reason: l.lost_reason || undefined,
             junk_reason: l.junk_reason || undefined,
             normalized_phone: l.normalized_phone || undefined,
@@ -121,18 +120,23 @@ export const LeadList = () => {
   }, [activeTenantId, tenant]);
 
   // Group leads by stage for kanban board
-  const groupedLeads = leads.reduce((acc, lead) => {
-    const stage = lead.stage || "NEW";
-    if (!acc[stage]) acc[stage] = [];
-    acc[stage].push(lead);
-    return acc;
-  }, {} as Record<string, Lead[]>);
+  const groupedLeads = leads.reduce(
+    (acc, lead) => {
+      const stage = lead.stage || "NEW";
+      if (!acc[stage]) acc[stage] = [];
+      acc[stage].push(lead);
+      return acc;
+    },
+    {} as Record<string, Lead[]>,
+  );
 
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>{translate("resources.leads.name", { smart_count: leads.length })}</CardTitle>
+          <CardTitle>
+            {translate("resources.leads.name", { smart_count: leads.length })}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -149,19 +153,35 @@ export const LeadList = () => {
                   className={`p-4 rounded-lg border ${groupedLeads.NEW ? "" : "opacity-50"}`}
                   style={{ borderColor: "#1A1F2F" }}
                 >
-                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">{translate("crm.lead.stage.new")}</div>
+                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">
+                    {translate("crm.lead.stage.new")}
+                  </div>
                   {groupedLeads.NEW?.length > 0 ? (
                     <div className="mt-2 space-y-1 max-h-96 overflow-y-auto">
                       {groupedLeads.NEW!.map((lead) => (
                         <div
                           key={lead.id}
                           className={`p-3 rounded-md border-t-2 ${lead.priority === "urgent" ? "border-red-500" : "border-transparent"} cursor-pointer hover:bg-muted/50 transition-colors`}
-                          onClick={() => window.dispatchEvent(new CustomEvent("leadSelected", { detail: { lead } }))}
+                          onClick={() =>
+                            window.dispatchEvent(
+                              new CustomEvent("leadSelected", {
+                                detail: { lead },
+                              }),
+                            )
+                          }
                         >
-                          <div className="font-medium truncate">{lead.normalized_phone || lead.normalized_email || `Lead ${lead.id.slice(0, 8)}`}</div>
-                          <div className="text-xs text-muted-foreground">{lead.source}</div>
+                          <div className="font-medium truncate">
+                            {lead.normalized_phone ||
+                              lead.normalized_email ||
+                              `Lead ${lead.id.slice(0, 8)}`}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {lead.source}
+                          </div>
                           {lead.estimated_value && (
-                            <div className="text-right text-sm font-medium">{lead.estimated_value} AED</div>
+                            <div className="text-right text-sm font-medium">
+                              {lead.estimated_value} AED
+                            </div>
                           )}
                         </div>
                       ))}
@@ -179,18 +199,36 @@ export const LeadList = () => {
                   className={`p-4 rounded-lg border ${groupedLeads.INITIATED ? "" : "opacity-50"}`}
                   style={{ borderColor: "#3182CE" }}
                 >
-                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">{translate("crm.lead.stage.initiated")}</div>
+                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">
+                    {translate("crm.lead.stage.initiated")}
+                  </div>
                   {groupedLeads.INITIATED?.length > 0 ? (
                     <div className="mt-2 space-y-1 max-h-96 overflow-y-auto">
                       {groupedLeads.INITIATED!.map((lead) => (
-                        <div key={lead.id} className="p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => window.dispatchEvent(new CustomEvent("leadSelected", { detail: lead }))}>
-                          <div className="font-medium truncate">{lead.normalized_phone || lead.normalized_email || `Lead ${lead.id.slice(0, 8)}`}</div>
-                          <div className="text-xs text-muted-foreground">{lead.source}</div>
+                        <div
+                          key={lead.id}
+                          className="p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() =>
+                            window.dispatchEvent(
+                              new CustomEvent("leadSelected", { detail: lead }),
+                            )
+                          }
+                        >
+                          <div className="font-medium truncate">
+                            {lead.normalized_phone ||
+                              lead.normalized_email ||
+                              `Lead ${lead.id.slice(0, 8)}`}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {lead.source}
+                          </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="text-xs text-muted-foreground no-leads">{translate("crm.lead.no_leads")}</div>
+                    <div className="text-xs text-muted-foreground no-leads">
+                      {translate("crm.lead.no_leads")}
+                    </div>
                   )}
                 </div>
 
@@ -200,23 +238,45 @@ export const LeadList = () => {
                   className={`p-4 rounded-lg border ${groupedLeads.UNDER_FOLLOW_UP ? "" : "opacity-50"}`}
                   style={{ borderColor: "#48BB78" }}
                 >
-                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">{translate("crm.lead.stage.under_follow_up")}</div>
+                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">
+                    {translate("crm.lead.stage.under_follow_up")}
+                  </div>
                   {groupedLeads.UNDER_FOLLOW_UP?.length > 0 ? (
                     <div className="mt-2 space-y-1 max-h-96 overflow-y-auto">
                       {groupedLeads.UNDER_FOLLOW_UP!.map((lead) => (
-                        <div key={lead.id} className="p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => window.dispatchEvent(new CustomEvent("leadSelected", { detail: { lead } }))}>
-                          <div className="font-medium truncate">{lead.normalized_phone || lead.normalized_email || `Lead ${lead.id.slice(0, 8)}`}</div>
-                          <div className="text-xs text-muted-foreground">{lead.source}</div>
+                        <div
+                          key={lead.id}
+                          className="p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() =>
+                            window.dispatchEvent(
+                              new CustomEvent("leadSelected", {
+                                detail: { lead },
+                              }),
+                            )
+                          }
+                        >
+                          <div className="font-medium truncate">
+                            {lead.normalized_phone ||
+                              lead.normalized_email ||
+                              `Lead ${lead.id.slice(0, 8)}`}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {lead.source}
+                          </div>
                           {lead.next_followup_at && (
                             <div className="text-right text-sm font-medium">
-                              {new Date(lead.next_followup_at).toLocaleDateString()}
+                              {new Date(
+                                lead.next_followup_at,
+                              ).toLocaleDateString()}
                             </div>
                           )}
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="text-xs text-muted-foreground no-leads">{translate("crm.lead.no_leads")}</div>
+                    <div className="text-xs text-muted-foreground no-leads">
+                      {translate("crm.lead.no_leads")}
+                    </div>
                   )}
                 </div>
 
@@ -226,18 +286,38 @@ export const LeadList = () => {
                   className={`p-4 rounded-lg border ${groupedLeads.WARM ? "" : "opacity-50"}`}
                   style={{ borderColor: "#ED8936" }}
                 >
-                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">{translate("crm.lead.stage.warm")}</div>
+                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">
+                    {translate("crm.lead.stage.warm")}
+                  </div>
                   {groupedLeads.WARM?.length > 0 ? (
                     <div className="mt-2 space-y-1 max-h-96 overflow-y-auto">
                       {groupedLeads.WARM!.map((lead) => (
-                        <div key={lead.id} className="p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => window.dispatchEvent(new CustomEvent("leadSelected", { detail: { lead } }))}>
-                          <div className="font-medium truncate">{lead.normalized_phone || lead.normalized_email || `Lead ${lead.id.slice(0, 8)}`}</div>
-                          <div className="text-xs text-muted-foreground">{lead.source}</div>
+                        <div
+                          key={lead.id}
+                          className="p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() =>
+                            window.dispatchEvent(
+                              new CustomEvent("leadSelected", {
+                                detail: { lead },
+                              }),
+                            )
+                          }
+                        >
+                          <div className="font-medium truncate">
+                            {lead.normalized_phone ||
+                              lead.normalized_email ||
+                              `Lead ${lead.id.slice(0, 8)}`}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {lead.source}
+                          </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="text-xs text-muted-foreground no-leads">{translate("crm.lead.no_leads")}</div>
+                    <div className="text-xs text-muted-foreground no-leads">
+                      {translate("crm.lead.no_leads")}
+                    </div>
                   )}
                 </div>
 
@@ -247,18 +327,38 @@ export const LeadList = () => {
                   className={`p-4 rounded-lg border ${groupedLeads.HOT ? "" : "opacity-50"}`}
                   style={{ borderColor: "#FC8181" }}
                 >
-                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">{translate("crm.lead.stage.hot")}</div>
+                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">
+                    {translate("crm.lead.stage.hot")}
+                  </div>
                   {groupedLeads.HOT?.length > 0 ? (
                     <div className="mt-2 space-y-1 max-h-96 overflow-y-auto">
                       {groupedLeads.HOT!.map((lead) => (
-                        <div key={lead.id} className="p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => window.dispatchEvent(new CustomEvent("leadSelected", { detail: { lead } }))}>
-                          <div className="font-medium truncate">{lead.normalized_phone || lead.normalized_email || `Lead ${lead.id.slice(0, 8)}`}</div>
-                          <div className="text-xs text-muted-foreground">{lead.source}</div>
+                        <div
+                          key={lead.id}
+                          className="p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                          onClick={() =>
+                            window.dispatchEvent(
+                              new CustomEvent("leadSelected", {
+                                detail: { lead },
+                              }),
+                            )
+                          }
+                        >
+                          <div className="font-medium truncate">
+                            {lead.normalized_phone ||
+                              lead.normalized_email ||
+                              `Lead ${lead.id.slice(0, 8)}`}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {lead.source}
+                          </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="text-xs text-muted-foreground no-leads">{translate("crm.lead.no_leads")}</div>
+                    <div className="text-xs text-muted-foreground no-leads">
+                      {translate("crm.lead.no_leads")}
+                    </div>
                   )}
                 </div>
 
@@ -268,26 +368,51 @@ export const LeadList = () => {
                   className={`p-4 rounded-lg border ${!groupedLeads.COLD && !groupedLeads.JUNK ? "opacity-50" : ""}`}
                   style={{ borderColor: "#ED8936" }}
                 >
-                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">COLD / JUNK</div>
-                  {groupedLeads.COLD?.length > 0 || groupedLeads.JUNK?.length > 0 ? (
+                  <div className="text-xs font-medium text-primary-foreground uppercase tracking-wider">
+                    COLD / JUNK
+                  </div>
+                  {groupedLeads.COLD?.length > 0 ||
+                  groupedLeads.JUNK?.length > 0 ? (
                     <div className="mt-2 space-y-1 max-h-96 overflow-y-auto">
-                      {([...(groupedLeads.COLD || []), ...(groupedLeads.JUNK || [])] as Lead[]).map((lead) => {
+                      {(
+                        [
+                          ...(groupedLeads.COLD || []),
+                          ...(groupedLeads.JUNK || []),
+                        ] as Lead[]
+                      ).map((lead) => {
                         const stage = lead.stage === "COLD" ? "COLD" : "JUNK";
                         return (
                           <div
                             key={lead.id}
                             className={`p-3 rounded-md border-t-2 cursor-pointer hover:bg-muted/50 transition-colors`}
-                            style={{ borderColor: stage === "COLD" ? "#ED8936" : "#F6E05E" }}
-                            onClick={() => window.dispatchEvent(new CustomEvent("leadSelected", { detail: { lead } }))}
+                            style={{
+                              borderColor:
+                                stage === "COLD" ? "#ED8936" : "#F6E05E",
+                            }}
+                            onClick={() =>
+                              window.dispatchEvent(
+                                new CustomEvent("leadSelected", {
+                                  detail: { lead },
+                                }),
+                              )
+                            }
                           >
-                            <div className="font-medium truncate">{lead.normalized_phone || lead.normalized_email || `Lead ${lead.id.slice(0, 8)}`}</div>
-                            <div className="text-xs text-muted-foreground">{lead.source} — {stage}</div>
+                            <div className="font-medium truncate">
+                              {lead.normalized_phone ||
+                                lead.normalized_email ||
+                                `Lead ${lead.id.slice(0, 8)}`}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {lead.source} — {stage}
+                            </div>
                           </div>
                         );
                       })}
                     </div>
                   ) : (
-                    <div className="text-xs text-muted-foreground no-leads">{translate("crm.lead.no_leads")}</div>
+                    <div className="text-xs text-muted-foreground no-leads">
+                      {translate("crm.lead.no_leads")}
+                    </div>
                   )}
                 </div>
               </div>
@@ -295,7 +420,9 @@ export const LeadList = () => {
               {/* Table view button */}
               <div className="mt-4 flex justify-end">
                 <button
-                  onClick={() => window.dispatchEvent(new CustomEvent("showLeadTable"))}
+                  onClick={() =>
+                    window.dispatchEvent(new CustomEvent("showLeadTable"))
+                  }
                   className="text-sm text-primary underline cursor-pointer"
                 >
                   {translate("crm.lead.view_table")}

@@ -49,52 +49,71 @@ export async function getIsInitialized() {
   return isInitialized;
 }
 
+let inflightSalePromise: Promise<any> | null = null;
+
 const getSale = async () => {
   const storage = getLocalStorage();
   const cachedValue = storage?.getItem(CURRENT_SALE_CACHE_KEY);
   if (cachedValue != null) {
-    return JSON.parse(cachedValue);
-  }
-
-  const { data: dataSession, error: errorSession } =
-    await getSupabaseClient().auth.getSession();
-
-  // Shouldn't happen after login but just in case
-  if (dataSession?.session?.user == null || errorSession) {
-    return undefined;
-  }
-
-  // Check that the user's email is in the workspace domain allowlist
-  const userEmail = dataSession.session.user.email;
-  if (userEmail && workspaceDomainAllowlist.length > 0) {
-    const emailDomain = userEmail.split("@")[1]?.toLowerCase();
-    if (!emailDomain || !workspaceDomainAllowlist.includes(emailDomain)) {
-      // User is not in the allowlist, sign them out immediately
-      clearCache();
-      await getSupabaseClient().auth.signOut();
-      throw new Error("Account domain is not authorized");
+    try {
+      const parsed = JSON.parse(cachedValue);
+      if (parsed && parsed.id != null) {
+        return parsed;
+      }
+    } catch {
+      storage?.removeItem(CURRENT_SALE_CACHE_KEY);
     }
   }
 
-  const { data: dataSale, error: errorSale } = await getSupabaseClient()
-    .from("sales")
-    .select(
-      "id, first_name, last_name, avatar, administrator, disabled, role_name, department",
-    )
-    .match({ user_id: dataSession?.session?.user.id })
-    .single();
-
-  // Reject missing or disabled accounts immediately
-  if (dataSale == null || errorSale || dataSale.disabled) {
-    if (dataSale?.disabled) {
-      clearCache();
-      await getSupabaseClient().auth.signOut();
-    }
-    return undefined;
+  if (inflightSalePromise) {
+    return inflightSalePromise;
   }
 
-  storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(dataSale));
-  return dataSale;
+  inflightSalePromise = (async () => {
+    try {
+      const { data: dataSession, error: errorSession } =
+        await getSupabaseClient().auth.getSession();
+
+      // Shouldn't happen after login but just in case
+      if (dataSession?.session?.user == null || errorSession) {
+        return undefined;
+      }
+
+      // Check that the user's email is in the workspace domain allowlist
+      const userEmail = dataSession.session.user.email;
+      if (userEmail && workspaceDomainAllowlist.length > 0) {
+        const emailDomain = userEmail.split("@")[1]?.toLowerCase();
+        if (!emailDomain || !workspaceDomainAllowlist.includes(emailDomain)) {
+          // User is not in the allowlist, sign them out immediately
+          clearCache();
+          await getSupabaseClient().auth.signOut();
+          throw new Error("Account domain is not authorized");
+        }
+      }
+
+      const { data: dataSale, error: errorSale } = await getSupabaseClient()
+        .from("sales")
+        .select("id, first_name, last_name, avatar, administrator, disabled")
+        .match({ user_id: dataSession?.session?.user.id })
+        .single();
+
+      // Reject missing or disabled accounts immediately
+      if (dataSale == null || errorSale || dataSale.disabled) {
+        if (dataSale?.disabled) {
+          clearCache();
+          await getSupabaseClient().auth.signOut();
+        }
+        return undefined;
+      }
+
+      storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(dataSale));
+      return dataSale;
+    } finally {
+      inflightSalePromise = null;
+    }
+  })();
+
+  return inflightSalePromise;
 };
 
 function clearCache() {
@@ -121,7 +140,31 @@ export const getAuthProvider = (): AuthProvider => {
     },
     logout: async (params) => {
       clearAuthSessionCache();
-      return baseAuthProvider.logout(params);
+      try {
+        return await baseAuthProvider.logout(params);
+      } catch {
+        // Ignore 403/network errors on remote signOut; local session is cleared
+        return undefined;
+      }
+    },
+    checkError: async (error) => {
+      const status = error?.status ?? error?.statusCode;
+      // Never log out on 403 RLS/permission errors for individual resources
+      if (status === 403) {
+        return;
+      }
+      if (status === 401) {
+        const { data } = await getSupabaseClient().auth.getSession();
+        if (data?.session) {
+          const { data: refreshed, error: refreshError } =
+            await getSupabaseClient().auth.refreshSession();
+          if (!refreshError && refreshed?.session) {
+            return;
+          }
+        }
+        clearAuthSessionCache();
+        throw error;
+      }
     },
     checkAuth: async (params) => {
       // Users are on the set-password page, nothing to do
@@ -149,9 +192,20 @@ export const getAuthProvider = (): AuthProvider => {
       const isInitialized = await getIsInitialized();
 
       if (!isInitialized) {
+        clearAuthSessionCache();
         await getSupabaseClient().auth.signOut();
         throw {
           redirectTo: "/sign-up",
+          message: false,
+        };
+      }
+
+      const { data: sessionData, error: sessionError } =
+        await getSupabaseClient().auth.getSession();
+      if (sessionError || !sessionData?.session) {
+        clearAuthSessionCache();
+        throw {
+          redirectTo: "/login",
           message: false,
         };
       }

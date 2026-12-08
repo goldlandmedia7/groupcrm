@@ -110,19 +110,21 @@ const DealMiscInputs = () => {
         />
         <DateInput
           source="next_follow_up"
-          defaultValue={new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]}
+          defaultValue={
+            new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+              .toISOString()
+              .split("T")[0]
+          }
           helperText={false}
         />
         <TextInput
           source="reason"
           helperText={false}
-          placeholder={translate("crm.deal.reason_placeholder", { _: "Enter reason (required for COLD/JUNK/LOST)" })}
+          placeholder={translate("crm.deal.reason_placeholder", {
+            _: "Enter reason (required for COLD/JUNK/LOST)",
+          })}
         />
-        <ReferenceInput
-          source="owner_id"
-          reference="sales"
-          helperText={false}
-        >
+        <ReferenceInput source="owner_id" reference="sales" helperText={false}>
           <AutocompleteCompanyInput
             label="resources.deals.fields.owner_id"
             modal
@@ -132,12 +134,11 @@ const DealMiscInputs = () => {
         <TextInput
           source="lead_source"
           helperText={false}
-          placeholder={translate("crm.deal.lead_source_placeholder", { _: "e.g. website, meta, cold call" })}
+          placeholder={translate("crm.deal.lead_source_placeholder", {
+            _: "e.g. website, meta, cold call",
+          })}
         />
-        <DateInput
-          source="contacted_at"
-          helperText={false}
-        />
+        <DateInput source="contacted_at" helperText={false} />
       </div>
     </div>
   );

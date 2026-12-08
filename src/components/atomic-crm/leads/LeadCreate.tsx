@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslate } from "ra-core";
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardFooter,
+} from "@/components/ui/card";
 import { useTenantContext } from "@/hooks/useTenant";
 import { Shield } from "lucide-react";
 
@@ -32,10 +38,12 @@ export const LeadCreate = () => {
     location: "",
     priority: "normal",
     estimated_value: "",
-    next_followup_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days from now
+    next_followup_at: new Date(
+      Date.now() + 7 * 24 * 60 * 60 * 1000,
+    ).toISOString(), // 7 days from now
     notes: "",
   });
-  
+
   // Initialize form from URL params or defaults on mount
   useEffect(() => {
     // Form is already initialized with defaults above
@@ -43,7 +51,10 @@ export const LeadCreate = () => {
 
   const [_leads, setLeads] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [duplicateCheck, setDuplicateCheck] = useState<{ isDuplicate: boolean; matches: any[] }>({ isDuplicate: false, matches: [] });
+  const [duplicateCheck, setDuplicateCheck] = useState<{
+    isDuplicate: boolean;
+    matches: any[];
+  }>({ isDuplicate: false, matches: [] });
 
   // Fetch existing leads for duplicate check
   useEffect(() => {
@@ -58,7 +69,9 @@ export const LeadCreate = () => {
       try {
         const { data, error } = await supabaseAdmin
           .from("leads")
-          .select("id, normalized_phone, normalized_email, source, company_id, stage")
+          .select(
+            "id, normalized_phone, normalized_email, source, company_id, stage",
+          )
           .eq("tenant_id", activeTenantId);
 
         if (error) throw error;
@@ -83,7 +96,10 @@ export const LeadCreate = () => {
   // Check for duplicates based on phone or email
   useEffect(() => {
     const checkDuplicates = async () => {
-      if (!activeTenantId || (!form.normalized_phone && !form.normalized_email)) {
+      if (
+        !activeTenantId ||
+        (!form.normalized_phone && !form.normalized_email)
+      ) {
         setDuplicateCheck({ isDuplicate: false, matches: [] });
         return;
       }
@@ -117,7 +133,7 @@ export const LeadCreate = () => {
 
         // Remove current lead if editing
         const uniqueMatches = matches.filter(
-          (m: any) => m.id !== (form.id || "")
+          (m: any) => m.id !== (form.id || ""),
         );
 
         setDuplicateCheck({
@@ -136,63 +152,73 @@ export const LeadCreate = () => {
   // Create lead
   const handleCreate = async (values: any) => {
     try {
-      const { data, error } = await supabaseAdmin
-        .from("leads")
-        .insert({
-          tenant_id: tenant?.id,
-          source: values.source,
-          service: values.service,
-          project_type: values.project_type,
-          location: values.location,
-          priority: values.priority,
-          estimated_value: values.estimated_value || null,
-          next_followup_at: values.next_followup_at,
-          source_meta: {},
-          stage: "NEW",
-          owner_id: (tenant as any)?.memberships?.find((m: any) => m.status === "active")?.sales_id || undefined,
-          created_by: values.created_by,
-          normalized_phone: values.normalized_phone?.toLowerCase() || undefined,
-          normalized_email: values.normalized_email?.toLowerCase() || undefined,
-          company_id: values.company_id || null,
-          contact_id: values.contact_id || null,
-          lost_reason: null,
-          junk_reason: null,
-        });
+      const { data, error } = await supabaseAdmin.from("leads").insert({
+        tenant_id: tenant?.id,
+        source: values.source,
+        service: values.service,
+        project_type: values.project_type,
+        location: values.location,
+        priority: values.priority,
+        estimated_value: values.estimated_value || null,
+        next_followup_at: values.next_followup_at,
+        source_meta: {},
+        stage: "NEW",
+        owner_id:
+          (tenant as any)?.memberships?.find((m: any) => m.status === "active")
+            ?.sales_id || undefined,
+        created_by: values.created_by,
+        normalized_phone: values.normalized_phone?.toLowerCase() || undefined,
+        normalized_email: values.normalized_email?.toLowerCase() || undefined,
+        company_id: values.company_id || null,
+        contact_id: values.contact_id || null,
+        lost_reason: null,
+        junk_reason: null,
+      });
 
       if (error) throw error;
 
       // Dispatch event for list to reload
-      window.dispatchEvent(new CustomEvent("leadCreated", {
-        detail: { lead: data },
-      }));
+      window.dispatchEvent(
+        new CustomEvent("leadCreated", {
+          detail: { lead: data },
+        }),
+      );
 
       // Show success
-      window.dispatchEvent(new CustomEvent("showNotification", {
-        detail: {
-          message: translate("crm.lead.created_successfully"),
-          type: "success",
-        },
-      }));
+      window.dispatchEvent(
+        new CustomEvent("showNotification", {
+          detail: {
+            message: translate("crm.lead.created_successfully"),
+            type: "success",
+          },
+        }),
+      );
 
       return { success: true, lead: data };
     } catch (err) {
       console.error("Error creating lead:", err);
-      window.dispatchEvent(new CustomEvent("showNotification", {
-        detail: {
-          message: translate("crm.lead.create_failed"),
-          type: "error",
-        },
-      }));
+      window.dispatchEvent(
+        new CustomEvent("showNotification", {
+          detail: {
+            message: translate("crm.lead.create_failed"),
+            type: "error",
+          },
+        }),
+      );
       return { success: false };
     }
   };
 
   // Duplicate warning UI
-  const duplicateWarning = duplicateCheck.isDuplicate && duplicateCheck.matches.length > 0;
-  const warningMessage = duplicateCheck.matches.map(
-    (m: any) => 
-      `Duplicate lead found: ${m.normalized_phone || m.normalized_email || m.id}`
-  ).join("; ") || translate("crm.lead.no_duplicates");
+  const duplicateWarning =
+    duplicateCheck.isDuplicate && duplicateCheck.matches.length > 0;
+  const warningMessage =
+    duplicateCheck.matches
+      .map(
+        (m: any) =>
+          `Duplicate lead found: ${m.normalized_phone || m.normalized_email || m.id}`,
+      )
+      .join("; ") || translate("crm.lead.no_duplicates");
 
   return (
     <div className="space-y-4">
@@ -210,7 +236,8 @@ export const LeadCreate = () => {
                 <p className="font-medium">Duplicate Lead Detected</p>
                 <p className="text-sm mt-1">{warningMessage}</p>
                 <p className="text-xs text-red-600 mt-1">
-                  A lead with the same phone or email already exists in {tenant?.name || "the system"}.
+                  A lead with the same phone or email already exists in{" "}
+                  {tenant?.name || "the system"}.
                 </p>
               </div>
             </div>
@@ -226,16 +253,28 @@ export const LeadCreate = () => {
                 </label>
                 <select
                   defaultValue={form.source}
-                  onChange={(e) => setForm({ ...form, source: e.target.value }) }
+                  onChange={(e) => setForm({ ...form, source: e.target.value })}
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="">{translate("crm.lead.select_source")}</option>
-                  <option value="website">{translate("crm.lead.website_form")}</option>
-                  <option value="meta">{translate("crm.lead.meta_campaign")}</option>
-                  <option value="whatsapp">{translate("crm.lead.whatsapp")}</option>
+                  <option value="">
+                    {translate("crm.lead.select_source")}
+                  </option>
+                  <option value="website">
+                    {translate("crm.lead.website_form")}
+                  </option>
+                  <option value="meta">
+                    {translate("crm.lead.meta_campaign")}
+                  </option>
+                  <option value="whatsapp">
+                    {translate("crm.lead.whatsapp")}
+                  </option>
                   <option value="call">{translate("crm.lead.call")}</option>
-                  <option value="referral">{translate("crm.lead.referral")}</option>
-                  <option value="manual">{translate("crm.lead.manual_entry")}</option>
+                  <option value="referral">
+                    {translate("crm.lead.referral")}
+                  </option>
+                  <option value="manual">
+                    {translate("crm.lead.manual_entry")}
+                  </option>
                 </select>
               </div>
 
@@ -246,7 +285,9 @@ export const LeadCreate = () => {
                 <input
                   type="text"
                   defaultValue={form.service}
-                  onChange={(e) => setForm({ ...form, service: e.target.value }) }
+                  onChange={(e) =>
+                    setForm({ ...form, service: e.target.value })
+                  }
                   placeholder={translate("crm.lead.service_placeholder")}
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
@@ -260,7 +301,9 @@ export const LeadCreate = () => {
                   <input
                     type="text"
                     value={form.project_type || ""}
-                    onChange={(e) => setForm({ ...form, project_type: e.target.value }) }
+                    onChange={(e) =>
+                      setForm({ ...form, project_type: e.target.value })
+                    }
                     className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
@@ -273,7 +316,9 @@ export const LeadCreate = () => {
                 <input
                   type="text"
                   value={form.location || ""}
-                  onChange={(e) => setForm({ ...form, location: e.target.value }) }
+                  onChange={(e) =>
+                    setForm({ ...form, location: e.target.value })
+                  }
                   placeholder={translate("crm.lead.location_placeholder")}
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
@@ -288,13 +333,23 @@ export const LeadCreate = () => {
                 </label>
                 <select
                   value={form.priority || "normal"}
-                  onChange={(e) => setForm({ ...form, priority: e.target.value }) }
+                  onChange={(e) =>
+                    setForm({ ...form, priority: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="normal">{translate("crm.lead.priority_normal")}</option>
-                  <option value="high">{translate("crm.lead.priority_high")}</option>
-                  <option value="urgent">{translate("crm.lead.priority_urgent")}</option>
-                  <option value="critical">{translate("crm.lead.priority_critical")}</option>
+                  <option value="normal">
+                    {translate("crm.lead.priority_normal")}
+                  </option>
+                  <option value="high">
+                    {translate("crm.lead.priority_high")}
+                  </option>
+                  <option value="urgent">
+                    {translate("crm.lead.priority_urgent")}
+                  </option>
+                  <option value="critical">
+                    {translate("crm.lead.priority_critical")}
+                  </option>
                 </select>
               </div>
 
@@ -305,8 +360,12 @@ export const LeadCreate = () => {
                 <input
                   type="number"
                   value={form.estimated_value || ""}
-                  onChange={(e) => setForm({ ...form, estimated_value: e.target.value }) }
-                  placeholder={translate("crm.lead.estimated_value_placeholder")}
+                  onChange={(e) =>
+                    setForm({ ...form, estimated_value: e.target.value })
+                  }
+                  placeholder={translate(
+                    "crm.lead.estimated_value_placeholder",
+                  )}
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   step="100"
                 />
@@ -320,7 +379,9 @@ export const LeadCreate = () => {
                 <input
                   type="date"
                   value={form.next_followup_at || ""}
-                  onChange={(e) => setForm({ ...form, next_followup_at: e.target.value }) }
+                  onChange={(e) =>
+                    setForm({ ...form, next_followup_at: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
@@ -335,12 +396,16 @@ export const LeadCreate = () => {
                 <input
                   type="tel"
                   value={form.normalized_phone || ""}
-                  onChange={(e) => setForm({ ...form, normalized_phone: e.target.value }) }
+                  onChange={(e) =>
+                    setForm({ ...form, normalized_phone: e.target.value })
+                  }
                   placeholder="+971 50/52/55/58"
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   maxLength={20}
                 />
-                <p className="text-xs text-muted-foreground">e.g., +971 50 123 4567</p>
+                <p className="text-xs text-muted-foreground">
+                  e.g., +971 50 123 4567
+                </p>
               </div>
 
               <div>
@@ -350,7 +415,9 @@ export const LeadCreate = () => {
                 <input
                   type="email"
                   value={form.normalized_email || ""}
-                  onChange={(e) => setForm({ ...form, normalized_email: e.target.value }) }
+                  onChange={(e) =>
+                    setForm({ ...form, normalized_email: e.target.value })
+                  }
                   placeholder="example@domain.ae"
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   maxLength={100}
@@ -364,10 +431,14 @@ export const LeadCreate = () => {
                 </label>
                 <select
                   value={form.company_id || ""}
-                  onChange={(e) => setForm({ ...form, company_id: e.target.value }) }
+                  onChange={(e) =>
+                    setForm({ ...form, company_id: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="">{translate("crm.lead.select_company")}</option>
+                  <option value="">
+                    {translate("crm.lead.select_company")}
+                  </option>
                   {/* Companies would be fetched from the organizations table */}
                 </select>
               </div>
@@ -381,7 +452,7 @@ export const LeadCreate = () => {
             </label>
             <textarea
               value={form.notes || ""}
-              onChange={(e) => setForm({ ...form, notes: e.target.value }) }
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
               rows={3}
               className="w-full px-3 py-2 rounded-md border text-sm focus:outline-none focus:ring-2 focus:ring-primary resize-y"
               placeholder={translate("crm.lead.notes_placeholder")}
@@ -405,14 +476,12 @@ export const LeadCreate = () => {
           >
             {isLoading ? (
               <span className="spinner spinner-sm mr-1" />
+            ) : duplicateWarning ? (
+              <span className="text-sm text-red-600">
+                {translate("crm.lead.duplicate_warning")}
+              </span>
             ) : (
-              duplicateWarning ? (
-                <span className="text-sm text-red-600">
-                  {translate("crm.lead.duplicate_warning")}
-                </span>
-              ) : (
-                translate("crm.lead.create")
-              )
+              translate("crm.lead.create")
             )}
           </button>
         </CardFooter>

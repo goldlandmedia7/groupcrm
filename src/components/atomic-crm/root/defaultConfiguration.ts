@@ -48,7 +48,10 @@ export const defaultDealPipelineStatuses = ["WON"];
 
 export const defaultDealCategories = [
   { value: "authority-approvals", label: "Authority Approvals (DDA/DM/DCD)" },
-  { value: "architecture-design", label: "Architectural & Structural Drawings" },
+  {
+    value: "architecture-design",
+    label: "Architectural & Structural Drawings",
+  },
   { value: "electrical-mep", label: "Electrical & MEP Load Upgrades" },
   { value: "plumbing-drainage", label: "Plumbing & Drainage Works" },
   { value: "hvac-maintenance", label: "HVAC & Chiller Maintenance" },

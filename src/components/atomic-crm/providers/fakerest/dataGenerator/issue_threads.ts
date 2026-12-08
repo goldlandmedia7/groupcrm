@@ -44,7 +44,10 @@ export function generateIssueThreads(db: any) {
       reporter_id: 1,
       status,
       resolved_by: status === "resolved" ? 1 : null,
-      resolved_at: status === "resolved" ? new Date(Date.now() - 30 * 86400000).toISOString() : null,
+      resolved_at:
+        status === "resolved"
+          ? new Date(Date.now() - 30 * 86400000).toISOString()
+          : null,
       open_count: openCount,
       created_at: new Date().toISOString(),
     });

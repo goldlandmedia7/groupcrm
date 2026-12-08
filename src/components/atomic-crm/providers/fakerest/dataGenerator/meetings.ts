@@ -6,10 +6,18 @@ export const generateMeetings = (_db: Db): Meeting[] => {
   const pastTime = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
   const liveStartTime = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
   const liveEndTime = new Date(now.getTime() + 45 * 60 * 1000).toISOString();
-  const upcomingToday = new Date(now.getTime() + 2 * 60 * 60 * 1000).toISOString();
-  const upcomingTodayEnd = new Date(now.getTime() + 3 * 60 * 60 * 1000).toISOString();
-  const upcomingTomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
-  const upcomingTomorrowEnd = new Date(now.getTime() + 25 * 60 * 60 * 1000).toISOString();
+  const upcomingToday = new Date(
+    now.getTime() + 2 * 60 * 60 * 1000,
+  ).toISOString();
+  const upcomingTodayEnd = new Date(
+    now.getTime() + 3 * 60 * 60 * 1000,
+  ).toISOString();
+  const upcomingTomorrow = new Date(
+    now.getTime() + 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const upcomingTomorrowEnd = new Date(
+    now.getTime() + 25 * 60 * 60 * 1000,
+  ).toISOString();
 
   return [
     {
@@ -17,7 +25,8 @@ export const generateMeetings = (_db: Db): Meeting[] => {
       title: "Authority Review & CED Submission Alignment",
       tenant_id: 1, // Goldland
       kind: "instant",
-      agenda: "Review DDA architectural feedback for Business Bay commercial tower floors 14-16 before 3 PM resubmission.",
+      agenda:
+        "Review DDA architectural feedback for Business Bay commercial tower floors 14-16 before 3 PM resubmission.",
       host_id: 0, // Navas
       project_id: 2,
       scheduled_start: liveStartTime,
@@ -63,8 +72,10 @@ export const generateMeetings = (_db: Db): Meeting[] => {
       outcomes: [
         {
           id: "o-1",
-          decision: "Approved modification of MEP riser drawings to match revised DDA riser shaft specs.",
-          action_item: "Update CAD drawings sheet A-104 and upload to folder by 2:30 PM",
+          decision:
+            "Approved modification of MEP riser drawings to match revised DDA riser shaft specs.",
+          action_item:
+            "Update CAD drawings sheet A-104 and upload to folder by 2:30 PM",
           assignee: "Navas",
         },
       ],
@@ -76,7 +87,8 @@ export const generateMeetings = (_db: Db): Meeting[] => {
       title: "MEP Load Enhancement & DEWA Substation Review",
       tenant_id: 2, // Abbadi Tech
       kind: "scheduled",
-      agenda: "Review 350kW DEWA substation upgrade schematics and cable routing for Emirates Hills villa compound.",
+      agenda:
+        "Review 350kW DEWA substation upgrade schematics and cable routing for Emirates Hills villa compound.",
       host_id: 2, // Junaid
       project_id: 4,
       scheduled_start: upcomingToday,
@@ -113,7 +125,8 @@ export const generateMeetings = (_db: Db): Meeting[] => {
       title: "Turnkey Penthouse 3D Concept & Material Sign-off",
       tenant_id: 3, // Casavera
       kind: "scheduled",
-      agenda: "Presentation of Italian marble samples, bespoke walnut joinery 3D render, and lighting mockups to client.",
+      agenda:
+        "Presentation of Italian marble samples, bespoke walnut joinery 3D render, and lighting mockups to client.",
       host_id: 1, // Abrar
       project_id: 6,
       lead_id: 14,
@@ -152,7 +165,8 @@ export const generateMeetings = (_db: Db): Meeting[] => {
       title: "Dubai Municipality Structural Modification Walkthrough",
       tenant_id: 1, // Goldland
       kind: "scheduled",
-      agenda: "Walkthrough of Al Quoz warehouse mezzanine alteration inspection notes with civil defense officer.",
+      agenda:
+        "Walkthrough of Al Quoz warehouse mezzanine alteration inspection notes with civil defense officer.",
       host_id: 4, // Arshad
       project_id: 1,
       scheduled_start: pastTime,

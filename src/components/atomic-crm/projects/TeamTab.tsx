@@ -10,7 +10,13 @@ import {
   Plus,
   Star,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddTeamMemberModal } from "./AddTeamMemberModal";
@@ -28,7 +34,9 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
 
   const members = project.team_members || [];
 
-  const handleAddMember = async (newMemberData: Omit<ProjectTeamMember, "id">) => {
+  const handleAddMember = async (
+    newMemberData: Omit<ProjectTeamMember, "id">,
+  ) => {
     const newMember: ProjectTeamMember = {
       ...newMemberData,
       id: `tm-${Date.now()}`,
@@ -47,7 +55,7 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
           },
           previousData: project,
         },
-        { mutationMode: "optimistic" }
+        { mutationMode: "optimistic" },
       );
       notify("Team member added to project", { type: "success" });
       onRefresh();
@@ -71,7 +79,8 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
             Project Operational Roster & Key Stakeholders
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Internal engineers, architects, client representatives, and trade subcontractors.
+            Internal engineers, architects, client representatives, and trade
+            subcontractors.
           </p>
         </div>
 
@@ -92,7 +101,8 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
             <User className="w-8 h-8 text-muted-foreground mx-auto" />
             <p className="text-sm font-semibold">No team members assigned</p>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              Assign project directors, site engineers, and client representatives to coordinate site delivery.
+              Assign project directors, site engineers, and client
+              representatives to coordinate site delivery.
             </p>
             <Button
               size="sm"
@@ -127,7 +137,9 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
                       </div>
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <CardTitle className="text-sm font-bold">{member.name}</CardTitle>
+                          <CardTitle className="text-sm font-bold">
+                            {member.name}
+                          </CardTitle>
                           {member.is_primary_contact && (
                             <span title="Primary Contact">
                               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
@@ -156,7 +168,9 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
                 <CardContent className="space-y-3 text-xs">
                   <div className="flex items-center gap-1.5 text-muted-foreground">
                     <Building className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate font-medium text-foreground">{member.company}</span>
+                    <span className="truncate font-medium text-foreground">
+                      {member.company}
+                    </span>
                   </div>
 
                   {member.phone && (
@@ -178,7 +192,7 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
                     {member.phone && (
                       <a
                         href={`https://wa.me/${cleanPhone}?text=${encodeURIComponent(
-                          `Hi ${member.name}, Regarding Project ${project.reference_no} (${project.name})...`
+                          `Hi ${member.name}, Regarding Project ${project.reference_no} (${project.name})...`,
                         )}`}
                         target="_blank"
                         rel="noreferrer"
@@ -202,7 +216,7 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
                     {member.email && (
                       <a
                         href={`mailto:${member.email}?subject=${encodeURIComponent(
-                          `Project ${project.reference_no} Coordination`
+                          `Project ${project.reference_no} Coordination`,
                         )}`}
                         className="inline-flex items-center justify-center p-1.5 rounded-lg bg-muted hover:bg-muted/80 text-foreground transition-colors"
                         title="Send Email"

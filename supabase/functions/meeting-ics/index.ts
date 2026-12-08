@@ -8,7 +8,7 @@ serve(async (req) => {
   if (!meetingId) {
     return new Response(
       JSON.stringify({ error: "meeting_id query parameter required" }),
-      { headers: { "Content-Type": "application/json" }, status: 400 }
+      { headers: { "Content-Type": "application/json" }, status: 400 },
     );
   }
 
@@ -34,11 +34,10 @@ URL;VALUE=URI:https://crm.local/meeting/${meetingId}
 END:VEVENT
 END:VCALENDAR`;
 
-  return new Response(
-    icsContent,
-    { headers: { 
+  return new Response(icsContent, {
+    headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `attachment; filename="meeting-${meetingId}.ics"`
-    } },
-  );
+      "Content-Disposition": `attachment; filename="meeting-${meetingId}.ics"`,
+    },
+  });
 });

@@ -1,10 +1,5 @@
 import { useGetList, useRedirect } from "ra-core";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, Clock, ArrowRight, ShieldAlert } from "lucide-react";
 import type { Deal } from "../types";
@@ -37,8 +32,7 @@ export const UrgentFollowupsWidget = () => {
       }
     }
 
-    const isOverdue =
-      deal.next_followup_at && deal.next_followup_at < todayStr;
+    const isOverdue = deal.next_followup_at && deal.next_followup_at < todayStr;
     return deal.high_risk || isOverdue;
   });
 
@@ -63,7 +57,8 @@ export const UrgentFollowupsWidget = () => {
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-red-500" />
           <CardTitle className="text-sm font-bold text-red-400">
-            Urgent Attention: SLA Overdue & High-Risk Leads ({urgentDeals.length})
+            Urgent Attention: SLA Overdue & High-Risk Leads (
+            {urgentDeals.length})
           </CardTitle>
         </div>
         <button
@@ -106,12 +101,16 @@ export const UrgentFollowupsWidget = () => {
                   </div>
                 </div>
 
-                <p className="text-xs font-semibold line-clamp-1">{deal.name}</p>
+                <p className="text-xs font-semibold line-clamp-1">
+                  {deal.name}
+                </p>
 
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
                   <span>AED {Number(deal.amount || 0).toLocaleString()}</span>
                   <span className="text-[10px]">
-                    {isOverdue ? `Due: ${deal.next_followup_at}` : deal.risk_reason || "Flagged"}
+                    {isOverdue
+                      ? `Due: ${deal.next_followup_at}`
+                      : deal.risk_reason || "Flagged"}
                   </span>
                 </div>
               </div>
@@ -124,4 +123,3 @@ export const UrgentFollowupsWidget = () => {
 };
 
 export default UrgentFollowupsWidget;
-
