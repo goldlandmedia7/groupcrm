@@ -306,20 +306,6 @@ const DesktopAdmin = (
           }
         />
         <Route
-          path="/deals"
-          element={
-            <CanAccess
-              resource="deals"
-              action="list"
-              accessDenied={<AccessDeniedPage />}
-            >
-              <LazyRoute>
-                <DealsPage />
-              </LazyRoute>
-            </CanAccess>
-          }
-        />
-        <Route
           path="/leads"
           element={
             <CanAccess
@@ -570,20 +556,6 @@ const MobileAdmin = (
               >
                 <LazyRoute>
                   <InvoicesPage />
-                </LazyRoute>
-              </CanAccess>
-            }
-          />
-          <Route
-            path="/deals"
-            element={
-              <CanAccess
-                resource="deals"
-                action="list"
-                accessDenied={<AccessDeniedPage />}
-              >
-                <LazyRoute>
-                  <DealsPage />
                 </LazyRoute>
               </CanAccess>
             }
