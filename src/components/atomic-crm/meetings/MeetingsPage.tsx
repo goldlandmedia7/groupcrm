@@ -184,7 +184,7 @@ export const MeetingsPage = () => {
         tenant_id: newTenantId,
         kind: newKind,
         agenda: newAgenda.trim() || undefined,
-        host_id: typeof identity?.id === "number" ? identity.id : 0,
+        host_id: identity?.id ?? undefined,
         scheduled_start: start.toISOString(),
         scheduled_end: end.toISOString(),
         timezone: "Asia/Dubai",

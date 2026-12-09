@@ -21,6 +21,8 @@
     "registry:gen": "node ./scripts/generate-registry.mjs",
     "ghpages:deploy": "node ./scripts/ghpages-deploy.mjs",
     "supabase:remote:init": "node ./scripts/supabase-remote-init.mjs",
+    "seed:demo": "node ./scripts/seed-demo.mjs",
+    "seed:demo:reset": "node ./scripts/seed-demo.mjs --reset",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "prepare": "husky",

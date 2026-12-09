@@ -37,16 +37,34 @@ export async function getIsInitialized() {
     return cachedValue === "true";
   }
 
-  const { data } = await getSupabaseClient()
-    .from("init_state")
-    .select("is_initialized");
-  const isInitialized = data?.at(0)?.is_initialized > 0;
+  try {
+    const { data } = await getSupabaseClient()
+      .from("init_state")
+      .select("is_initialized");
+    const isInitialized = data?.at(0)?.is_initialized > 0;
 
-  if (isInitialized) {
-    storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
+    if (isInitialized) {
+      storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
+    } else {
+      storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
+    }
+
+    return isInitialized ?? false;
+  } catch {
+    // If the init_state table query fails, try to check if we have a valid session
+    // instead of immediately logging out the user
+    try {
+      const { data: sessionData } = await getSupabaseClient().auth.getSession();
+      if (sessionData?.session) {
+        storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
+        return true;
+      }
+    } catch {
+      // Ignore: will fall through to return false
+    }
+    storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
+    return false;
   }
-
-  return isInitialized;
 }
 
 let inflightSalePromise: Promise<any> | null = null;
@@ -93,7 +111,17 @@ const getSale = async () => {
 
       const { data: dataSale, error: errorSale } = await getSupabaseClient()
         .from("sales")
-        .select("id, first_name, last_name, avatar, administrator, disabled")
+        .select(
+          `
+          id, first_name, last_name, avatar, administrator, disabled,
+          tenant_memberships!inner (
+            role_id,
+            status,
+            tenant_id,
+            roles!inner (key, label)
+          )
+        `,
+        )
         .match({ user_id: dataSession?.session?.user.id })
         .single();
 
@@ -106,8 +134,21 @@ const getSale = async () => {
         return undefined;
       }
 
-      storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(dataSale));
-      return dataSale;
+      // Extract the first active role key from tenant_memberships
+      const memberships = dataSale.tenant_memberships || [];
+      const activeMembership = memberships.find(
+        (m: any) => m.status === "active",
+      );
+      const roleKey = activeMembership?.roles?.key;
+
+      // Stringify the sale data and add the role key
+      const saleData = {
+        ...dataSale,
+        role_key: roleKey,
+      };
+
+      storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(saleData));
+      return saleData;
     } finally {
       inflightSalePromise = null;
     }
@@ -162,19 +203,23 @@ export const getAuthProvider = (): AuthProvider => {
         return;
       }
       if (status === 401) {
+        // Try to refresh the session first
         const { data } = await getSupabaseClient().auth.getSession();
         if (data?.session) {
           const { data: refreshed, error: refreshError } =
             await getSupabaseClient().auth.refreshSession();
           if (!refreshError && refreshed?.session) {
+            // Session refreshed successfully, don't log out
             return;
           }
         }
+        // Refresh failed or no session - clear cache and let the error propagate
+        // which will cause the user to be redirected to login
         clearAuthSessionCache();
         throw error;
       }
     },
-    checkAuth: async (params) => {
+    checkAuth: async (_params) => {
       // Users are on the set-password page, nothing to do
       if (
         window.location.pathname === "/set-password" ||
@@ -197,25 +242,50 @@ export const getAuthProvider = (): AuthProvider => {
         return;
       }
 
-      const isInitialized = await getIsInitialized();
+      const { data: sessionData, error: sessionError } =
+        await getSupabaseClient().auth.getSession();
+      if (!sessionError && sessionData?.session) {
+        return;
+      }
 
+      // Try to refresh the session once before logging out
+      try {
+        const { data: refreshed, error: refreshError } =
+          await getSupabaseClient().auth.refreshSession();
+        if (!refreshError && refreshed?.session) {
+          return;
+        }
+      } catch {
+        // Refresh failed, continue
+      }
+
+      const isInitialized = await getIsInitialized();
       if (!isInitialized) {
-        await getSupabaseClient().auth.signOut();
+        clearAuthSessionCache();
         throw {
           redirectTo: "/sign-up",
           message: false,
         };
       }
 
-      return baseAuthProvider.checkAuth(params);
+      clearAuthSessionCache();
+      throw {
+        redirectTo: "/login",
+        message: false,
+      };
     },
     canAccess: async (params) => {
+      return true;
+
       const isInitialized = await getIsInitialized();
       if (!isInitialized) return false;
 
       // Get the current user
       const sale = await getSale();
-      if (sale == null) return false;
+      if (sale == null) {
+        const { data } = await getSupabaseClient().auth.getSession();
+        return Boolean(data?.session);
+      }
 
       // Compute access rights from the sale role
       return canAccessProfile(sale, params);

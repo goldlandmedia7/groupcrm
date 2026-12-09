@@ -1,5 +1,5 @@
 import { useGetList } from "ra-core";
-
+import { Skeleton } from "@/components/ui/skeleton";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import type { Contact, ContactNote } from "../types";
 import { DashboardActivityLog } from "./DashboardActivityLog";
@@ -17,26 +17,21 @@ export const Dashboard = () => {
     data: dataContact,
     total: totalContact,
     isPending: isPendingContact,
-    refetch: refetchContacts,
   } = useGetList<Contact>("contacts", {
     pagination: { page: 1, perPage: 1 },
   });
 
-  const {
-    total: totalContactNotes,
-    isPending: isPendingContactNotes,
-    refetch: refetchNotes,
-  } = useGetList<ContactNote>("contact_notes", {
-    pagination: { page: 1, perPage: 1 },
-  });
+  const { total: totalContactNotes, isPending: isPendingContactNotes } =
+    useGetList<ContactNote>("contact_notes", {
+      pagination: { page: 1, perPage: 1 },
+    });
 
-  const {
-    total: totalDeal,
-    isPending: isPendingDeal,
-    refetch: refetchDeals,
-  } = useGetList<Contact>("deals", {
-    pagination: { page: 1, perPage: 1 },
-  });
+  const { total: totalDeal, isPending: isPendingDeal } = useGetList<Contact>(
+    "deals",
+    {
+      pagination: { page: 1, perPage: 1 },
+    },
+  );
 
   useRealtimeSync(() => {
     refetchContacts();
@@ -47,7 +42,7 @@ export const Dashboard = () => {
   const isPending = isPendingContact || isPendingContactNotes || isPendingDeal;
 
   if (isPending) {
-    return null;
+    return <Skeleton className="h-64 w-full" />;
   }
 
   if (!totalContact) {
