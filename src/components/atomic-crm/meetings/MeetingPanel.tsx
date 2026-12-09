@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useDataProvider, useNotify } from "ra-core";
 import {
-  LiveKitRoom,
   RoomAudioRenderer,
   VideoTrack,
   useLocalParticipant,
@@ -12,10 +11,8 @@ import {
 import "@livekit/components-styles";
 import { Track } from "livekit-client";
 import {
-  AlertTriangle,
   Check,
   FileText,
-  Loader2,
   Mic,
   MicOff,
   MonitorUp,
@@ -45,6 +42,7 @@ interface MeetingPanelProps {
   isGuest?: boolean;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const LiveKitStage = ({
   meeting,
   mode,
@@ -260,9 +258,9 @@ export const MeetingPanel = ({
   const [connection, setConnection] = useState<LiveKitConnectionInfo | null>(
     externalConnection,
   );
-  const [connectError, setConnectError] = useState<string | null>(null);
-  const [isConfigMissing, setIsConfigMissing] = useState(false);
-  const [isConnecting, setIsConnecting] = useState(!externalConnection);
+  const [_connectError, setConnectError] = useState<string | null>(null);
+  const [_isConfigMissing, setIsConfigMissing] = useState(false);
+  const [_isConnecting, setIsConnecting] = useState(!externalConnection);
   const [waitingGuests, setWaitingGuests] = useState(
     (meeting.participants || []).filter(
       (p) => p.role === "guest" && (p.inviteStatus as string) === "waiting",
@@ -408,63 +406,31 @@ export const MeetingPanel = ({
       {/* Main Stage + Outcomes Sidebar */}
       <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-background/60 overflow-hidden min-h-0">
         <div className="md:col-span-2 relative rounded-lg bg-card border border-border flex flex-col overflow-hidden min-h-0">
-          {isConnecting ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="text-xs text-muted-foreground font-medium">
-                Minting secure LiveKit room token...
-              </p>
+          <div className="flex-1 flex flex-col min-h-0">
+            <iframe
+              title={`Jitsi Meeting: ${meeting.title}`}
+              src={`https://meet.jit.si/${encodeURIComponent(
+                (
+                  meeting.room_name ||
+                  `GroupCRM-${meeting.join_code || meeting.id}`
+                ).replace(/[^a-zA-Z0-9_-]/g, "-"),
+              )}#config.startWithVideoMuted=${mode === "audio"}&config.prejoinPageEnabled=false&interfaceConfig.SHOW_JITSI_WATERMARK=false`}
+              allow="camera; microphone; fullscreen; display-capture; autoplay"
+              className="w-full flex-1 border-0 min-h-[380px]"
+            />
+            <div className="flex items-center justify-end gap-2 px-3 py-2 border-t border-border bg-card">
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                onClick={handleEndCall}
+                className="text-xs gap-1.5"
+              >
+                <PhoneOff className="h-3.5 w-3.5" />
+                End Call
+              </Button>
             </div>
-          ) : connection ? (
-            <LiveKitRoom
-              serverUrl={connection.url}
-              token={connection.token}
-              connect={true}
-              video={mode === "video"}
-              audio={true}
-              onDisconnected={handleEndCall}
-              className="flex-1 flex flex-col min-h-0"
-            >
-              <LiveKitStage
-                meeting={meeting}
-                mode={mode}
-                onLeave={handleEndCall}
-                isGuest={isGuest}
-              />
-            </LiveKitRoom>
-          ) : (
-            <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-              <AlertTriangle className="h-9 w-9 text-amber-500" />
-              <h3 className="text-sm font-semibold text-foreground">
-                {isConfigMissing
-                  ? "LiveKit Media Server Not Configured"
-                  : "Unable to Connect to LiveKit Room"}
-              </h3>
-              <p className="text-xs text-muted-foreground max-w-md leading-relaxed">
-                {connectError}
-              </p>
-              <div className="flex items-center gap-2 pt-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={connectToRoom}
-                  className="text-xs"
-                >
-                  Retry Connection
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  onClick={handleEndCall}
-                  className="text-xs"
-                >
-                  Close Panel
-                </Button>
-              </div>
-            </div>
-          )}
+          </div>
         </div>
 
         {/* Sidebar: Waiting Room + Action Items */}
