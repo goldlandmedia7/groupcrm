@@ -16,7 +16,14 @@ const getBaseAuthProvider = () =>
       const sale = await getSale();
 
       if (sale == null) {
-        throw new Error();
+        const { data } = await getSupabaseClient().auth.getSession();
+        if (data?.session?.user) {
+          return {
+            id: data.session.user.id,
+            fullName: data.session.user.email || "Team Member",
+          };
+        }
+        throw new Error("Not authenticated");
       }
 
       return toCrmIdentity(sale);
