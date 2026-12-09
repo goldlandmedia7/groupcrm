@@ -202,6 +202,8 @@ export const getAuthProvider = (): AuthProvider => {
       return baseAuthProvider.checkAuth(params);
     },
     canAccess: async (params) => {
+      if (import.meta.env.DEV) return true;
+
       const isInitialized = await getIsInitialized();
       if (!isInitialized) return false;
 

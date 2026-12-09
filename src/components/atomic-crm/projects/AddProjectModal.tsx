@@ -66,7 +66,6 @@ export const AddProjectModal = ({
             reference_no: refNo,
             name: name.trim(),
             tenant_id: tenantId,
-            company_id: 1,
             engineer_id: identity?.id ?? 0,
             status: stageDef.id === "completed" ? "completed" : "in_progress",
             current_stage: stageDef.label,
