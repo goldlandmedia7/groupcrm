@@ -1,0 +1,11 @@
+{
+  "remoteName": "origin",
+  "projects": [
+    {
+      "id": "prj_zBYdn45A5WnnMMGmnk4JRCoxgJ4Y",
+      "name": "groupcrm",
+      "directory": ".",
+      "orgId": "team_NlbjfVgkxsXnIluGrgRz0Rvf"
+    }
+  ]
+}

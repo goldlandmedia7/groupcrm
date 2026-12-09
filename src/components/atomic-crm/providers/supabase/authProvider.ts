@@ -153,6 +153,10 @@ export const getAuthProvider = (): AuthProvider => {
         status,
         message: error?.message,
       });
+      console.warn("[AUTH TRACE] checkError:", {
+        status,
+        message: error?.message,
+      });
       // Never log out on 403 RLS/permission errors for individual resources
       if (status === 403) {
         return;
