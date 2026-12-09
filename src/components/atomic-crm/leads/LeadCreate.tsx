@@ -9,8 +9,9 @@ import {
 } from "@/components/ui/card";
 import { useTenantContext } from "@/hooks/useTenant";
 import { Shield } from "lucide-react";
+import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 
-const supabaseAdmin: any = null;
+const supabase = getSupabaseClient();
 
 interface LeadFormData {
   id?: string;
@@ -67,7 +68,7 @@ export const LeadCreate = () => {
       }
 
       try {
-        const { data, error } = await supabaseAdmin
+        const { data, error } = await supabase
           .from("leads")
           .select(
             "id, normalized_phone, normalized_email, source, company_id, stage",
@@ -108,7 +109,7 @@ export const LeadCreate = () => {
         const matches: any[] = [];
 
         if (form.normalized_phone) {
-          const { data: phoneMatches } = await supabaseAdmin
+          const { data: phoneMatches } = await supabase
             .from("leads")
             .select("*")
             .eq("tenant_id", activeTenantId)
@@ -120,7 +121,7 @@ export const LeadCreate = () => {
         }
 
         if (form.normalized_email) {
-          const { data: emailMatches } = await supabaseAdmin
+          const { data: emailMatches } = await supabase
             .from("leads")
             .select("*")
             .eq("tenant_id", activeTenantId)
@@ -152,7 +153,7 @@ export const LeadCreate = () => {
   // Create lead
   const handleCreate = async (values: any) => {
     try {
-      const { data, error } = await supabaseAdmin.from("leads").insert({
+      const { data, error } = await supabase.from("leads").insert({
         tenant_id: tenant?.id,
         source: values.source,
         service: values.service,
