@@ -234,39 +234,37 @@ export const getAuthProvider = (): AuthProvider => {
         return;
       }
 
-      const isInitialized = await getIsInitialized();
+      const { data: sessionData, error: sessionError } =
+        await getSupabaseClient().auth.getSession();
+      if (!sessionError && sessionData?.session) {
+        return;
+      }
 
+      // Try to refresh the session once before logging out
+      try {
+        const { data: refreshed, error: refreshError } =
+          await getSupabaseClient().auth.refreshSession();
+        if (!refreshError && refreshed?.session) {
+          return;
+        }
+      } catch {
+        // Refresh failed, continue
+      }
+
+      const isInitialized = await getIsInitialized();
       if (!isInitialized) {
         clearAuthSessionCache();
-        await getSupabaseClient().auth.signOut();
         throw {
           redirectTo: "/sign-up",
           message: false,
         };
       }
 
-      const { data: sessionData, error: sessionError } =
-        await getSupabaseClient().auth.getSession();
-      if (sessionError || !sessionData?.session) {
-        // Try to refresh the session once before logging out
-        try {
-          const { data: refreshed, error: refreshError } =
-            await getSupabaseClient().auth.refreshSession();
-          if (!refreshError && refreshed?.session) {
-            // Session refreshed successfully, keep user logged in
-            return;
-          }
-        } catch {
-          // Refresh failed, continue to logout
-        }
-        clearAuthSessionCache();
-        throw {
-          redirectTo: "/login",
-          message: false,
-        };
-      }
-
-      return;
+      clearAuthSessionCache();
+      throw {
+        redirectTo: "/login",
+        message: false,
+      };
     },
     canAccess: async (params) => {
       return true;
