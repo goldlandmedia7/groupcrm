@@ -276,7 +276,18 @@ const DesktopAdmin = (
       </CustomRoutes>
 
       <CustomRoutes>
-        <Route path="/my-day" element={<MyDayPage />} />
+        <Route
+          path="/my-day"
+          element={
+            <CanAccess
+              resource="my-day"
+              action="view"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <MyDayPage />
+            </CanAccess>
+          }
+        />
         <Route
           path="/quotes"
           element={
@@ -364,17 +375,29 @@ const DesktopAdmin = (
         <Route
           path="/feed"
           element={
-            <LazyRoute>
-              <FeedPage />
-            </LazyRoute>
+            <CanAccess
+              resource="feed_posts"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <FeedPage />
+              </LazyRoute>
+            </CanAccess>
           }
         />
         <Route
           path="/messages"
           element={
-            <LazyRoute>
-              <MessengerPage />
-            </LazyRoute>
+            <CanAccess
+              resource="messages"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <MessengerPage />
+              </LazyRoute>
+            </CanAccess>
           }
         />
         <Route
@@ -430,7 +453,18 @@ const DesktopAdmin = (
             </CanAccess>
           }
         />
-        <Route path={ChangelogPage.path} element={<ChangelogPage />} />
+        <Route
+          path={ChangelogPage.path}
+          element={
+            <CanAccess
+              resource="changelog"
+              action="view"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <ChangelogPage />
+            </CanAccess>
+          }
+        />
       </CustomRoutes>
       <Resource name="deals" {...deals} />
       <Resource name="projects" {...projects} />

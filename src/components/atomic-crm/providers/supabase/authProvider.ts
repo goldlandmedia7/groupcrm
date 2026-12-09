@@ -37,16 +37,34 @@ export async function getIsInitialized() {
     return cachedValue === "true";
   }
 
-  const { data } = await getSupabaseClient()
-    .from("init_state")
-    .select("is_initialized");
-  const isInitialized = data?.at(0)?.is_initialized > 0;
+  try {
+    const { data } = await getSupabaseClient()
+      .from("init_state")
+      .select("is_initialized");
+    const isInitialized = data?.at(0)?.is_initialized > 0;
 
-  if (isInitialized) {
-    storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
+    if (isInitialized) {
+      storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
+    } else {
+      storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
+    }
+
+    return isInitialized ?? false;
+  } catch {
+    // If the init_state table query fails, try to check if we have a valid session
+    // instead of immediately logging out the user
+    try {
+      const { data: sessionData } = await getSupabaseClient().auth.getSession();
+      if (sessionData?.session) {
+        storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
+        return true;
+      }
+    } catch {
+      // Ignore: will fall through to return false
+    }
+    storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
+    return false;
   }
-
-  return isInitialized;
 }
 
 let inflightSalePromise: Promise<any> | null = null;
@@ -230,10 +248,16 @@ export const getAuthProvider = (): AuthProvider => {
       const { data: sessionData, error: sessionError } =
         await getSupabaseClient().auth.getSession();
       if (sessionError || !sessionData?.session) {
-        const { data: refreshed, error: refreshError } =
-          await getSupabaseClient().auth.refreshSession();
-        if (!refreshError && refreshed?.session) {
-          return;
+        // Try to refresh the session once before logging out
+        try {
+          const { data: refreshed, error: refreshError } =
+            await getSupabaseClient().auth.refreshSession();
+          if (!refreshError && refreshed?.session) {
+            // Session refreshed successfully, keep user logged in
+            return;
+          }
+        } catch {
+          // Refresh failed, continue to logout
         }
         clearAuthSessionCache();
         throw {
