@@ -5,14 +5,25 @@ let supabaseClient: SupabaseClient | null = null;
 
 export const getSupabaseClient = () => {
   if (!supabaseClient) {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
+    let envTag = import.meta.env.MODE || "dev";
+    try {
+      if (supabaseUrl) {
+        envTag = `${envTag}-${new URL(supabaseUrl).hostname.split(".")[0]}`;
+      }
+    } catch {
+      // Fallback to MODE
+    }
+
     supabaseClient = createClient(
-      import.meta.env.VITE_SUPABASE_URL,
+      supabaseUrl,
       import.meta.env.VITE_SB_PUBLISHABLE_KEY,
       {
         auth: {
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: true,
+          storageKey: `sb-groupcrm-${envTag}-auth-token`,
         },
       },
     );
