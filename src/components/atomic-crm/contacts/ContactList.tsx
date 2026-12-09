@@ -35,32 +35,6 @@ import { InfinitePagination } from "../misc/InfinitePagination";
 import MobileHeader from "../layout/MobileHeader";
 import { MobileContent } from "../layout/MobileContent";
 
-import jsonExport from "jsonexport/dist";
-import { useEffect } from "react";
-import {
-  downloadCSV,
-  InfiniteListBase,
-  useGetIdentity,
-  useListContext,
-  useTranslate,
-  type Exporter,
-} from "ra-core";
-import { Card } from "@/components/ui/card";
-import { ContactEmpty } from "./ContactEmpty";
-import { DataImportButton } from "../dataImport/DataImportButton";
-import {
-  ContactListContent,
-  ContactListContentMobile,
-} from "./ContactListContent";
-import {
-  ContactListFilterSummary,
-  ContactListFilter,
-} from "./ContactListFilter";
-import { TopToolbar } from "../layout/TopToolbar";
-import { InfinitePagination } from "../misc/InfinitePagination";
-import MobileHeader from "../layout/MobileHeader";
-import { MobileContent } from "../layout/MobileContent";
-
 export const ContactList = () => {
   const { identity } = useGetIdentity();
 
