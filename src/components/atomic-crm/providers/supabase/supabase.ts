@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@supabase/supabase-js";
 
-let supabaseClient: SupabaseClient | null = null;
+const globalForSupabase = globalThis as unknown as {
+  __groupCrmSupabaseClient?: SupabaseClient;
+};
 
 export const getSupabaseClient = () => {
-  if (!supabaseClient) {
+  if (!globalForSupabase.__groupCrmSupabaseClient) {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
     let envTag = import.meta.env.MODE || "dev";
     try {
@@ -15,7 +17,7 @@ export const getSupabaseClient = () => {
       // Fallback to MODE
     }
 
-    supabaseClient = createClient(
+    const client = createClient(
       supabaseUrl,
       import.meta.env.VITE_SB_PUBLISHABLE_KEY,
       {
@@ -28,12 +30,14 @@ export const getSupabaseClient = () => {
       },
     );
 
-    supabaseClient.auth.onAuthStateChange((event, session) => {
+    client.auth.onAuthStateChange((event, session) => {
       console.warn("[AUTH TRACE] onAuthStateChange:", event, {
         hasSession: Boolean(session),
         userId: session?.user?.id ?? null,
       });
     });
+
+    globalForSupabase.__groupCrmSupabaseClient = client;
   }
-  return supabaseClient;
+  return globalForSupabase.__groupCrmSupabaseClient;
 };
