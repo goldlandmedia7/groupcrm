@@ -27,6 +27,13 @@ export const getSupabaseClient = () => {
         },
       },
     );
+
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      console.warn("[AUTH TRACE] onAuthStateChange:", event, {
+        hasSession: Boolean(session),
+        userId: session?.user?.id ?? null,
+      });
+    });
   }
   return supabaseClient;
 };
