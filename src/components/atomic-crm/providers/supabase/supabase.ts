@@ -30,13 +30,6 @@ export const getSupabaseClient = () => {
       },
     );
 
-    client.auth.onAuthStateChange((event, session) => {
-      console.warn("[AUTH TRACE] onAuthStateChange:", event, {
-        hasSession: Boolean(session),
-        userId: session?.user?.id ?? null,
-      });
-    });
-
     globalForSupabase.__groupCrmSupabaseClient = client;
   }
   return globalForSupabase.__groupCrmSupabaseClient;

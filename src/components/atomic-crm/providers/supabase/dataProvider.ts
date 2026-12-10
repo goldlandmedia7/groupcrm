@@ -1,15 +1,24 @@
 import { supabaseDataProvider } from "ra-supabase-core";
-import type { RAFile } from "../../types";
+import type { RAFile, SalesFormData } from "../../types";
 import { ATTACHMENTS_BUCKET } from "../commons/attachments";
 import { getSupabaseClient } from "./supabase";
 
-const getBaseDataProvider = () =>
-  supabaseDataProvider({
+const getBaseDataProvider = () => {
+  const baseProvider = supabaseDataProvider({
     instanceUrl: import.meta.env.VITE_SUPABASE_URL,
     apiKey: import.meta.env.VITE_SB_PUBLISHABLE_KEY,
     supabaseClient: getSupabaseClient(),
     sortOrder: "asc,desc.nullslast" as any,
   });
+
+  return {
+    ...baseProvider,
+    salesCreate: async ({ data }: { data: SalesFormData }) => {
+      const result = await processSaleCreate({ data });
+      return baseProvider.create("sales", result);
+    },
+  };
+};
 
 const processCompanyLogo = async (params: any) => {
   const logo = params.data.logo;
@@ -177,6 +186,17 @@ const processFormFile = async (params: any) => {
   };
 };
 
+const processSaleCreate = async (params: any) => {
+  const { password: _password, ...saleData } = params.data;
+  return {
+    ...params,
+    data: {
+      ...params.data,
+      ...saleData,
+    },
+  };
+};
+
 export {
   getBaseDataProvider,
   getBaseFilters,
@@ -186,5 +206,6 @@ export {
   processDealImages,
   processUserAvatar,
   processFormFile,
+  processSaleCreate,
 };
 export const getDataProvider = getBaseDataProvider;

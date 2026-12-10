@@ -8,7 +8,6 @@ import {
   IS_INITIALIZED_CACHE_KEY,
 } from "../commons/authSession";
 import { getSupabaseClient } from "./supabase";
-import { workspaceDomainAllowlist } from "../../login/authConfig";
 
 const getBaseAuthProvider = () =>
   supabaseAuthProvider(getSupabaseClient(), {
@@ -102,22 +101,6 @@ const getSale = async () => {
       // Shouldn't happen after login but just in case
       if (dataSession?.session?.user == null || errorSession) {
         return undefined;
-      }
-
-      // Check that the user's email is in the workspace domain allowlist
-      const userEmail = dataSession.session.user.email;
-      if (userEmail && workspaceDomainAllowlist.length > 0) {
-        const emailDomain = userEmail.split("@")[1]?.toLowerCase();
-        if (!emailDomain || !workspaceDomainAllowlist.includes(emailDomain)) {
-          // User is not in the allowlist, sign them out immediately
-          console.warn("[AUTH TRACE] signOut: domain not in allowlist", {
-            userEmail,
-            workspaceDomainAllowlist,
-          });
-          clearCache();
-          await getSupabaseClient().auth.signOut();
-          throw new Error("Account domain is not authorized");
-        }
       }
 
       const { data: dataSale, error: errorSale } = await getSupabaseClient()
