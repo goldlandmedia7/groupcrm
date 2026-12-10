@@ -32,6 +32,11 @@ export const GuestWaitingRoomPage = () => {
 
   const [meetingId, setMeetingId] = useState<string | null>(null);
   const [meetingTitle, setMeetingTitle] = useState<string>("Client Meeting");
+
+  // Extract tenant ID from joinCode prefix (GL=1, AT=2, CV=3)
+  const tenantIdFromJoinCode = joinCode ? joinCode.split("-")[0] : "";
+  const tenantMap: Record<string, number> = { GL: 1, AT: 2, CV: 3 };
+  const resolvedTenantId = tenantMap[tenantIdFromJoinCode] || 1;
   const [participantId, setParticipantId] = useState<string | null>(null);
   const [connection, setConnection] = useState<LiveKitConnectionInfo | null>(
     null,
@@ -120,7 +125,7 @@ export const GuestWaitingRoomPage = () => {
   if (phase === "admitted" && connection && meetingId) {
     const guestMeeting: Meeting = {
       id: meetingId,
-      tenant_id: 1,
+      tenant_id: resolvedTenantId,
       title: meetingTitle,
       kind: "scheduled",
       host_id: 0,
