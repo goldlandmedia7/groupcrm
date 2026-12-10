@@ -105,18 +105,24 @@ const getSale = async () => {
       }
 
       // Check that the user's email is in the workspace domain allowlist
+      // Allow subdomains (e.g., user@qaconnect.goldlandcontracting.ae matches goldlandcontracting.ae)
       const userEmail = dataSession.session.user.email;
       if (userEmail && workspaceDomainAllowlist.length > 0) {
         const emailDomain = userEmail.split("@")[1]?.toLowerCase();
-        if (!emailDomain || !workspaceDomainAllowlist.includes(emailDomain)) {
-          // User is not in the allowlist, sign them out immediately
-          console.warn("[AUTH TRACE] signOut: domain not in allowlist", {
+        const isAuthorizedDomain = workspaceDomainAllowlist.some(
+          (allowedDomain) =>
+            emailDomain === allowedDomain ||
+            emailDomain.endsWith("." + allowedDomain),
+        );
+        if (!isAuthorizedDomain) {
+          // User is not in the allowlist - clear cache and return undefined
+          // so the fallback identity uses the raw Supabase session
+          console.warn("[AUTH TRACE] domain not in allowlist", {
             userEmail,
             workspaceDomainAllowlist,
           });
           clearCache();
-          await getSupabaseClient().auth.signOut();
-          throw new Error("Account domain is not authorized");
+          return undefined;
         }
       }
 
