@@ -52,7 +52,8 @@ export async function fetchMeetingLiveKitToken(
   fallbackUserName?: string,
 ): Promise<LiveKitConnectionInfo> {
   const roomName = fallbackRoomName || `CRM-ROOM-${meetingId}`;
-  const userName = fallbackUserName || "User";
+  // userName is used for direct minting fallback (preserved for future use)
+  const _userName = fallbackUserName || "User";
 
   // 1. Try Supabase Edge Function if active session exists
   if (isSupabaseBackendAvailable()) {
@@ -71,20 +72,27 @@ export async function fetchMeetingLiveKitToken(
         if (!error && data?.token && data?.url) {
           return data;
         }
+      } else {
+        // No active session - clear stale state and fall through
+        await supabase.auth.signOut();
       }
-    } catch {
-      // Fall through to direct minting
+    } catch (err) {
+      // Auth error or network issue - fall through to direct minting
+      console.warn(
+        "[LIVEKIT] Edge function failed, falling back:",
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
-  // 2. Direct client-side minting strictly for local DEV / 1-Click Demo mode
+  // 2. Direct client-side minting for development/demo mode
   if (import.meta.env.DEV && isLiveKitConfigured()) {
     const { token, expiresAt } = await mintLiveKitJwt({
       apiKey: DEV_LIVEKIT_KEY,
       apiSecret: DEV_LIVEKIT_SECRET,
       room: roomName,
-      identity: `user-${Date.now().toString().slice(-4)}`,
-      name: userName,
+      identity: fallbackUserName || `user-${Date.now().toString().slice(-4)}`,
+      name: fallbackUserName || "User",
       isHost: true,
       ttlSeconds: 3600,
     });
@@ -99,7 +107,9 @@ export async function fetchMeetingLiveKitToken(
   }
 
   throw new LiveKitConfigError(
-    "LiveKit server credentials (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET) are not configured.",
+    "LiveKit server credentials (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET) are not configured. " +
+      "Please configure environment variables for production deployment, " +
+      "or run in development mode with VITE_LIVEKIT_URL/API_KEY/API_SECRET set.",
   );
 }
 
@@ -238,8 +248,12 @@ export async function pollGuestLiveKitToken(
       if (res.ok) {
         return (await res.json()) as GuestTokenPollResponse;
       }
-    } catch {
-      // Fallback below
+    } catch (err) {
+      // Network or auth error - fall through to local fallback
+      console.warn(
+        "[LIVEKIT] Guest token poll failed:",
+        err instanceof Error ? err.message : String(err),
+      );
     }
   }
 
@@ -265,5 +279,9 @@ export async function pollGuestLiveKitToken(
     };
   }
 
-  return { status: "waiting", message: "Waiting for connection" };
+  // Production: return waiting state so the UI can show a meaningful message
+  return {
+    status: "waiting",
+    message: "Unable to poll token - LiveKit not configured",
+  };
 }
