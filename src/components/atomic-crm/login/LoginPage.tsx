@@ -12,6 +12,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Notification } from "@/components/admin/notification";
 import { useConfigurationContext } from "@/components/atomic-crm/root/ConfigurationContext.tsx";
+import { loginSchema } from "./loginSchema";
+
+const connectLogo = `${import.meta.env.BASE_URL}logos/connect-crm-platform-light.png`;
 
 const OPERATING_ENTITIES = [
   {
@@ -41,15 +44,15 @@ export const LoginPage = (props: { redirectTo?: string }) => {
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<{
+    email?: string;
+    password?: string;
+  }>({});
 
   const login = useLogin();
   const notify = useNotify();
 
-  const handleLogin = (credentials: {
-    email?: string;
-    username?: string;
-    password?: string;
-  }) => {
+  const handleLogin = (credentials: { email: string; password: string }) => {
     setLoading(true);
     login(credentials, redirectTo)
       .then(() => {
@@ -71,7 +74,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
   };
 
   return (
-    <div className="min-h-screen flex w-full bg-background text-foreground">
+    <div className="min-h-dvh flex w-full bg-background text-foreground">
       {/* Left Column: Operating Entities Overview (Consistent CRM Theme) */}
       <div className="relative hidden lg:flex lg:w-5/12 flex-col justify-between p-10 bg-secondary border-e border-border">
         <div>
@@ -136,8 +139,13 @@ export const LoginPage = (props: { redirectTo?: string }) => {
       </div>
 
       {/* Right Column: Real-Time Employee Authentication */}
-      <div className="flex-1 flex flex-col justify-center items-center p-6 md:p-10 overflow-y-auto">
+      <div className="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 md:p-10 overflow-y-auto">
         <div className="w-full max-w-md space-y-6">
+          <img
+            src={connectLogo}
+            alt="Connect CRM Platform"
+            className="mx-auto h-28 w-28 sm:h-36 sm:w-36 object-contain rounded-lg"
+          />
           <div className="text-center space-y-1.5">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Employee Sign In
@@ -147,35 +155,77 @@ export const LoginPage = (props: { redirectTo?: string }) => {
             </p>
           </div>
 
-          <div className="w-full bg-card p-6 rounded-lg border border-border space-y-4">
+          <div className="w-full bg-card p-4 sm:p-6 rounded-lg border border-border space-y-4">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleLogin({ email: emailInput, password: passwordInput });
+                const parsed = loginSchema.safeParse({
+                  email: emailInput,
+                  password: passwordInput,
+                });
+                if (!parsed.success) {
+                  setValidationErrors(
+                    parsed.error.issues.reduce<{
+                      email?: string;
+                      password?: string;
+                    }>((errors, issue) => {
+                      const field = issue.path[0];
+                      if (
+                        (field === "email" || field === "password") &&
+                        !errors[field]
+                      ) {
+                        errors[field] = issue.message;
+                      }
+                      return errors;
+                    }, {}),
+                  );
+                  return;
+                }
+                setValidationErrors({});
+                handleLogin(parsed.data);
               }}
               className="space-y-4"
             >
               <div>
-                <label className="block text-xs font-medium text-foreground mb-1.5">
+                <label
+                  htmlFor="work-email"
+                  className="block text-xs font-medium text-foreground mb-1.5"
+                >
                   Work Email
                 </label>
                 <div className="relative">
                   <User className="absolute start-3 top-2.5 w-4 h-4 text-muted-foreground" />
                   <input
                     type="email"
+                    id="work-email"
                     value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
+                    onChange={(e) => {
+                      setEmailInput(e.target.value);
+                      setValidationErrors((errors) => ({
+                        ...errors,
+                        email: undefined,
+                      }));
+                    }}
                     placeholder="name@goldlandcontracting.ae"
                     required
                     autoComplete="email"
                     className="w-full bg-background border border-input focus:border-ring rounded-md ps-9 pe-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors"
+                    aria-invalid={Boolean(validationErrors.email)}
                   />
                 </div>
+                {validationErrors.email && (
+                  <p className="mt-1 text-xs text-destructive" role="alert">
+                    {validationErrors.email}
+                  </p>
+                )}
               </div>
 
               <div>
                 <div className="flex justify-between items-center mb-1.5">
-                  <label className="text-xs font-medium text-foreground">
+                  <label
+                    htmlFor="password"
+                    className="text-xs font-medium text-foreground"
+                  >
                     Password
                   </label>
                   <Link
@@ -191,11 +241,18 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                     id="password"
                     type={showPassword ? "text" : "password"}
                     value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
+                    onChange={(e) => {
+                      setPasswordInput(e.target.value);
+                      setValidationErrors((errors) => ({
+                        ...errors,
+                        password: undefined,
+                      }));
+                    }}
                     placeholder="Enter your password"
                     required
                     autoComplete="current-password"
                     className="w-full bg-background border border-input focus:border-ring rounded-md ps-9 pe-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors"
+                    aria-invalid={Boolean(validationErrors.password)}
                   />
                   {showPassword ? (
                     <button
@@ -217,6 +274,11 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                     </button>
                   )}
                 </div>
+                {validationErrors.password && (
+                  <p className="mt-1 text-xs text-destructive" role="alert">
+                    {validationErrors.password}
+                  </p>
+                )}
               </div>
 
               <Button

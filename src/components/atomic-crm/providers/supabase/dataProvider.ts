@@ -1,5 +1,5 @@
 import { supabaseDataProvider } from "ra-supabase-core";
-import type { RAFile, SalesFormData } from "../../types";
+import type { RAFile, Sale, SalesFormData } from "../../types";
 import { ATTACHMENTS_BUCKET } from "../commons/attachments";
 import { getSupabaseClient } from "./supabase";
 
@@ -13,9 +13,41 @@ const getBaseDataProvider = () => {
 
   return {
     ...baseProvider,
-    salesCreate: async ({ data }: { data: SalesFormData }) => {
-      const result = await processSaleCreate({ data });
-      return baseProvider.create("sales", result);
+    salesCreate: async (data: SalesFormData) => {
+      const { data: result, error } =
+        await getSupabaseClient().functions.invoke<{
+          data: Sale;
+        }>("users", {
+          method: "POST",
+          body: {
+            ...data,
+            role_key: data.role_key || "sales",
+            tenant_id: data.tenant_id || 1,
+          },
+        });
+
+      if (error) {
+        const errorContext = "context" in error ? error.context : undefined;
+        if (errorContext instanceof Response) {
+          const payload: unknown = await errorContext
+            .clone()
+            .json()
+            .catch(() => null);
+          if (
+            payload !== null &&
+            typeof payload === "object" &&
+            "message" in payload &&
+            typeof payload.message === "string"
+          ) {
+            throw new Error(payload.message);
+          }
+        }
+        throw error;
+      }
+      if (!result?.data) {
+        throw new Error("User invitation completed without a user record");
+      }
+      return result.data;
     },
   };
 };
@@ -186,17 +218,6 @@ const processFormFile = async (params: any) => {
   };
 };
 
-const processSaleCreate = async (params: any) => {
-  const { password: _password, ...saleData } = params.data;
-  return {
-    ...params,
-    data: {
-      ...params.data,
-      ...saleData,
-    },
-  };
-};
-
 export {
   getBaseDataProvider,
   getBaseFilters,
@@ -206,6 +227,5 @@ export {
   processDealImages,
   processUserAvatar,
   processFormFile,
-  processSaleCreate,
 };
 export const getDataProvider = getBaseDataProvider;

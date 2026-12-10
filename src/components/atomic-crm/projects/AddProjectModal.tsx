@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
+import { projectFormSchema, type ProjectFormValues } from "./projectFormSchema";
 import type { Project } from "../types";
 
 interface AddProjectModalProps {
@@ -35,6 +36,9 @@ export const AddProjectModal = ({
     return d.toISOString().split("T")[0];
   });
   const [scopeSummary, setScopeSummary] = useState("");
+  const [validationErrors, setValidationErrors] = useState<
+    Partial<Record<keyof ProjectFormValues, string>>
+  >({});
 
   useModalShortcuts({ isOpen, onClose });
 
@@ -45,7 +49,38 @@ export const AddProjectModal = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const parsed = projectFormSchema.safeParse({
+      name,
+      tenantId,
+      stageId,
+      contractValue,
+      targetDate,
+      siteLocation,
+      scopeSummary,
+    });
+    if (!parsed.success) {
+      setValidationErrors(
+        parsed.error.issues.reduce<
+          Partial<Record<keyof ProjectFormValues, string>>
+        >((errors, issue) => {
+          const field = issue.path[0];
+          if (
+            field === "name" ||
+            field === "tenantId" ||
+            field === "stageId" ||
+            field === "contractValue" ||
+            field === "targetDate" ||
+            field === "siteLocation" ||
+            field === "scopeSummary"
+          ) {
+            if (!errors[field]) errors[field] = issue.message;
+          }
+          return errors;
+        }, {}),
+      );
+      return;
+    }
+    setValidationErrors({});
 
     const refNo = `${prefix}-PRJ-${new Date().getFullYear()}-${String(
       Math.floor(100 + Math.random() * 900),
@@ -70,12 +105,12 @@ export const AddProjectModal = ({
             status: stageDef.id === "completed" ? "completed" : "in_progress",
             current_stage: stageDef.label,
             progress_percent: stageDef.progressPercent,
-            contract_value: Number(contractValue) || 0,
+            contract_value: parsed.data.contractValue,
             start_date: new Date().toISOString().split("T")[0],
-            target_completion_date: targetDate,
-            site_location: siteLocation.trim() || "Dubai, UAE",
+            target_completion_date: parsed.data.targetDate,
+            site_location: parsed.data.siteLocation || "Dubai, UAE",
             scope_summary:
-              scopeSummary.trim() ||
+              parsed.data.scopeSummary ||
               "Project delivery and authority approvals.",
             milestones,
             daily_logs: [],
@@ -95,13 +130,15 @@ export const AddProjectModal = ({
             onCreated?.();
             onClose();
           },
-          onError: () => {
-            notify("Failed to create project", { type: "error" });
-          },
         },
       );
-    } catch {
-      // handled in onError
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? `Failed to create project: ${error.message}`
+          : "Failed to create project",
+        { type: "error" },
+      );
     }
   };
 
@@ -112,7 +149,7 @@ export const AddProjectModal = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg rounded-xl border border-border bg-card text-card-foreground shadow-xl overflow-hidden">
+      <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card text-card-foreground shadow-xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-primary" />
@@ -128,7 +165,12 @@ export const AddProjectModal = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
+          {Object.keys(validationErrors).length > 0 && (
+            <p className="text-xs text-destructive" role="alert">
+              Review the highlighted fields before creating the project.
+            </p>
+          )}
           <div>
             <label className="block text-xs font-medium text-foreground mb-1">
               Project Name *
@@ -137,10 +179,22 @@ export const AddProjectModal = ({
               type="text"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setValidationErrors((errors) => ({
+                  ...errors,
+                  name: undefined,
+                }));
+              }}
               placeholder="e.g. Business Bay Office Fit-Out & DEWA Approval"
               className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              aria-invalid={Boolean(validationErrors.name)}
             />
+            {validationErrors.name && (
+              <p className="mt-1 text-xs text-destructive" role="alert">
+                {validationErrors.name}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -186,10 +240,22 @@ export const AddProjectModal = ({
                 type="number"
                 min="0"
                 value={contractValue}
-                onChange={(e) => setContractValue(e.target.value)}
+                onChange={(e) => {
+                  setContractValue(e.target.value);
+                  setValidationErrors((errors) => ({
+                    ...errors,
+                    contractValue: undefined,
+                  }));
+                }}
                 placeholder="150000"
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                aria-invalid={Boolean(validationErrors.contractValue)}
               />
+              {validationErrors.contractValue && (
+                <p className="mt-1 text-xs text-destructive" role="alert">
+                  {validationErrors.contractValue}
+                </p>
+              )}
             </div>
 
             <div>
@@ -199,9 +265,21 @@ export const AddProjectModal = ({
               <input
                 type="date"
                 value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
+                onChange={(e) => {
+                  setTargetDate(e.target.value);
+                  setValidationErrors((errors) => ({
+                    ...errors,
+                    targetDate: undefined,
+                  }));
+                }}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                aria-invalid={Boolean(validationErrors.targetDate)}
               />
+              {validationErrors.targetDate && (
+                <p className="mt-1 text-xs text-destructive" role="alert">
+                  {validationErrors.targetDate}
+                </p>
+              )}
             </div>
           </div>
 
@@ -212,10 +290,21 @@ export const AddProjectModal = ({
             <input
               type="text"
               value={siteLocation}
-              onChange={(e) => setSiteLocation(e.target.value)}
+              onChange={(e) => {
+                setSiteLocation(e.target.value);
+                setValidationErrors((errors) => ({
+                  ...errors,
+                  siteLocation: undefined,
+                }));
+              }}
               placeholder="e.g. Business Bay, Dubai"
               className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
             />
+            {validationErrors.siteLocation && (
+              <p className="mt-1 text-xs text-destructive" role="alert">
+                {validationErrors.siteLocation}
+              </p>
+            )}
           </div>
 
           <div>
@@ -225,10 +314,21 @@ export const AddProjectModal = ({
             <textarea
               rows={2}
               value={scopeSummary}
-              onChange={(e) => setScopeSummary(e.target.value)}
+              onChange={(e) => {
+                setScopeSummary(e.target.value);
+                setValidationErrors((errors) => ({
+                  ...errors,
+                  scopeSummary: undefined,
+                }));
+              }}
               placeholder="Authority approvals, MEP execution, or fit-out deliverables..."
               className="w-full rounded-md border border-input bg-background p-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
             />
+            {validationErrors.scopeSummary && (
+              <p className="mt-1 text-xs text-destructive" role="alert">
+                {validationErrors.scopeSummary}
+              </p>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-border">
