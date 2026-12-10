@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useLogin, useNotify } from "ra-core";
 import { Link } from "react-router";
-import { ShieldCheck, User, Lock, CheckCircle2 } from "lucide-react";
+import {
+  ShieldCheck,
+  User,
+  Lock,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notification } from "@/components/admin/notification";
 import { useConfigurationContext } from "@/components/atomic-crm/root/ConfigurationContext.tsx";
@@ -33,6 +40,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
   const [loading, setLoading] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const login = useLogin();
   const notify = useNotify();
@@ -56,6 +64,10 @@ export const LoginPage = (props: { redirectTo?: string }) => {
             : "Invalid credentials. Please try again.";
         notify(msg, { type: "error" });
       });
+  };
+
+  const togglePasswordVisibility = () => {
+    setShowPassword((prev) => !prev);
   };
 
   return (
@@ -176,7 +188,8 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                 <div className="relative">
                   <Lock className="absolute start-3 top-2.5 w-4 h-4 text-muted-foreground" />
                   <input
-                    type="password"
+                    id="password"
+                    type={showPassword ? "text" : "password"}
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
                     placeholder="Enter your password"
@@ -184,6 +197,25 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                     autoComplete="current-password"
                     className="w-full bg-background border border-input focus:border-ring rounded-md ps-9 pe-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors"
                   />
+                  {showPassword ? (
+                    <button
+                      type="button"
+                      onClick={togglePasswordVisibility}
+                      className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                      aria-label="Hide password"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={togglePasswordVisibility}
+                      className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                      aria-label="Show password"
+                    >
+                      <EyeOff className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
 
