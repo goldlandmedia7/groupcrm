@@ -110,6 +110,10 @@ const getSale = async () => {
         const emailDomain = userEmail.split("@")[1]?.toLowerCase();
         if (!emailDomain || !workspaceDomainAllowlist.includes(emailDomain)) {
           // User is not in the allowlist, sign them out immediately
+          console.warn("[AUTH TRACE] signOut: domain not in allowlist", {
+            userEmail,
+            workspaceDomainAllowlist,
+          });
           clearCache();
           await getSupabaseClient().auth.signOut();
           throw new Error("Account domain is not authorized");
@@ -135,6 +139,9 @@ const getSale = async () => {
       // Reject missing or disabled accounts immediately
       if (dataSale == null || errorSale || dataSale.disabled) {
         if (dataSale?.disabled) {
+          console.warn("[AUTH TRACE] signOut: sale account disabled", {
+            userId: dataSession?.session?.user.id,
+          });
           clearCache();
           await getSupabaseClient().auth.signOut();
         }
