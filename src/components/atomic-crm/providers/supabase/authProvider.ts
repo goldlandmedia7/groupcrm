@@ -8,7 +8,6 @@ import {
   IS_INITIALIZED_CACHE_KEY,
 } from "../commons/authSession";
 import { getSupabaseClient } from "./supabase";
-import { workspaceDomainAllowlist } from "../../login/authConfig";
 
 const getBaseAuthProvider = () =>
   supabaseAuthProvider(getSupabaseClient(), {
@@ -102,28 +101,6 @@ const getSale = async () => {
       // Shouldn't happen after login but just in case
       if (dataSession?.session?.user == null || errorSession) {
         return undefined;
-      }
-
-      // Check that the user's email is in the workspace domain allowlist
-      // Allow subdomains (e.g., user@qaconnect.goldlandcontracting.ae matches goldlandcontracting.ae)
-      const userEmail = dataSession.session.user.email;
-      if (userEmail && workspaceDomainAllowlist.length > 0) {
-        const emailDomain = userEmail.split("@")[1]?.toLowerCase();
-        const isAuthorizedDomain = workspaceDomainAllowlist.some(
-          (allowedDomain) =>
-            emailDomain === allowedDomain ||
-            emailDomain.endsWith("." + allowedDomain),
-        );
-        if (!isAuthorizedDomain) {
-          // User is not in the allowlist - clear cache and return undefined
-          // so the fallback identity uses the raw Supabase session
-          console.warn("[AUTH TRACE] domain not in allowlist", {
-            userEmail,
-            workspaceDomainAllowlist,
-          });
-          clearCache();
-          return undefined;
-        }
       }
 
       const { data: dataSale, error: errorSale } = await getSupabaseClient()

@@ -21,7 +21,6 @@ export type SalesFormData = {
   avatar?: string;
   email: string;
   secondary_emails?: string[];
-  password?: string;
   first_name: string;
   last_name: string;
   administrator: boolean;
@@ -48,6 +47,8 @@ export type Sale = {
    * This is used by the fake rest provider to store the password
    * DO NOT USE this field in your code besides the fake rest provider
    * @deprecated
+   * NOTE: This field is only used by the fakerest auth provider for demo login.
+   * Do not use this field in the Supabase-backed CRM application.
    */
   password?: string;
 
