@@ -1,0 +1,4 @@
+id,first_name,last_name,gender,title,background,avatar,first_seen,last_seen,has_newsletter,status,tags,organization_id,sales_id,linkedin_url,email_jsonb,phone_jsonb
+1,John,Doe,Mr.,CEO,"Founded tech startup in 2010",'{"avatar_url":"https://example.com/avatar.jpg"}',2024-01-15,2025-01-15,true,active,'[1]',1,1,"https://linkedin.com/in/johndoe",'{"work":"john@example.com"}','{"mobile":"555-0101"}')
+2,Jane,Smith,Ms.,CTO,"Leading AI research lab",'{"avatar_url":"https://example.com/avatar2.jpg"}',2024-02-20,2025-02-20,false,active,'[2]',1,2,"https://linkedin.com/in/janesmith",'{"work":"jane@example.com"}','{"mobile":"555-0102"}')
+3,Robert,Johnson,Mr.,Sales Lead,"Enterprise sales specialist",'{"avatar_url":"https://example.com/avatar3.jpg"}',2024-03-10,2025-03-10,true,prospect,'[3]',2,3,"https://linkedin.com/in/robertj",'{"work":"robert@example.com"}','{"mobile":"555-0103"}')

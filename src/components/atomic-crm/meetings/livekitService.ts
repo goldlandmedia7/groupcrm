@@ -52,7 +52,7 @@ export async function fetchMeetingLiveKitToken(
   fallbackUserName?: string,
 ): Promise<LiveKitConnectionInfo> {
   const roomName = fallbackRoomName || `CRM-ROOM-${meetingId}`;
-  const userName = fallbackUserName || "Navas (MD)";
+  const userName = fallbackUserName || "User";
 
   // 1. Try Supabase Edge Function if active session exists
   if (isSupabaseBackendAvailable()) {
