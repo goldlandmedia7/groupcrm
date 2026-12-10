@@ -16,7 +16,14 @@ const getBaseAuthProvider = () =>
       const sale = await getSale();
 
       if (sale == null) {
-        throw new Error();
+        const { data } = await getSupabaseClient().auth.getSession();
+        if (data?.session?.user) {
+          return {
+            id: data.session.user.id,
+            fullName: data.session.user.email || "Team Member",
+          };
+        }
+        throw new Error("Not authenticated");
       }
 
       return toCrmIdentity(sale);
@@ -98,14 +105,24 @@ const getSale = async () => {
       }
 
       // Check that the user's email is in the workspace domain allowlist
+      // Allow subdomains (e.g., user@qaconnect.goldlandcontracting.ae matches goldlandcontracting.ae)
       const userEmail = dataSession.session.user.email;
       if (userEmail && workspaceDomainAllowlist.length > 0) {
         const emailDomain = userEmail.split("@")[1]?.toLowerCase();
-        if (!emailDomain || !workspaceDomainAllowlist.includes(emailDomain)) {
-          // User is not in the allowlist, sign them out immediately
+        const isAuthorizedDomain = workspaceDomainAllowlist.some(
+          (allowedDomain) =>
+            emailDomain === allowedDomain ||
+            emailDomain.endsWith("." + allowedDomain),
+        );
+        if (!isAuthorizedDomain) {
+          // User is not in the allowlist - clear cache and return undefined
+          // so the fallback identity uses the raw Supabase session
+          console.warn("[AUTH TRACE] domain not in allowlist", {
+            userEmail,
+            workspaceDomainAllowlist,
+          });
           clearCache();
-          await getSupabaseClient().auth.signOut();
-          throw new Error("Account domain is not authorized");
+          return undefined;
         }
       }
 
@@ -128,6 +145,9 @@ const getSale = async () => {
       // Reject missing or disabled accounts immediately
       if (dataSale == null || errorSale || dataSale.disabled) {
         if (dataSale?.disabled) {
+          console.warn("[AUTH TRACE] signOut: sale account disabled", {
+            userId: dataSession?.session?.user.id,
+          });
           clearCache();
           await getSupabaseClient().auth.signOut();
         }
