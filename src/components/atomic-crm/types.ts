@@ -25,6 +25,8 @@ export type SalesFormData = {
   last_name: string;
   administrator: boolean;
   disabled: boolean;
+  role_key?: string;
+  tenant_id?: number;
 };
 
 export type Sale = {
@@ -248,10 +250,10 @@ export type Project = {
   reference_no: string;
   tenant_id: number; // 1: Goldland, 2: Abbadi, 3: Casavera
   deal_id?: Identifier;
-  company_id: Identifier;
+  company_id?: Identifier;
   contact_id?: Identifier;
   engineer_id?: Identifier;
-  status: "in_progress" | "on_hold" | "completed" | "delayed";
+  status: "in_progress" | "on_hold" | "completed" | "delayed" | "cancelled";
   current_stage: string;
   progress_percent: number;
   contract_value: number;
@@ -628,6 +630,7 @@ export type ConversationMember = {
 export type Message = {
   id: number;
   conversation_id: number;
+  tenant_id?: number;
   sender_id: Identifier;
   sender_name?: string;
   sender_role?: string;

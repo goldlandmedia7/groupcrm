@@ -1,5 +1,4 @@
 import { getSupabaseClient } from "../providers/supabase/supabase";
-import { mintLiveKitJwt } from "./livekitToken";
 
 export interface LiveKitConnectionInfo {
   url: string;
@@ -16,25 +15,6 @@ export class LiveKitConfigError extends Error {
   }
 }
 
-const DEV_LIVEKIT_URL = import.meta.env.DEV
-  ? import.meta.env.VITE_LIVEKIT_URL || "wss://crm-fm742mor.livekit.cloud"
-  : "";
-const DEV_LIVEKIT_KEY = import.meta.env.DEV
-  ? import.meta.env.VITE_LIVEKIT_API_KEY || ""
-  : "";
-const DEV_LIVEKIT_SECRET = import.meta.env.DEV
-  ? import.meta.env.VITE_LIVEKIT_API_SECRET || ""
-  : "";
-
-export function isLiveKitConfigured(): boolean {
-  return Boolean(
-    import.meta.env.DEV &&
-    DEV_LIVEKIT_URL &&
-    DEV_LIVEKIT_KEY &&
-    DEV_LIVEKIT_SECRET,
-  );
-}
-
 export function isSupabaseBackendAvailable(): boolean {
   return Boolean(
     import.meta.env.VITE_SUPABASE_URL &&
@@ -44,63 +24,47 @@ export function isSupabaseBackendAvailable(): boolean {
 
 /**
  * Requests a short-lived, room-scoped LiveKit JWT for an authenticated CRM user.
- * Supports both production Supabase Edge Function minting and instant dev/1-click login minting.
+ * The room token is minted server-side by the authenticated Supabase Edge Function.
  */
 export async function fetchMeetingLiveKitToken(
   meetingId: string | number,
-  fallbackRoomName?: string,
-  fallbackUserName?: string,
 ): Promise<LiveKitConnectionInfo> {
-  const roomName = fallbackRoomName || `CRM-ROOM-${meetingId}`;
-  const userName = fallbackUserName || "User";
-
-  // 1. Try Supabase Edge Function if active session exists
-  if (isSupabaseBackendAvailable()) {
-    try {
-      const supabase = getSupabaseClient();
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData?.session) {
-        const { data, error } =
-          await supabase.functions.invoke<LiveKitConnectionInfo>(
-            "meeting-token",
-            {
-              method: "POST",
-              body: { meeting_id: String(meetingId) },
-            },
-          );
-        if (!error && data?.token && data?.url) {
-          return data;
-        }
-      }
-    } catch {
-      // Fall through to direct minting
-    }
+  if (!isSupabaseBackendAvailable()) {
+    throw new LiveKitConfigError(
+      "Supabase is not configured. LiveKit room tokens must be issued by the server.",
+    );
   }
 
-  // 2. Direct client-side minting strictly for local DEV / 1-Click Demo mode
-  if (import.meta.env.DEV && isLiveKitConfigured()) {
-    const { token, expiresAt } = await mintLiveKitJwt({
-      apiKey: DEV_LIVEKIT_KEY,
-      apiSecret: DEV_LIVEKIT_SECRET,
-      room: roomName,
-      identity: `user-${Date.now().toString().slice(-4)}`,
-      name: userName,
-      isHost: true,
-      ttlSeconds: 3600,
+  const supabase = getSupabaseClient();
+  const { data: sessionData, error: sessionError } =
+    await supabase.auth.getSession();
+  if (sessionError) {
+    throw new LiveKitConfigError(
+      `Could not verify the current session: ${sessionError.message}`,
+    );
+  }
+  if (!sessionData.session) {
+    throw new LiveKitConfigError(
+      "Sign in before connecting to a LiveKit meeting.",
+    );
+  }
+
+  const { data, error } =
+    await supabase.functions.invoke<LiveKitConnectionInfo>("meeting-token", {
+      method: "POST",
+      body: { meeting_id: String(meetingId) },
     });
-
-    return {
-      url: DEV_LIVEKIT_URL,
-      room: roomName,
-      token,
-      expires_at: expiresAt,
-      meeting_id: meetingId,
-    };
+  if (error) {
+    throw new LiveKitConfigError(
+      `Could not obtain a LiveKit room token: ${error.message}`,
+    );
   }
-
-  throw new LiveKitConfigError(
-    "LiveKit server credentials (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET) are not configured.",
-  );
+  if (!data?.token || !data.url || !data.room) {
+    throw new LiveKitConfigError(
+      "The meeting-token service returned incomplete LiveKit connection details.",
+    );
+  }
+  return data;
 }
 
 /**
@@ -112,22 +76,24 @@ export async function admitOrDeclineGuest(
   action: "admit" | "decline",
 ): Promise<void> {
   if (isSupabaseBackendAvailable()) {
-    try {
-      const supabase = getSupabaseClient();
-      const { error } = await supabase.functions.invoke("meeting-guest-admit", {
-        method: "POST",
-        body: {
-          meeting_id: String(meetingId),
-          ticket,
-          action,
-        },
-      });
-
-      if (!error) return;
-    } catch {
-      // Fall through for local simulation
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.functions.invoke("meeting-guest-admit", {
+      method: "POST",
+      body: {
+        meeting_id: String(meetingId),
+        ticket,
+        action,
+      },
+    });
+    if (error) {
+      throw error;
     }
+    return;
   }
+
+  throw new LiveKitConfigError(
+    "Supabase is not configured. Guest access cannot be updated.",
+  );
 }
 
 export interface GuestRequestResponse {
@@ -149,49 +115,33 @@ export async function submitGuestJoinRequest(params: {
   guestName: string;
   guestEmail?: string;
 }): Promise<GuestRequestResponse> {
-  if (isSupabaseBackendAvailable()) {
-    try {
-      const baseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const anonKey = import.meta.env.VITE_SB_PUBLISHABLE_KEY;
-
-      const res = await fetch(`${baseUrl}/functions/v1/meeting-guest-request`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: anonKey,
-        },
-        body: JSON.stringify({
-          join_code: params.joinCode,
-          meeting_id: params.meetingId,
-          guest_name: params.guestName,
-          guest_email: params.guestEmail,
-        }),
-      });
-
-      if (res.ok) {
-        const payload = await res.json();
-        return payload as GuestRequestResponse;
-      }
-    } catch {
-      // Fallback below
-    }
+  if (!isSupabaseBackendAvailable()) {
+    throw new LiveKitConfigError(
+      "Supabase is not configured. Meeting guests cannot be admitted.",
+    );
   }
 
-  // Local fallback for demo / dev mode:
-  const meetingId = params.meetingId || "dev-meeting";
-  const participantId = `guest-${Date.now()}`;
-  const room = params.joinCode
-    ? `GL-ROOM-${params.joinCode}`
-    : `CRM-ROOM-${meetingId}`;
-  return {
-    meeting_id: meetingId,
-    meeting_title: "Client Collaboration Meeting",
-    participant_id: participantId,
-    ticket: participantId,
-    status: "admitted",
-    message: "Admitted to meeting",
-    room,
-  };
+  const baseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const anonKey = import.meta.env.VITE_SB_PUBLISHABLE_KEY;
+  const res = await fetch(`${baseUrl}/functions/v1/meeting-guest-request`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: anonKey,
+    },
+    body: JSON.stringify({
+      join_code: params.joinCode,
+      meeting_id: params.meetingId,
+      guest_name: params.guestName,
+      guest_email: params.guestEmail,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Guest request failed (${res.status}): ${await res.text()}`,
+    );
+  }
+  return (await res.json()) as GuestRequestResponse;
 }
 
 export interface GuestTokenPollResponse {
@@ -209,61 +159,36 @@ export interface GuestTokenPollResponse {
 export async function pollGuestLiveKitToken(
   meetingId: string,
   participantId: string,
-  fallbackRoom?: string,
-  guestName = "Guest",
 ): Promise<GuestTokenPollResponse> {
-  if (isSupabaseBackendAvailable()) {
-    try {
-      const baseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const anonKey = import.meta.env.VITE_SB_PUBLISHABLE_KEY;
-
-      const res = await fetch(`${baseUrl}/functions/v1/meeting-guest-token`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: anonKey,
-        },
-        body: JSON.stringify({
-          meeting_id: meetingId,
-          participant_id: participantId,
-        }),
-      });
-
-      if (res.status === 202) {
-        return { status: "waiting", message: "Waiting for host admission" };
-      }
-      if (res.status === 403) {
-        return { status: "declined", message: "Host declined admission" };
-      }
-      if (res.ok) {
-        return (await res.json()) as GuestTokenPollResponse;
-      }
-    } catch {
-      // Fallback below
-    }
+  if (!isSupabaseBackendAvailable()) {
+    throw new LiveKitConfigError(
+      "Supabase is not configured. Guest access cannot be checked.",
+    );
   }
 
-  // Local fallback strictly in DEV mode with configured LiveKit
-  if (import.meta.env.DEV && isLiveKitConfigured()) {
-    const room = fallbackRoom || `CRM-ROOM-${meetingId}`;
-    const { token, expiresAt } = await mintLiveKitJwt({
-      apiKey: DEV_LIVEKIT_KEY,
-      apiSecret: DEV_LIVEKIT_SECRET,
-      room,
-      identity: `guest:${participantId}`,
-      name: `${guestName} (Guest)`,
-      isHost: false,
-      ttlSeconds: 3600,
-    });
-
-    return {
-      status: "admitted",
-      url: DEV_LIVEKIT_URL,
-      room,
-      token,
-      expires_at: expiresAt,
-    };
+  const baseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const anonKey = import.meta.env.VITE_SB_PUBLISHABLE_KEY;
+  const res = await fetch(`${baseUrl}/functions/v1/meeting-guest-token`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: anonKey,
+    },
+    body: JSON.stringify({
+      meeting_id: meetingId,
+      participant_id: participantId,
+    }),
+  });
+  if (res.status === 202) {
+    return { status: "waiting", message: "Waiting for host admission" };
   }
-
-  return { status: "waiting", message: "Waiting for connection" };
+  if (res.status === 403) {
+    return { status: "declined", message: "Host declined admission" };
+  }
+  if (!res.ok) {
+    throw new Error(
+      `Guest token request failed (${res.status}): ${await res.text()}`,
+    );
+  }
+  return (await res.json()) as GuestTokenPollResponse;
 }

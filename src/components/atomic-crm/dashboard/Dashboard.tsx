@@ -17,21 +17,26 @@ export const Dashboard = () => {
     data: dataContact,
     total: totalContact,
     isPending: isPendingContact,
+    refetch: refetchContacts,
   } = useGetList<Contact>("contacts", {
     pagination: { page: 1, perPage: 1 },
   });
 
-  const { total: totalContactNotes, isPending: isPendingContactNotes } =
-    useGetList<ContactNote>("contact_notes", {
-      pagination: { page: 1, perPage: 1 },
-    });
+  const {
+    total: totalContactNotes,
+    isPending: isPendingContactNotes,
+    refetch: refetchNotes,
+  } = useGetList<ContactNote>("contact_notes", {
+    pagination: { page: 1, perPage: 1 },
+  });
 
-  const { total: totalDeal, isPending: isPendingDeal } = useGetList<Contact>(
-    "deals",
-    {
-      pagination: { page: 1, perPage: 1 },
-    },
-  );
+  const {
+    total: totalDeal,
+    isPending: isPendingDeal,
+    refetch: refetchDeals,
+  } = useGetList<Contact>("deals", {
+    pagination: { page: 1, perPage: 1 },
+  });
 
   useRealtimeSync(() => {
     refetchContacts();
