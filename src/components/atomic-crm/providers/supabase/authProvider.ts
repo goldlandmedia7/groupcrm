@@ -19,6 +19,7 @@ const getBaseAuthProvider = () =>
         if (data?.session?.user) {
           return {
             id: data.session.user.id,
+            user_id: data.session.user.id,
             fullName: data.session.user.email || "Team Member",
           };
         }

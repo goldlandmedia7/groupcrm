@@ -185,6 +185,7 @@ export function canAccessProfile<
  */
 export function toCrmIdentity(sale: {
   id: string | number;
+  user_id?: string;
   first_name: string;
   last_name: string;
   avatar?: { src?: string } | null;
@@ -197,6 +198,10 @@ export function toCrmIdentity(sale: {
 }) {
   return {
     id: sale.id,
+    // Keep the auth.users UUID distinct from the sales profile's numeric ID.
+    // Database ownership columns (for example messages.sender_id) reference
+    // auth.users, while CRM routes and records use sales.id.
+    user_id: sale.user_id,
     fullName: `${sale.first_name} ${sale.last_name}`,
     avatar: sale.avatar?.src,
     email: sale.email,

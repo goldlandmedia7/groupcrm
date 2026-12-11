@@ -103,7 +103,7 @@ export const MeetingsPage = () => {
       if (m.status !== "ended" && m.status !== "cancelled" && startTime >= now)
         return false;
     } else if (activeTab === "mine") {
-      const myId = identity?.id;
+      const myId = (identity as any)?.user_id ?? identity?.id;
       const myName = identity?.fullName;
       const isHost = myId !== undefined && String(m.host_id) === String(myId);
       const isCreator = Boolean(myName && m.created_by === myName);
@@ -184,7 +184,7 @@ export const MeetingsPage = () => {
         tenant_id: newTenantId,
         kind: newKind,
         agenda: newAgenda.trim() || undefined,
-        host_id: identity?.id ?? undefined,
+        host_id: (identity as any)?.user_id ?? identity?.id ?? undefined,
         scheduled_start: start.toISOString(),
         scheduled_end: end.toISOString(),
         timezone: "Asia/Dubai",
