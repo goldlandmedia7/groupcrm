@@ -12,6 +12,7 @@ const mockSupabaseClient = vi.hoisted(() => ({
     refreshSession: vi.fn(),
     signOut: vi.fn(),
   },
+  rpc: vi.fn(),
 }));
 
 vi.mock("./supabase", () => ({
@@ -145,6 +146,56 @@ describe("Auth Provider Fixes", () => {
     await expect(
       authProvider.canAccess?.({ resource: "sales", action: "list" }),
     ).resolves.toBe(false);
+  });
+
+  it("uses the database permission decision for CRM route access", async () => {
+    const authProvider = getAuthProvider();
+    mockSupabaseClient.auth.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: "user-1" } } },
+      error: null,
+    });
+    mockSupabaseClient.from.mockImplementation((table: string) => {
+      if (table === "sales") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: {
+                  id: 17,
+                  user_id: "user-1",
+                  first_name: "A",
+                  last_name: "B",
+                  disabled: false,
+                  status: "active",
+                },
+                error: null,
+              }),
+            })),
+          })),
+        };
+      }
+      if (table === "tenant_memberships") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn().mockResolvedValue({
+              data: [{ tenant_id: 2, status: "active", is_default: true }],
+              error: null,
+            }),
+          })),
+        };
+      }
+      return { select: vi.fn() };
+    });
+    mockSupabaseClient.rpc.mockResolvedValueOnce({ data: true, error: null });
+
+    await expect(
+      authProvider.canAccess?.({ resource: "projects", action: "edit" }),
+    ).resolves.toBe(true);
+    expect(mockSupabaseClient.rpc).toHaveBeenCalledWith("crm_has_permission", {
+      _user_id: "user-1",
+      _permission_key: "projects.edit",
+      _tenant_id: 2,
+    });
   });
 
   describe("getIsInitialized", () => {

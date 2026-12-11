@@ -1,0 +1,82 @@
+import { z } from "zod";
+
+const tenantIdSchema = z.coerce.number().int().min(1).max(3);
+const permissionKeySchema = z
+  .string()
+  .regex(
+    /^[a-z][a-z0-9_-]*\.(list|show|view|create|edit|delete|export|manage)$/,
+  );
+
+export const accessRolePermissionSchema = z.object({
+  permission_key: permissionKeySchema,
+  allowed: z.boolean(),
+  data_scope: z.enum(["tenant", "group"]),
+});
+
+export const accessRoleSchema = z.object({
+  role_id: z.coerce.number().int().positive().optional(),
+  role_key: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z][a-z0-9_]{1,39}$/),
+  label: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(500).default(""),
+  tenant_id: tenantIdSchema.nullable(),
+  permissions: z.array(accessRolePermissionSchema).max(300),
+});
+
+export const userAccessAssignmentSchema = z
+  .object({
+    user_id: z.string().uuid(),
+    access_role_id: z.coerce.number().int().positive(),
+    tenant_ids: z
+      .array(tenantIdSchema)
+      .min(1)
+      .max(3)
+      .refine((ids) => new Set(ids).size === ids.length),
+    default_tenant_id: tenantIdSchema,
+  })
+  .refine((value) => value.tenant_ids.includes(value.default_tenant_id), {
+    message: "The default company must be one of the assigned companies",
+    path: ["default_tenant_id"],
+  });
+
+export const inviteUserAccessSchema = z.object({
+  first_name: z.string().trim().min(1, "First name is required").max(100),
+  last_name: z.string().trim().min(1, "Last name is required").max(100),
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid email address")
+    .transform((email) => email.toLowerCase()),
+  phone: z.string().trim().max(40).optional().or(z.literal("")),
+  employee_code: z.string().trim().max(40).optional().or(z.literal("")),
+  designation: z.string().trim().max(100).optional().or(z.literal("")),
+  department: z.string().trim().max(100).optional().or(z.literal("")),
+  access_role_id: z.coerce.number().int().positive(),
+  tenant_ids: z
+    .array(tenantIdSchema)
+    .min(1, "Assign at least one operating company")
+    .max(3)
+    .refine((tenantIds) => new Set(tenantIds).size === tenantIds.length, {
+      message: "Operating companies must be unique",
+    }),
+});
+
+export const userAccessOverrideSchema = z.object({
+  user_id: z.string().uuid(),
+  tenant_id: tenantIdSchema.nullable().optional(),
+  permission_key: permissionKeySchema,
+  effect: z.enum(["allow", "deny"]),
+  data_scope: z.enum(["tenant", "group"]),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Enter a reason (at least 5 characters)")
+    .max(500),
+  expires_at: z.string().datetime().nullable().optional(),
+});
+
+export type InviteUserAccessInput = z.infer<typeof inviteUserAccessSchema>;
+export type UserAccessOverrideInput = z.infer<typeof userAccessOverrideSchema>;

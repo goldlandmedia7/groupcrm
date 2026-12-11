@@ -99,6 +99,7 @@ import { ContactShow } from "../contacts/ContactShow.tsx";
 import { CompanyShow } from "../companies/CompanyShow.tsx";
 import { NoteShowPage } from "../notes/NoteShowPage.tsx";
 import meetings from "../meetings";
+import { UserAccessPage } from "../access/UserAccessPage";
 const GuestWaitingRoomPage = lazy(() =>
   import("../meetings/GuestWaitingRoomPage").then((m) => ({
     default: m.GuestWaitingRoomPage,
@@ -276,6 +277,18 @@ const DesktopAdmin = (
       </CustomRoutes>
 
       <CustomRoutes>
+        <Route
+          path="/users-access"
+          element={
+            <CanAccess
+              resource="users"
+              action="manage"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <UserAccessPage />
+            </CanAccess>
+          }
+        />
         <Route
           path="/my-day"
           element={
@@ -509,6 +522,18 @@ const MobileAdmin = (
           />
         </CustomRoutes>
         <CustomRoutes>
+          <Route
+            path="/users-access"
+            element={
+              <CanAccess
+                resource="users"
+                action="manage"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <UserAccessPage />
+              </CanAccess>
+            }
+          />
           <Route path="/my-day" element={<MyDayPage />} />
           <Route
             path="/quotes"

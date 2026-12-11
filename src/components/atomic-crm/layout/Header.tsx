@@ -259,7 +259,7 @@ const Header = () => {
                 <CompanySwitcher />
                 <UserMenu>
                   <ProfileMenu />
-                  <CanAccess resource="sales" action="list">
+                  <CanAccess resource="users" action="manage">
                     <UsersMenu />
                   </CanAccess>
                   <CanAccess resource="configuration" action="edit">
@@ -299,7 +299,6 @@ const NavigationTab = ({
 );
 
 const UsersMenu = () => {
-  const translate = useTranslate();
   const userMenuContext = useUserMenu();
   if (!userMenuContext) {
     throw new Error("<UsersMenu> must be used inside <UserMenu?");
@@ -307,10 +306,10 @@ const UsersMenu = () => {
   return (
     <DropdownMenuItem
       onClick={userMenuContext.onClose}
-      render={<Link to="/sales" className="flex items-center gap-2" />}
+      render={<Link to="/users-access" className="flex items-center gap-2" />}
     >
       <Users />
-      {translate("resources.sales.name", { smart_count: 2 })}
+      User access
     </DropdownMenuItem>
   );
 };
