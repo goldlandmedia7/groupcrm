@@ -4,7 +4,8 @@ import { X, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
-import { PROJECT_STAGES, findProjectStage } from "./projectStages";
+import { PROJECT_STAGES } from "./projectStages";
+import { createProjectPayload } from "./projectPayload";
 import { projectFormSchema, type ProjectFormValues } from "./projectFormSchema";
 import type { Project } from "../types";
 
@@ -44,9 +45,6 @@ export const AddProjectModal = ({
 
   if (!isOpen) return null;
 
-  const prefix = tenantId === 1 ? "GL" : tenantId === 2 ? "AT" : "CV";
-  const stageDef = findProjectStage(stageId);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = projectFormSchema.safeParse({
@@ -82,46 +80,30 @@ export const AddProjectModal = ({
     }
     setValidationErrors({});
 
-    const refNo = `${prefix}-PRJ-${new Date().getFullYear()}-${String(
-      Math.floor(100 + Math.random() * 900),
-    )}`;
-
-    const milestones = PROJECT_STAGES.map((st, idx) => ({
-      id: `m-${idx + 1}`,
-      title: st.label,
-      completed: st.order < stageDef.order || stageDef.id === "completed",
-      due_date: targetDate,
-    }));
-
     try {
+      const payload = createProjectPayload({
+        name: parsed.data.name,
+        tenantId: parsed.data.tenantId,
+        stageId: parsed.data.stageId,
+        contractValue: parsed.data.contractValue,
+        targetDate: parsed.data.targetDate,
+        siteLocation: parsed.data.siteLocation,
+        scopeSummary: parsed.data.scopeSummary,
+        engineerId:
+          typeof identity?.id === "number" && identity.id > 0
+            ? identity.id
+            : undefined,
+      });
       await create(
         "projects",
         {
-          data: {
-            reference_no: refNo,
-            name: name.trim(),
-            tenant_id: tenantId,
-            engineer_id: identity?.id ?? 0,
-            status: stageDef.id === "completed" ? "completed" : "in_progress",
-            current_stage: stageDef.label,
-            progress_percent: stageDef.progressPercent,
-            contract_value: parsed.data.contractValue,
-            start_date: new Date().toISOString().split("T")[0],
-            target_completion_date: parsed.data.targetDate,
-            site_location: parsed.data.siteLocation || "Dubai, UAE",
-            scope_summary:
-              parsed.data.scopeSummary ||
-              "Project delivery and authority approvals.",
-            milestones,
-            daily_logs: [],
-            noc_documents: [],
-            team_members: [],
-            created_at: new Date().toISOString(),
-          },
+          data: payload,
         },
         {
           onSuccess: () => {
-            notify(`Project ${refNo} created`, { type: "success" });
+            notify(`Project ${payload.reference_no} created`, {
+              type: "success",
+            });
             broadcastCrmMutation("projects");
             setName("");
             setContractValue("");

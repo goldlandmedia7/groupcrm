@@ -630,6 +630,7 @@ export type ConversationMember = {
 export type Message = {
   id: number;
   conversation_id: number;
+  tenant_id?: number;
   sender_id: Identifier;
   sender_name?: string;
   sender_role?: string;

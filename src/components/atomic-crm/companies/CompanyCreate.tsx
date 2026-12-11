@@ -1,11 +1,10 @@
-import { CreateBase, Form, useGetIdentity, useTranslate } from "ra-core";
+import { CreateBase, Form, useGetIdentity } from "ra-core";
 import { Card, CardContent, Skeleton } from "@/components/ui/card";
 
 import { CompanyInputs } from "./CompanyInputs";
 
 export const CompanyCreate = () => {
   const { identity } = useGetIdentity();
-  const _translate = useTranslate();
   return (
     <CreateBase
       redirect="show"

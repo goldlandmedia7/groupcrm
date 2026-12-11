@@ -67,7 +67,9 @@ export function SalesCreate() {
           </CardHeader>
           <CardContent>
             <SimpleForm
-              onSubmit={(data) => mutate(salesInviteSchema.parse(data))}
+              onSubmit={(data: Record<string, unknown>) =>
+                mutate(salesInviteSchema.parse(data) as SalesFormData)
+              }
               validate={validateSalesInvite}
               defaultValues={{
                 administrator: false,
