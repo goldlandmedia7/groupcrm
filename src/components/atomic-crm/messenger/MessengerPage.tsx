@@ -34,6 +34,7 @@ import { NewChannelModal } from "./NewChannelModal";
 import { AttachProjectModal } from "./AttachProjectModal";
 import { MeetingPanel } from "../meetings/MeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
+import { persistOptimisticMessage } from "./persistMessage";
 
 export const MessengerPage = () => {
   const notify = useNotify();
@@ -417,23 +418,24 @@ export const MessengerPage = () => {
       created_at: new Date().toISOString(),
     };
 
-    // Optimistic update
-    setLocalMessages((prev) => [...prev, newMessage]);
-    setInputText("");
-    setStagedAttachment(null);
-
     try {
-      await create(
-        "messages",
-        { data: newMessage },
-        {
-          onSuccess: () => {
-            refetchMessages();
-          },
-        },
+      await persistOptimisticMessage(
+        newMessage,
+        async (data) => create("messages", { data }, { returnPromise: true }),
+        setLocalMessages,
       );
-    } catch {
-      // Local state already updated
+      setInputText((current) => (current === newMessage.body ? "" : current));
+      setStagedAttachment((current) =>
+        current === stagedAttachment ? null : current,
+      );
+      void refetchMessages();
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "Message could not be saved. Please try again.",
+        { type: "error" },
+      );
     }
   };
 
