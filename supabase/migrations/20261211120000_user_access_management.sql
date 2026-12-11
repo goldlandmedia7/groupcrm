@@ -811,4 +811,4 @@ revoke all on public.access_permissions, public.access_roles, public.access_role
 grant select on public.user_access_audit_events to authenticated;
 grant all on public.user_access_audit_events to service_role;
 grant select on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides to authenticated;
-grant all on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides to service_role;\n
+grant all on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides to service_role;
