@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canAccess, resolveRoleFamily, toCrmIdentity } from "./canAccess";
+import {
+  canAccess,
+  getAuthUserId,
+  resolveRoleFamily,
+  toCrmIdentity,
+} from "./canAccess";
 
 describe("Group CRM RBAC Matrix (canAccess & resolveRoleFamily)", () => {
   it("preserves the auth UUID separately from the sales profile ID", () => {
@@ -12,6 +17,19 @@ describe("Group CRM RBAC Matrix (canAccess & resolveRoleFamily)", () => {
 
     expect(identity.id).toBe(1);
     expect(identity.user_id).toBe("bd71d520-2aa7-438a-9128-7b123e15b362");
+  });
+
+  it("never treats a numeric sales profile ID as an auth UUID", () => {
+    expect(getAuthUserId({ id: 1 })).toBeUndefined();
+    expect(
+      getAuthUserId({
+        id: 1,
+        user_id: "bd71d520-2aa7-438a-9128-7b123e15b362",
+      }),
+    ).toBe("bd71d520-2aa7-438a-9128-7b123e15b362");
+    expect(getAuthUserId({ id: "bd71d520-2aa7-438a-9128-7b123e15b362" })).toBe(
+      "bd71d520-2aa7-438a-9128-7b123e15b362",
+    );
   });
 
   it("resolves administrators and managing directors to full access", () => {

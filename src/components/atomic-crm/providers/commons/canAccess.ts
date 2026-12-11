@@ -20,6 +20,22 @@ export type RoleFamily =
   | "hr"
   | "user";
 
+/** Resolve the auth.users UUID without confusing it with a sales profile ID. */
+export function getAuthUserId(
+  identity?: {
+    user_id?: unknown;
+    id?: unknown;
+  } | null,
+): string | undefined {
+  const candidate = identity?.user_id ?? identity?.id;
+  return typeof candidate === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      candidate,
+    )
+    ? candidate
+    : undefined;
+}
+
 /**
  * Resolve a user's canonical RoleFamily from their profile attributes.
  */

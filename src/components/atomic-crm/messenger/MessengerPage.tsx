@@ -35,6 +35,7 @@ import { AttachProjectModal } from "./AttachProjectModal";
 import { MeetingPanel } from "../meetings/MeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
 import { persistOptimisticMessage } from "./persistMessage";
+import { getAuthUserId } from "../providers/commons/canAccess";
 
 export const MessengerPage = () => {
   const notify = useNotify();
@@ -366,7 +367,7 @@ export const MessengerPage = () => {
     };
   }, [identity]);
 
-  const authUserId = (identity as any)?.user_id || identity?.id;
+  const authUserId = getAuthUserId(identity);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
