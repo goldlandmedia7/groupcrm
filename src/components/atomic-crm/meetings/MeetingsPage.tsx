@@ -33,6 +33,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useActiveTenant } from "@/hooks/useTenant";
+import { getAuthUserId } from "../providers/commons/canAccess";
 import type { Meeting } from "../types";
 
 export const MeetingsPage = () => {
@@ -103,7 +104,7 @@ export const MeetingsPage = () => {
       if (m.status !== "ended" && m.status !== "cancelled" && startTime >= now)
         return false;
     } else if (activeTab === "mine") {
-      const myId = identity?.id;
+      const myId = getAuthUserId(identity);
       const myName = identity?.fullName;
       const isHost = myId !== undefined && String(m.host_id) === String(myId);
       const isCreator = Boolean(myName && m.created_by === myName);
@@ -184,7 +185,7 @@ export const MeetingsPage = () => {
         tenant_id: newTenantId,
         kind: newKind,
         agenda: newAgenda.trim() || undefined,
-        host_id: identity?.id ?? undefined,
+        host_id: getAuthUserId(identity),
         scheduled_start: start.toISOString(),
         scheduled_end: end.toISOString(),
         timezone: "Asia/Dubai",
