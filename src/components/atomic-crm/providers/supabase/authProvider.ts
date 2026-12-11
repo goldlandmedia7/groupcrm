@@ -44,10 +44,18 @@ export async function getIsInitialized() {
   }
 
   try {
-    const { data } = await getSupabaseClient()
+    const { data, error } = await getSupabaseClient()
       .from("init_state")
       .select("is_initialized");
-    const isInitialized = data?.at(0)?.is_initialized > 0;
+    if (error) {
+      throw error;
+    }
+
+    const initializedValue = data?.at(0)?.is_initialized;
+    const isInitialized =
+      initializedValue === true ||
+      initializedValue === 1 ||
+      initializedValue === "1";
 
     if (isInitialized) {
       storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
@@ -55,7 +63,7 @@ export async function getIsInitialized() {
       storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
     }
 
-    return isInitialized ?? false;
+    return isInitialized;
   } catch {
     // If the init_state table query fails, try to check if we have a valid session
     // instead of immediately logging out the user
@@ -108,11 +116,11 @@ const getSale = async () => {
         .select(
           `
           id, first_name, last_name, avatar, administrator, disabled,
-          tenant_memberships!inner (
+          tenant_memberships (
             role_id,
             status,
             tenant_id,
-            roles!inner (key, label)
+            roles (key, label)
           )
         `,
         )
@@ -136,7 +144,7 @@ const getSale = async () => {
       const activeMembership = memberships.find(
         (m: any) => m.status === "active",
       );
-      const roleKey = activeMembership?.roles?.key;
+      const roleKey = activeMembership?.roles?.[0]?.key;
 
       // Stringify the sale data and add the role key
       const saleData = {

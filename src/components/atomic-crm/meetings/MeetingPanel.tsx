@@ -32,7 +32,6 @@ import type { Meeting } from "../types";
 import {
   admitOrDeclineGuest,
   fetchMeetingLiveKitToken,
-  LiveKitConfigError,
   type LiveKitConnectionInfo,
 } from "./livekitService";
 
@@ -44,7 +43,6 @@ interface MeetingPanelProps {
   isGuest?: boolean;
 }
 
- 
 const LiveKitStage = ({
   meeting,
   mode,
@@ -187,7 +185,7 @@ const LiveKitStage = ({
       </div>
 
       {/* Controls Bar */}
-      <div className="flex items-center justify-center gap-2.5 px-4 py-3 bg-card border-t border-border shrink-0">
+      <div className="flex flex-wrap items-center justify-center gap-2 px-2 sm:px-4 py-3 bg-card border-t border-border shrink-0">
         <Button
           type="button"
           size="sm"
@@ -260,8 +258,7 @@ export const MeetingPanel = ({
   const [connection, setConnection] = useState<LiveKitConnectionInfo | null>(
     externalConnection,
   );
-  const [_connectError, setConnectError] = useState<string | null>(null);
-  const [_isConfigMissing, setIsConfigMissing] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(!externalConnection);
   const [waitingGuests, setWaitingGuests] = useState(
     (meeting.participants || []).filter(
@@ -277,18 +274,10 @@ export const MeetingPanel = ({
     }
     setIsConnecting(true);
     setConnectError(null);
-    setIsConfigMissing(false);
     try {
-      const info = await fetchMeetingLiveKitToken(
-        meeting.id,
-        meeting.room_name,
-        meeting.created_by,
-      );
+      const info = await fetchMeetingLiveKitToken(meeting.id);
       setConnection(info);
     } catch (err) {
-      if (err instanceof LiveKitConfigError) {
-        setIsConfigMissing(true);
-      }
       setConnectError(
         err instanceof Error ? err.message : "Failed to connect to LiveKit",
       );
@@ -373,9 +362,9 @@ export const MeetingPanel = ({
   };
 
   return (
-    <div className="flex flex-col h-[560px] bg-card text-foreground rounded-xl overflow-hidden border border-border shadow-2xl">
+    <div className="flex flex-col h-[min(560px,calc(100dvh-2rem))] min-h-[420px] bg-card text-foreground rounded-xl overflow-hidden border border-border shadow-2xl">
       {/* Call Header */}
-      <div className="flex items-center justify-between px-4 py-3 pr-12 bg-muted/40 border-b border-border shrink-0 gap-3">
+      <div className="flex flex-wrap items-center justify-between px-4 py-3 pr-12 bg-muted/40 border-b border-border shrink-0 gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="flex h-2.5 w-2.5 relative shrink-0">
             <span
@@ -406,7 +395,7 @@ export const MeetingPanel = ({
       </div>
 
       {/* Main Stage + Outcomes Sidebar */}
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-background/60 overflow-hidden min-h-0">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-2 sm:p-3 bg-background/60 overflow-y-auto md:overflow-hidden min-h-0">
         <div className="md:col-span-2 relative rounded-lg bg-card border border-border flex flex-col overflow-hidden min-h-0">
           {isConnecting ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
@@ -434,6 +423,25 @@ export const MeetingPanel = ({
             </LiveKitRoom>
           ) : (
             <div className="flex-1 flex flex-col min-h-0">
+              {connectError && (
+                <div
+                  className="flex items-center justify-between gap-3 p-3 bg-amber-500/10 border-b border-amber-500/30 text-xs"
+                  role="status"
+                >
+                  <p className="text-foreground">
+                    LiveKit connection failed: {connectError}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void connectToRoom()}
+                    className="shrink-0"
+                  >
+                    Retry LiveKit
+                  </Button>
+                </div>
+              )}
               <iframe
                 title={`Jitsi Meeting: ${meeting.title}`}
                 src={`https://meet.jit.si/${encodeURIComponent(

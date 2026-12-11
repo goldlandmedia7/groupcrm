@@ -59,13 +59,10 @@ export const GuestWaitingRoomPage = () => {
       if (res.meeting_title) setMeetingTitle(res.meeting_title);
       setParticipantId(res.participant_id);
 
-      const targetRoom = res.room || `GL-ROOM-${joinCode}`;
       if (res.status === "admitted") {
         const tok = await pollGuestLiveKitToken(
           res.meeting_id,
           res.participant_id,
-          targetRoom,
-          guestName.trim(),
         );
         if (tok.status === "admitted" && tok.token && tok.url && tok.room) {
           setConnection({
@@ -96,12 +93,7 @@ export const GuestWaitingRoomPage = () => {
 
     const interval = setInterval(async () => {
       try {
-        const res = await pollGuestLiveKitToken(
-          meetingId,
-          participantId,
-          `GL-ROOM-${joinCode}`,
-          guestName.trim(),
-        );
+        const res = await pollGuestLiveKitToken(meetingId, participantId);
         if (res.status === "admitted" && res.token && res.url && res.room) {
           setConnection({
             url: res.url,
@@ -114,8 +106,11 @@ export const GuestWaitingRoomPage = () => {
         } else if (res.status === "declined") {
           setPhase("declined");
         }
-      } catch {
-        // Retry on next poll
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : "Unable to check meeting access",
+        );
+        setPhase("error");
       }
     }, 3000);
 
@@ -142,7 +137,7 @@ export const GuestWaitingRoomPage = () => {
     };
 
     return (
-      <div className="min-h-screen bg-background p-4 md:p-8 flex items-center justify-center">
+      <div className="min-h-dvh bg-background p-3 sm:p-4 md:p-8 flex items-center justify-center">
         <div className="w-full max-w-5xl">
           <MeetingPanel
             meeting={guestMeeting}
@@ -157,7 +152,7 @@ export const GuestWaitingRoomPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-background flex items-center justify-center p-3 sm:p-4">
       <Card className="w-full max-w-md border-border bg-card shadow-lg">
         <CardHeader className="space-y-1.5 text-center">
           <div className="mx-auto h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-1">

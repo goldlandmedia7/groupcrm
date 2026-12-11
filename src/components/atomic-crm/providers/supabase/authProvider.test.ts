@@ -1,28 +1,34 @@
-import { describe, expect, it, vi } from "vitest";
-import { getAuthProvider } from "./authProvider";
-import { getSupabaseClient } from "./supabase";
-import { getIsInitialized } from "../commons/authSession";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getAuthProvider, getIsInitialized } from "./authProvider";
 
-// Mock the supabase client
-vi.mock("./supabase", () => ({
-  getSupabaseClient: vi.fn(),
+const mockSupabaseClient = vi.hoisted(() => ({
+  from: vi.fn(),
+  auth: {
+    getSession: vi.fn(),
+    refreshSession: vi.fn(),
+    signOut: vi.fn(),
+  },
 }));
 
-const mockSupabaseClient = getSupabaseClient() as any;
+vi.mock("./supabase", () => ({
+  getSupabaseClient: () => mockSupabaseClient,
+}));
 
 describe("Auth Provider Fixes", () => {
+  let storage: Storage;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    // Mock localStorage
-    const storage: Storage = {
-      getItem: vi.fn(),
+    storage = {
+      getItem: vi.fn(() => null),
       setItem: vi.fn(),
       removeItem: vi.fn(),
       clear: vi.fn(),
       key: vi.fn(),
       length: 0,
     };
-    Object.defineProperty(global, "localStorage", {
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
       writable: true,
       value: storage,
     });
@@ -30,29 +36,32 @@ describe("Auth Provider Fixes", () => {
 
   describe("getIsInitialized", () => {
     it("returns cached value when available", async () => {
-      (mockSupabaseClient.from as any).mockResolvedValueOnce({
-        data: { at: () => [{ is_initialized: 1 }] },
-      });
+      vi.mocked(storage.getItem).mockReturnValueOnce("true");
 
       const result = await getIsInitialized();
       expect(result).toBe(true);
+      expect(mockSupabaseClient.from).not.toHaveBeenCalled();
     });
 
     it("returns false when init_state has no data", async () => {
-      (mockSupabaseClient.from as any).mockResolvedValueOnce({
-        data: { at: () => [] },
+      mockSupabaseClient.from.mockReturnValue({
+        select: vi.fn().mockResolvedValue({ data: [], error: null }),
       });
 
       const result = await getIsInitialized();
       expect(result).toBe(false);
     });
 
-    it("falls back to session check when init_state query fails", async () => {
-      (mockSupabaseClient.from as any).mockRejectedValueOnce(
-        new Error("Table not found"),
-      );
-      (mockSupabaseClient.auth.getSession as any).mockResolvedValueOnce({
-        data: { session: { user: { id: "test", email: "test@example.com" } } },
+    it("falls back to the session when init_state returns a network error", async () => {
+      mockSupabaseClient.from.mockReturnValue({
+        select: vi.fn().mockResolvedValue({
+          data: null,
+          error: new Error("Connection closed"),
+        }),
+      });
+      mockSupabaseClient.auth.getSession.mockResolvedValueOnce({
+        data: { session: { user: { id: "user-1" } } },
+        error: null,
       });
 
       const result = await getIsInitialized();
@@ -60,11 +69,15 @@ describe("Auth Provider Fixes", () => {
     });
 
     it("returns false when no session available", async () => {
-      (mockSupabaseClient.from as any).mockRejectedValueOnce(
-        new Error("Table not found"),
-      );
-      (mockSupabaseClient.auth.getSession as any).mockResolvedValueOnce({
+      mockSupabaseClient.from.mockReturnValue({
+        select: vi.fn().mockResolvedValue({
+          data: null,
+          error: new Error("Connection closed"),
+        }),
+      });
+      mockSupabaseClient.auth.getSession.mockResolvedValueOnce({
         data: { session: null },
+        error: null,
       });
 
       const result = await getIsInitialized();
@@ -73,33 +86,34 @@ describe("Auth Provider Fixes", () => {
   });
 
   describe("AuthProvider checkAuth", () => {
-    it("refreshes session on 401 and keeps user logged in", async () => {
+    it("keeps an active session without querying init_state", async () => {
       const authProvider = getAuthProvider();
-
-      (authProvider.checkError as any).mockResolvedValueOnce(undefined);
-
-      // Mock session refresh
-      (getSupabaseClient().auth.refreshSession as any).mockResolvedValueOnce({
+      mockSupabaseClient.auth.getSession.mockResolvedValueOnce({
         data: { session: { user: { id: "test" } } },
         error: null,
       });
 
-      // Should not throw when session can be refreshed
       await expect(authProvider.checkAuth({})).resolves.toBeUndefined();
+      expect(mockSupabaseClient.from).not.toHaveBeenCalled();
     });
 
-    it("logs out when session refresh fails", async () => {
+    it("redirects to login when the session is missing and setup is complete", async () => {
       const authProvider = getAuthProvider();
-
-      (authProvider.checkError as any).mockResolvedValueOnce(undefined);
-
-      // Mock session refresh failure
-      (getSupabaseClient().auth.refreshSession as any).mockResolvedValueOnce({
+      mockSupabaseClient.auth.getSession.mockResolvedValueOnce({
+        data: { session: null },
+        error: null,
+      });
+      mockSupabaseClient.auth.refreshSession.mockResolvedValueOnce({
         data: null,
         error: new Error("Refresh failed"),
       });
+      mockSupabaseClient.from.mockReturnValue({
+        select: vi.fn().mockResolvedValue({
+          data: [{ is_initialized: 1 }],
+          error: null,
+        }),
+      });
 
-      // Should throw redirectTo login
       await expect(authProvider.checkAuth({})).rejects.toMatchObject({
         redirectTo: "/login",
       });
