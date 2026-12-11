@@ -83,6 +83,73 @@ export async function getIsInitialized() {
 
 let inflightSalePromise: Promise<any> | null = null;
 
+export async function loadSaleProfile(userId: string) {
+  const supabase = getSupabaseClient();
+  const { data: sale, error: saleError } = await supabase
+    .from("sales")
+    .select("id, first_name, last_name, avatar, administrator, disabled, email")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (saleError || !sale) return { sale: null, error: saleError };
+
+  // sales.user_id and tenant_memberships.user_id both reference auth.users;
+  // PostgREST cannot infer a direct sales -> tenant_memberships relationship.
+  // Fetch memberships separately instead of embedding an invalid relation.
+  const { data: memberships, error: membershipError } = await supabase
+    .from("tenant_memberships")
+    .select("role_id, status, tenant_id")
+    .eq("user_id", userId);
+
+  if (membershipError) return { sale: null, error: membershipError };
+
+  const roleIds = [
+    ...new Set(
+      (memberships || [])
+        .map((membership: any) => membership.role_id)
+        .filter((roleId: unknown) => roleId !== null && roleId !== undefined),
+    ),
+  ];
+  let roles: any[] = [];
+  if (roleIds.length) {
+    const { data, error } = await supabase
+      .from("roles")
+      .select("*")
+      .in("id", roleIds);
+    if (error) return { sale: null, error };
+    roles = data || [];
+  }
+
+  const roleById = new Map(roles.map((role) => [String(role.id), role]));
+  const mappedMemberships = (memberships || []).map((membership: any) => {
+    const role = roleById.get(String(membership.role_id));
+    const key =
+      role?.key || role?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    const label = role?.label || role?.name;
+    return {
+      ...membership,
+      roles: key || label ? [{ key, label }] : [],
+    };
+  });
+  const activeMembership = mappedMemberships.find(
+    (membership: any) => membership.status === "active",
+  );
+  const activeRole = activeMembership?.roles?.[0];
+
+  return {
+    sale: {
+      ...sale,
+      tenant_memberships: mappedMemberships,
+      tenant_ids: mappedMemberships
+        .filter((membership: any) => membership.status === "active")
+        .map((membership: any) => membership.tenant_id),
+      role_key: activeRole?.key,
+      role_name: activeRole?.label,
+    },
+    error: null,
+  };
+}
+
 const getSale = async () => {
   const storage = getLocalStorage();
   const cachedValue = storage?.getItem(CURRENT_SALE_CACHE_KEY);
@@ -111,21 +178,9 @@ const getSale = async () => {
         return undefined;
       }
 
-      const { data: dataSale, error: errorSale } = await getSupabaseClient()
-        .from("sales")
-        .select(
-          `
-          id, first_name, last_name, avatar, administrator, disabled,
-          tenant_memberships (
-            role_id,
-            status,
-            tenant_id,
-            roles (key, label)
-          )
-        `,
-        )
-        .match({ user_id: dataSession?.session?.user.id })
-        .single();
+      const { sale: dataSale, error: errorSale } = await loadSaleProfile(
+        dataSession.session.user.id,
+      );
 
       // Reject missing or disabled accounts immediately
       if (dataSale == null || errorSale || dataSale.disabled) {
@@ -140,16 +195,9 @@ const getSale = async () => {
       }
 
       // Extract the first active role key from tenant_memberships
-      const memberships = dataSale.tenant_memberships || [];
-      const activeMembership = memberships.find(
-        (m: any) => m.status === "active",
-      );
-      const roleKey = activeMembership?.roles?.[0]?.key;
-
       // Stringify the sale data and add the role key
       const saleData = {
         ...dataSale,
-        role_key: roleKey,
       };
 
       storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(saleData));
@@ -276,19 +324,7 @@ export const getAuthProvider = (): AuthProvider => {
       };
     },
     canAccess: async (params) => {
-      return true;
-
-      const isInitialized = await getIsInitialized();
-      if (!isInitialized) return false;
-
-      // Get the current user
       const sale = await getSale();
-      if (sale == null) {
-        const { data } = await getSupabaseClient().auth.getSession();
-        return Boolean(data?.session);
-      }
-
-      // Compute access rights from the sale role
       return canAccessProfile(sale, params);
     },
     getAuthorizationDetails(authorizationId: string) {
