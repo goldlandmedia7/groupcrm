@@ -86,9 +86,18 @@ export const UserMiddleware = async (
     }
 
     const publishableKey =
+      Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ??
+      Deno.env.get("SUPABASE_ANON_KEY") ??
       Deno.env.get("SB_PUBLISHABLE_KEY") ??
       Deno.env.get("VITE_SB_PUBLISHABLE_KEY") ??
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
       "";
+    if (!publishableKey) {
+      return createErrorResponse(
+        500,
+        "Supabase Edge Function is missing its anon or publishable API key.",
+      );
+    }
     const localClient = createClient(SUPABASE_URL, publishableKey, {
       global: { headers: { Authorization: authHeader } },
     });
