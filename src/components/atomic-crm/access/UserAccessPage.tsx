@@ -100,6 +100,9 @@ export function UserAccessPage() {
       details: Record<string, unknown>;
     }>
   >([]);
+  const [auditFilter, setAuditFilter] = useState<"all" | "access" | "meeting">(
+    "all",
+  );
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -207,6 +210,13 @@ export function UserAccessPage() {
       { id: "audit" as const, label: "Audit log", icon: KeyRound },
     ],
     [],
+  );
+  const visibleAudit = audit.filter((event) =>
+    auditFilter === "all"
+      ? true
+      : auditFilter === "meeting"
+        ? event.action.startsWith("meeting.")
+        : !event.action.startsWith("meeting."),
   );
 
   return (
@@ -445,10 +455,27 @@ export function UserAccessPage() {
       )}
       {tab === "audit" && (
         <section className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {(["all", "access", "meeting"] as const).map((filter) => (
+              <Button
+                key={filter}
+                type="button"
+                size="sm"
+                variant={auditFilter === filter ? "default" : "outline"}
+                onClick={() => setAuditFilter(filter)}
+              >
+                {filter === "all"
+                  ? "All events"
+                  : filter === "meeting"
+                    ? "Meeting events"
+                    : "Access events"}
+              </Button>
+            ))}
+          </div>
           {busy ? (
             <Loading />
-          ) : audit.length ? (
-            audit.map((event) => (
+          ) : visibleAudit.length ? (
+            visibleAudit.map((event) => (
               <article key={event.id} className="rounded-lg border p-4">
                 <div className="flex flex-col justify-between gap-1 sm:flex-row">
                   <strong className="text-sm">
@@ -468,7 +495,11 @@ export function UserAccessPage() {
             ))
           ) : (
             <Empty
-              title="No access changes yet"
+              title={
+                auditFilter === "meeting"
+                  ? "No meeting events yet"
+                  : "No access changes yet"
+              }
               text="User, role, and override changes will appear here."
             />
           )}
