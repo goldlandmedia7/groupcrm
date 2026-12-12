@@ -369,6 +369,21 @@ export const MessengerPage = () => {
 
   const authUserId = getAuthUserId(identity);
 
+  // Persist the user's read position whenever they open a conversation.
+  useEffect(() => {
+    if (!authUserId || !selectedConvId || !isSupabaseBackendAvailable()) return;
+    const supabase = getSupabaseClient();
+    void supabase.from("conversation_reads").upsert(
+      {
+        conversation_id: selectedConvId,
+        user_id: authUserId,
+        last_read_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "conversation_id,user_id" },
+    );
+  }, [authUserId, selectedConvId]);
+
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!inputText.trim() && !stagedAttachment) return;
@@ -437,6 +452,39 @@ export const MessengerPage = () => {
           : "Message could not be saved. Please try again.",
         { type: "error" },
       );
+    }
+  };
+
+  const handleRetryMessage = async (message: Message) => {
+    setLocalMessages((messages) =>
+      messages.map((current) =>
+        current.id === message.id
+          ? { ...current, delivery_status: "pending" }
+          : current,
+      ),
+    );
+    const { id: _id, delivery_status: _status, ...payload } = message;
+    try {
+      await create("messages", { data: payload }, { returnPromise: true });
+      setLocalMessages((messages) =>
+        messages.map((current) =>
+          current.id === message.id
+            ? { ...current, delivery_status: "sent" }
+            : current,
+        ),
+      );
+      void refetchMessages();
+    } catch (error) {
+      setLocalMessages((messages) =>
+        messages.map((current) =>
+          current.id === message.id
+            ? { ...current, delivery_status: "failed" }
+            : current,
+        ),
+      );
+      notify(error instanceof Error ? error.message : "Message retry failed.", {
+        type: "error",
+      });
     }
   };
 
@@ -928,6 +976,28 @@ export const MessengerPage = () => {
                             </div>
                           )}
                         </div>
+
+                        {msg.delivery_status &&
+                          msg.delivery_status !== "sent" && (
+                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                              <span>
+                                {msg.delivery_status === "pending"
+                                  ? "Sending…"
+                                  : "Could not send"}
+                              </span>
+                              {msg.delivery_status === "failed" && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 px-2 text-[10px]"
+                                  onClick={() => void handleRetryMessage(msg)}
+                                >
+                                  Retry
+                                </Button>
+                              )}
+                            </div>
+                          )}
 
                         {/* Attachments Card */}
                         {msg.attachments && msg.attachments.length > 0 && (
