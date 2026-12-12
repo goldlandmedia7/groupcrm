@@ -51,7 +51,7 @@ Deno.serve((req) =>
       );
       const { data: meeting } = await supabase
         .from("meetings")
-        .select("room_name,host_id")
+        .select("room_name,host_id,tenant_id")
         .eq("id", body.meeting_id)
         .maybeSingle();
       if (!meeting) return createErrorResponse(404, "Meeting not found");
@@ -72,6 +72,16 @@ Deno.serve((req) =>
           ? { room: meeting.room_name }
           : { room: meeting.room_name, identity: body.participant_identity },
       );
+      await supabase.from("user_access_audit_events").insert({
+        actor_user_id: caller.id,
+        tenant_id: meeting.tenant_id,
+        action: `meeting.${body.action}`,
+        details: {
+          meeting_id: body.meeting_id,
+          room_name: meeting.room_name,
+          participant_identity: body.participant_identity ?? null,
+        },
+      });
       return new Response(JSON.stringify({ ok: true }), {
         headers: {
           "Content-Type": "application/json",
