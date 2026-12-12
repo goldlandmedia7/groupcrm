@@ -369,6 +369,21 @@ export const MessengerPage = () => {
 
   const authUserId = getAuthUserId(identity);
 
+  // Persist the user's read position whenever they open a conversation.
+  useEffect(() => {
+    if (!authUserId || !selectedConvId || !isSupabaseBackendAvailable()) return;
+    const supabase = getSupabaseClient();
+    void supabase.from("conversation_reads").upsert(
+      {
+        conversation_id: selectedConvId,
+        user_id: authUserId,
+        last_read_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "conversation_id,user_id" },
+    );
+  }, [authUserId, selectedConvId]);
+
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!inputText.trim() && !stagedAttachment) return;
