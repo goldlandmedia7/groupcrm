@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchMeetingLiveKitToken, LiveKitConfigError } from "./livekitService";
+import {
+  fetchMeetingLiveKitToken,
+  LiveKitConfigError,
+  moderateMeeting,
+} from "./livekitService";
 
 const mockSupabase = vi.hoisted(() => ({
   auth: { getSession: vi.fn() },
@@ -71,5 +75,28 @@ describe("fetchMeetingLiveKitToken", () => {
       LiveKitConfigError,
     );
     expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
+  });
+
+  it("routes host moderation through the server function", async () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://crm.example.test");
+    vi.stubEnv("VITE_SB_PUBLISHABLE_KEY", "public-key");
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: { ok: true },
+      error: null,
+    });
+
+    await moderateMeeting(123, "remove_participant", "remote-user");
+
+    expect(mockSupabase.functions.invoke).toHaveBeenCalledWith(
+      "meeting-moderate",
+      {
+        method: "POST",
+        body: {
+          meeting_id: "123",
+          action: "remove_participant",
+          participant_identity: "remote-user",
+        },
+      },
+    );
   });
 });

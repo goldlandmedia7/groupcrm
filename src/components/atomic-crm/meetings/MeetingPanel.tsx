@@ -32,6 +32,7 @@ import type { Meeting } from "../types";
 import {
   admitOrDeclineGuest,
   fetchMeetingLiveKitToken,
+  moderateMeeting,
   type LiveKitConnectionInfo,
 } from "./livekitService";
 
@@ -48,11 +49,16 @@ const LiveKitStage = ({
   mode,
   onLeave,
   isGuest,
+  onModerate,
 }: {
   meeting: Meeting;
   mode: "video" | "audio";
   onLeave: () => void;
   isGuest?: boolean;
+  onModerate: (
+    action: "remove_participant" | "end_room",
+    identity?: string,
+  ) => Promise<void>;
 }) => {
   const notify = useNotify();
   const participants = useParticipants();
@@ -159,6 +165,21 @@ const LiveKitStage = ({
                   {p.name || p.identity}
                   {p.isLocal ? " (You)" : ""}
                 </span>
+                {String(localParticipant.identity) ===
+                  String(meeting.host_id) &&
+                  !p.isLocal && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      className="h-6 px-2 text-[10px]"
+                      onClick={() =>
+                        void onModerate("remove_participant", p.identity)
+                      }
+                    >
+                      Remove
+                    </Button>
+                  )}
                 <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   {p.isMicrophoneEnabled ? (
                     <>
@@ -237,6 +258,18 @@ const LiveKitStage = ({
           <PhoneOff className="h-4 w-4" />
           {isGuest ? "Leave Call" : "End Call"}
         </Button>
+        {!isGuest &&
+          String(localParticipant.identity) === String(meeting.host_id) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={() => void onModerate("end_room")}
+              className="h-9 px-4 gap-1.5 text-xs font-semibold"
+            >
+              End Room
+            </Button>
+          )}
       </div>
     </div>
   );
@@ -361,6 +394,29 @@ export const MeetingPanel = ({
     }
   };
 
+  const handleModerate = async (
+    action: "remove_participant" | "end_room",
+    participantIdentity?: string,
+  ) => {
+    try {
+      await moderateMeeting(meeting.id, action, participantIdentity);
+      notify(
+        action === "end_room" ? "Meeting room ended" : "Participant removed",
+        {
+          type: "success",
+        },
+      );
+      if (action === "end_room") onEndCall?.();
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Moderation action failed",
+        {
+          type: "error",
+        },
+      );
+    }
+  };
+
   return (
     <div className="flex flex-col h-[min(560px,calc(100dvh-2rem))] min-h-[420px] bg-card text-foreground rounded-xl overflow-hidden border border-border shadow-2xl">
       {/* Call Header */}
@@ -419,6 +475,7 @@ export const MeetingPanel = ({
                 mode={mode}
                 onLeave={handleEndCall}
                 isGuest={isGuest}
+                onModerate={handleModerate}
               />
             </LiveKitRoom>
           ) : (
