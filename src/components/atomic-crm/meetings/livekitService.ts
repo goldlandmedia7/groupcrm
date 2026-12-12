@@ -96,6 +96,29 @@ export async function admitOrDeclineGuest(
   );
 }
 
+/** Host-only LiveKit moderation action, enforced by the Edge Function. */
+export async function moderateMeeting(
+  meetingId: string | number,
+  action: "remove_participant" | "end_room",
+  participantIdentity?: string,
+): Promise<void> {
+  if (!isSupabaseBackendAvailable()) {
+    throw new LiveKitConfigError("Supabase is not configured.");
+  }
+  const { error } = await getSupabaseClient().functions.invoke(
+    "meeting-moderate",
+    {
+      method: "POST",
+      body: {
+        meeting_id: String(meetingId),
+        action,
+        participant_identity: participantIdentity,
+      },
+    },
+  );
+  if (error) throw error;
+}
+
 export interface GuestRequestResponse {
   meeting_id: string;
   meeting_title?: string;
