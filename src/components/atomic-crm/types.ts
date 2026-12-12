@@ -629,6 +629,8 @@ export type ConversationMember = {
 
 export type Message = {
   id: number;
+  /** Browser-only delivery state for optimistic messages. */
+  delivery_status?: "pending" | "sent" | "failed";
   conversation_id: number;
   tenant_id?: number;
   sender_id: Identifier;

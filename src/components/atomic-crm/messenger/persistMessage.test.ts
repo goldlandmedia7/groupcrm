@@ -28,11 +28,11 @@ describe("persistOptimisticMessage", () => {
       attachments: [],
       created_at: "2026-12-11T00:00:00.000Z",
     });
-    expect(messages).toEqual([message]);
+    expect(messages).toEqual([{ ...message, delivery_status: "sent" }]);
   });
 
   it("removes only the failed optimistic message and rethrows the persistence error", async () => {
-    let messages: Message[] = [{ ...message, id: 100 }, message];
+    let messages: Message[] = [{ ...message, id: 100 }];
     const updateMessages = (update: (current: Message[]) => Message[]) => {
       messages = update(messages);
     };
@@ -46,6 +46,9 @@ describe("persistOptimisticMessage", () => {
       ),
     ).rejects.toBe(failure);
 
-    expect(messages).toEqual([{ ...message, id: 100 }]);
+    expect(messages).toEqual([
+      { ...message, id: 100 },
+      { ...message, delivery_status: "failed" },
+    ]);
   });
 });
