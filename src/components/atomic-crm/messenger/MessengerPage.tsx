@@ -41,6 +41,8 @@ export const MessengerPage = () => {
   const notify = useNotify();
   const [create] = useCreate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { identity } = useGetIdentity();
+  const authUserId = getAuthUserId(identity);
 
   // Active channel id from URL query or default to 1
   const initialConvId = Number(searchParams.get("c")) || 1;
@@ -153,6 +155,9 @@ export const MessengerPage = () => {
   const [localConversations, setLocalConversations] =
     useState<Conversation[]>(serverConversations);
   const [localMessages, setLocalMessages] = useState<Message[]>(serverMessages);
+  const [readPositions, setReadPositions] = useState<Record<number, string>>(
+    {},
+  );
 
   useEffect(() => {
     if (serverConversations.length > 0)
@@ -162,6 +167,40 @@ export const MessengerPage = () => {
   useEffect(() => {
     if (serverMessages.length > 0) setLocalMessages(serverMessages);
   }, [serverMessages]);
+
+  useEffect(() => {
+    if (!authUserId || !isSupabaseBackendAvailable()) return;
+    void getSupabaseClient()
+      .from("conversation_reads")
+      .select("conversation_id,last_read_at")
+      .eq("user_id", authUserId)
+      .then(({ data, error }) => {
+        if (error) return;
+        setReadPositions(
+          Object.fromEntries(
+            (data || []).map((row) => [row.conversation_id, row.last_read_at]),
+          ),
+        );
+      });
+  }, [authUserId]);
+
+  useEffect(() => {
+    if (!localConversations.length) return;
+    setLocalConversations((conversations) =>
+      conversations.map((conversation) => {
+        const lastReadAt = readPositions[conversation.id];
+        const unreadCount = lastReadAt
+          ? localMessages.filter(
+              (message) =>
+                message.conversation_id === conversation.id &&
+                message.sender_id !== authUserId &&
+                message.created_at > lastReadAt,
+            ).length
+          : conversation.unread_count;
+        return { ...conversation, unread_count: unreadCount };
+      }),
+    );
+  }, [authUserId, localMessages, readPositions]);
 
   // Real-time synchronization via Supabase Realtime (v2 postgres_changes) + local event bus
   useEffect(() => {
@@ -342,8 +381,6 @@ export const MessengerPage = () => {
   const dmChatsList = filteredConversations.filter((c) => c.type === "dm");
 
   // Current logged in persona from auth identity
-  const { identity } = useGetIdentity();
-
   const currentPersona = useMemo(() => {
     if (!identity)
       return {
@@ -366,8 +403,6 @@ export const MessengerPage = () => {
       tenants: sale.tenants || ["goldland", "abbadi", "casavera"],
     };
   }, [identity]);
-
-  const authUserId = getAuthUserId(identity);
 
   // Persist the user's read position whenever they open a conversation.
   useEffect(() => {
