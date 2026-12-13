@@ -20,8 +20,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run typecheck
-      - run: npm test -- --run
-      - run: npm run test:unit:functions -- --run
+      - run: npm test
+      - run: npm run test:unit:functions
       - run: npm run build
