@@ -11,7 +11,11 @@ export const getUserSale = async (user: User) => {
     .eq("user_id", user.id)
     .maybeSingle();
   if (byUserId.error) throw byUserId.error;
-  if (byUserId.data) return byUserId.data;
+  if (byUserId.data) {
+    // Never let a legacy-email fallback override an explicitly linked CRM
+    // account that has been disabled, suspended, or deactivated.
+    return byUserId.data;
+  }
 
   // Older QA records may have a missing user_id link but a verified email.
   // Resolve that legacy profile without changing ownership implicitly.
@@ -22,5 +26,17 @@ export const getUserSale = async (user: User) => {
     .eq("email", user.email)
     .maybeSingle();
   if (byEmail.error) throw byEmail.error;
-  return byEmail.data;
+  if (!byEmail.data || byEmail.data.user_id) return null;
+
+  // Only link a verified identity to an unlinked legacy profile, and persist
+  // the link so subsequent requests resolve by the immutable auth user id.
+  const { data: linkedSale, error: linkError } = await supabaseAdmin
+    .from("sales")
+    .update({ user_id: user.id })
+    .eq("id", byEmail.data.id)
+    .is("user_id", null)
+    .select("*")
+    .maybeSingle();
+  if (linkError) throw linkError;
+  return linkedSale;
 };
