@@ -23,4 +23,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run typecheck
       - run: npm test -- --run
+      - run: npm run test:unit:functions -- --run
       - run: npm run build
