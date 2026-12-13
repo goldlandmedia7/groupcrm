@@ -37,6 +37,8 @@ create trigger messages_set_tenant_from_conversation
   for each row execute function public.crm_set_message_tenant();
 
 drop policy if exists "Enable insert for admin or approved member" on public.messages;
+drop policy if exists "Enable insert for conversation members or admin" on public.messages;
+drop policy if exists crm_access_messages_insert on public.messages;
 create policy "Enable insert for admin or approved member" on public.messages
   for insert to authenticated
   with check (
@@ -48,20 +50,9 @@ create policy "Enable insert for admin or approved member" on public.messages
       where conversation.id = messages.conversation_id
         and membership.user_id = auth.uid()
         and membership.status = 'active'
+        and membership.effective_from <= now()
+        and (membership.effective_to is null or membership.effective_to > now())
     )
-    or public.is_admin_scope('organization')
-  );
-
-drop policy if exists "Enable insert for conversation members or admin" on public.messages;
-create policy "Enable insert for conversation members or admin" on public.messages
-  for insert to authenticated
-  with check (
-    exists (
-      select 1
-      from public.conversation_members member
-      where member.user_id = auth.uid()
-        and member.conversation_id = messages.conversation_id
-        and member.status = 'active'
-    )
-    or public.is_admin_scope('organization')
+    or public.crm_is_admin()
+    or public.crm_has_permission(auth.uid(), 'messages.create', messages.tenant_id)
   );
