@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(14);
 
 select ok(
   not exists (
@@ -63,6 +63,20 @@ select ok(
       and pg_get_expr(policy.polwithcheck, policy.polrelid) like '%tenant_memberships%'
   ),
   'message insert policy requires active tenant membership or admin'
+);
+
+select ok(
+  exists (
+    select 1 from pg_proc procedure
+    join pg_namespace schema on schema.oid = procedure.pronamespace
+    where schema.nspname = 'public'
+      and procedure.proname = 'crm_send_message'
+      and procedure.prosecdef
+      and procedure.proconfig @> array['search_path=""']
+      and has_function_privilege('authenticated', procedure.oid, 'EXECUTE')
+      and not has_function_privilege('anon', procedure.oid, 'EXECUTE')
+  ),
+  'message RPC is secured and only executable by authenticated users'
 );
 
 select ok(
