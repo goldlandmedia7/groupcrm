@@ -473,7 +473,7 @@ export const MessengerPage = () => {
       await persistOptimisticMessage(
         newMessage,
         async (data) => {
-          const { data: savedMessage, error } = await getSupabaseClient().rpc(
+          const { data: _savedMessage, error } = await getSupabaseClient().rpc(
             "crm_send_message",
             {
               _conversation_id: data.conversation_id,
@@ -513,9 +513,33 @@ export const MessengerPage = () => {
           : current,
       ),
     );
-    const { id: _id, delivery_status: _status, ...payload } = message;
+    const {
+      id: _id,
+      delivery_status: _status,
+      conversation_id,
+      tenant_id: _tenant_id,
+      sender_id: _sender_id,
+      sender_name,
+      sender_role,
+      body,
+      attachments,
+      project_ref,
+      project_id,
+    } = message;
     try {
-      await create("messages", { data: payload }, { returnPromise: true });
+      const { data: _savedMessage, error } = await getSupabaseClient().rpc(
+        "crm_send_message",
+        {
+          _conversation_id: conversation_id,
+          _body: body,
+          _sender_name: sender_name,
+          _sender_role: sender_role,
+          _attachments: attachments,
+          _project_ref: project_ref,
+          _project_id: project_id,
+        },
+      );
+      if (error) throw error;
       setLocalMessages((messages) =>
         messages.map((current) =>
           current.id === message.id
