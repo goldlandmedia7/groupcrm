@@ -472,7 +472,22 @@ export const MessengerPage = () => {
     try {
       await persistOptimisticMessage(
         newMessage,
-        async (data) => create("messages", { data }, { returnPromise: true }),
+        async (data) => {
+          const { data: savedMessage, error } = await getSupabaseClient().rpc(
+            "crm_send_message",
+            {
+              _conversation_id: data.conversation_id,
+              _body: data.body,
+              _sender_name: data.sender_name,
+              _sender_role: data.sender_role,
+              _attachments: data.attachments,
+              _project_ref: data.project_ref,
+              _project_id: data.project_id,
+            },
+          );
+          if (error) throw error;
+          return { data: savedMessage as Message };
+        },
         setLocalMessages,
       );
       setInputText((current) => (current === newMessage.body ? "" : current));
@@ -855,7 +870,8 @@ export const MessengerPage = () => {
               <button
                 type="button"
                 onClick={() => setShowMobileChat(false)}
-                className="md:hidden p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0"
+                aria-label="Back to conversations"
+                className="md:hidden relative z-10 size-11 rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0 touch-manipulation"
                 title="Back to Channels"
               >
                 <ArrowLeft className="w-4 h-4" />
