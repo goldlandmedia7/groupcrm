@@ -49,18 +49,15 @@ export const MobileNavigation = () => {
   return (
     <nav
       aria-label={translate("crm.navigation.label")}
-      className="fixed bottom-0 left-0 right-0 z-50 bg-secondary h-14"
+      className="fixed inset-x-0 bottom-0 z-50 box-border min-h-14 border-t border-border/50 bg-secondary pb-[env(safe-area-inset-bottom)]"
       style={{
-        // iOS bug: even though viewport is set correctly, the bottom safe area inset is not accounted for
-        // So we manually add some padding to avoid the navigation being too close to the home bar
-        paddingBottom: isPwa && isWebiOS ? 15 : undefined,
-        // We use box-sizing: border-box, so the height contains the padding.
-        // To actually increase the padding, we need to increase the height as well
-        height:
-          "calc(var(--spacing)) * 6" + (isPwa && isWebiOS ? " + 15px" : ""),
+        paddingBottom:
+          isPwa && isWebiOS
+            ? "max(env(safe-area-inset-bottom), 12px)"
+            : undefined,
       }}
     >
-      <div className="flex justify-center">
+      <div className="mx-auto flex h-14 max-w-md items-center justify-around px-2">
         <>
           <NavigationButton
             href="/"
@@ -105,7 +102,7 @@ const NavigationButton = ({
     to={href}
     className={cn(
       buttonVariants({ variant: "ghost" }),
-      "flex-col gap-1 h-auto py-2 px-1 rounded-md w-16",
+      "flex h-14 min-w-0 flex-1 flex-col gap-1 rounded-md px-1 py-2",
       isActive ? null : "text-muted-foreground",
     )}
   >
@@ -143,7 +140,7 @@ const CreateButton = () => {
             <Button
               variant="default"
               size="icon"
-              className="h-16 w-16 rounded-full -mt-3"
+              className="-mt-5 size-14 shrink-0 rounded-full shadow-lg"
               aria-label={translate("ra.action.create")}
             />
           }
