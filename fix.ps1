@@ -1,0 +1,1 @@
+npx tsc --noEmit --project tsconfig.app.json --skipLibCheck

@@ -1,5 +1,5 @@
 import { useGetList } from "ra-core";
-
+import { Skeleton } from "@/components/ui/skeleton";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import type { Contact, ContactNote } from "../types";
 import { DashboardActivityLog } from "./DashboardActivityLog";
@@ -47,7 +47,7 @@ export const Dashboard = () => {
   const isPending = isPendingContact || isPendingContactNotes || isPendingDeal;
 
   if (isPending) {
-    return null;
+    return <Skeleton className="h-64 w-full" />;
   }
 
   if (!totalContact) {

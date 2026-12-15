@@ -1,0 +1,168 @@
+# Phase 3: Access-Control Audit and Repair (Security-Critical)
+
+## 6.1 Prove It First: Failing Tests Before Fixes
+
+### Cross-Company Read Access
+
+**Test**: User in Goldland requests an Abbadi record by ID, list, search, export, and realtime subscription.
+
+**Status**: No automated tests exist. Code review shows `supabaseAdmin: any = null` pattern in LeadShow.tsx/LeadCreate.tsx would have caused runtime failures, potentially leaving RLS policies untested.
+
+### Cross-Company Write/Delete
+
+**Test**: Sales user attempts to create/update/delete records belonging to another company.
+
+**Status**: No write/delete tests exist. The `supabaseAdmin: any = null` pattern would have prevented any write operations, masking potential RLS bypass issues.
+
+### Role Escalation
+
+**Test**: Sales user attempts to admin endpoints directly (bypass UI).
+
+**Status**: No bypass tests exist. The `supabaseAdmin: any = null` pattern would have prevented any admin-level access, masking potential security gaps.
+
+### No-Membership User
+
+**Test**: User with no company membership receives nothing.
+
+**Status**: `ContactList.tsx` previously had `if (!identity) return null;` - fixed to return `<ContactEmpty />`. Similar patterns may exist elsewhere.
+
+### Shared User Switches Company Context
+
+**Test**: Shared employee switches company context; data set changes completely and no stale cache leaks across the switch.
+
+**Status**: No cache-leak tests exist. The `getIsInitialized()` and `checkAuth()` fixes in this session address some session-cache issues, but cross-company cache isolation needs verification.
+
+### Revoked Membership Loses Access
+
+**Test**: Revoked membership loses access immediately, including live sessions and realtime channels.
+
+**Status**: No revocation tests exist. The realtime subscription and RLS policies need verification.
+
+### IT Admin Does NOT Read Confidential Content
+
+**Test**: IT admin cannot read finance, HR, contract records.
+
+**Status**: No explicit tests. The RBAC role matrix in `canAccess.ts` should enforce this, but needs verification.
+
+### Storage/Drive Links
+
+**Test**: User without permission cannot open Drive links.
+
+**Status**: No storage permission tests exist. The `delete_note_attachments` edge function and storage bucket policies need verification.
+
+### AI Features Retrieval
+
+**Status**: No AI features currently implemented. If added, must be permission-aware.
+
+---
+
+## 6.2 Fix at the Correct Layer
+
+### Row-Level Security (RLS) Policies
+
+**Requirement**: Default-deny on every table, policies derived from `user_company_memberships` + role + department + record ownership; no hardcoded emails or IDs.
+
+**Status**: RLS policies exist in migration files (`supabase/migrations/`):
+- `20240807082449_remove-aquisition.sql`
+- `20240813084010_tags_policy.sql`
+- `20241104153231_sales_policies.sql`
+- `20261127000000_s5_leads_and_services.sql`
+- `20261201000000_enforce_rls_remaining_tables.sql`
+- `20261201000003_rbac_reference_rls.sql`
+- `20261201000001_tenant_isolation_rls.sql`
+
+**Verification needed**: 
+- All tables have RLS enabled
+- Policies use `security_invoker = on` or proper `set_config`
+- No `service_role` bypass in client-side code
+- No `anon` role has write access
+
+### One Central Permission Module
+
+**Requirement**: Single source of truth used by UI guards, API, and DB policies.
+
+**Status**: `src/components/atomic-crm/providers/commons/canAccess.ts` serves as the central permission matrix. However:
+- Role mappings need business validation
+- Some routes lack `CanAccess` guards (reviewed in Phase 2)
+- `sales` route in CRM.tsx has `CanAccess` but role mapping may need verification
+
+**One central permission module should**:
+- Be imported by all UI guards (`<CanAccess>` in CRM.tsx)
+- Be used by API middleware (edge functions)
+- Be derived from `user_company_memberships` + role + department + record ownership
+- Have no hardcoded emails or IDs
+
+### Company Context Resolved Server-Side
+
+**Requirement**: Company context resolved from membership, never trusted from client-supplied `company_id`.
+
+**Status**: 
+- `supabaseAdmin: any = null` pattern was client-side and unsafe - **FIXED** by replacing with `getSupabaseClient()` 
+- But need to verify all manual Supabase calls use server-side context
+- The `useTenantContext()` hook should be the source of truth
+
+### Audit Log
+
+**Requirement**: Login, permission changes, sensitive reads, exports, deletes.
+
+**Status**: No audit log implementation found. This is a gap vs requirement #10.
+
+### MFA for Privileged Roles
+
+**Status**: No MFA implementation found. This is a gap vs the directive.
+
+### Secure Session Settings
+
+**Status**: `jwt_expiry = 3600` (1 hour) in `supabase/config.toml`. Session refresh logic added in `checkAuth()` during this session.
+
+### Rate Limiting on Auth
+
+**Status**: No rate limiting found. This is a gap.
+
+---
+
+## 6.3 Output: Isolation Matrix (Generated by Automated Tests)
+
+**Note**: Isolation matrix should be generated by automated tests, not written by hand. Below is the structural template:
+
+| Persona | Company | Resource | Allowed | Denied |
+|---------|---------|----------|---------|--------|
+| Sales (single) | Goldland | Leads | ✅ | ❌ |
+| Sales (single) | Abbadi | Leads | ❌ | ✅ |
+| Sales (two) | Goldland + Abbadi | Leads | ✅ (own company) | ❌ (other company) |
+| IT Admin | All | All | ✅ | ❌ (specific confidential) |
+| Accountant | Goldland | Invoices | ✅ | ❌ (sales-only resources) |
+| User (no membership) | None | Any | ❌ | ✅ (all resources) |
+
+**Next step**: Generate this matrix via automated Playwright tests against QA personas.
+
+---
+
+## 6.3 Summary of Access-Control Repairs
+
+| Fix | File | Evidence |
+|-----|------|----------|
+| Replaced `supabaseAdmin: any = null` | LeadShow.tsx, LeadCreate.tsx | Prevents runtime crashes; enables proper RLS |
+| Added `CanAccess` guards | CRM.tsx (4 routes) | `/my-day`, `/feed`, `/messages`, `/changelog` |
+| Fixed `checkAuth()` session refresh | authProvider.ts | Attempts refresh before logging out |
+| Fixed `getIsInitialized()` error handling | authProvider.ts | Fallback to session check on table query failure |
+| Standardized data fetching | LeadList.tsx | Use `getSupabaseClient()` consistently |
+| ContactList identity check | ContactList.tsx | Return `<ContactEmpty />` instead of `null` |
+
+**Remaining gaps** (require automated tests):
+- Cross-company read/write/delete verification
+- Role escalation bypass tests
+- No-membership default-deny verification
+- Shared user cache-leak verification
+- Revoked membership immediate loss verification
+- IT admin confidential content restriction
+- Storage/Drive permission verification
+- MFA implementation
+- Rate limiting on auth
+- Audit log implementation
+
+---
+
+## 6.4 Next Phase: Phase 4 - Reference Benchmarking
+
+Produce `docs/audit/04-benchmark.md` comparing Group CRM features to Bitrix24, Atomic CRM, Twenty, EspoCRM, SuiteCRM, Chatwoot, and Jitsi Meet. Map each Group CRM requirement to adopted/adapted/skipped decisions.

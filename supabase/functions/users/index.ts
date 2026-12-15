@@ -38,7 +38,6 @@ async function createSale(
   user_id: string,
   data: {
     email: string;
-    password: string;
     first_name: string;
     last_name: string;
     disabled: boolean;
@@ -129,21 +128,37 @@ async function updateSaleAvatar(user_id: string, avatar: string) {
 async function inviteUser(req: Request, currentUserSale: any) {
   const {
     email,
-    password,
     first_name,
     last_name,
     disabled,
     administrator,
     role_key,
+    tenant_id,
   } = await req.json();
 
   if (!currentUserSale.administrator) {
     return createErrorResponse(401, "Not Authorized");
   }
+  const normalizedEmail =
+    typeof email === "string" ? email.trim().toLowerCase() : "";
+  const firstName = typeof first_name === "string" ? first_name.trim() : "";
+  const lastName = typeof last_name === "string" ? last_name.trim() : "";
+  const roleKey = typeof role_key === "string" ? role_key : "sales";
+  const tenantId = Number(tenant_id ?? 1);
+  const isDisabled = disabled === true;
+  const isAdministrator = administrator === true;
 
-  const takenEmail = await findEmailUsedByAnotherSale(
-    email ? [email.trim().toLowerCase()] : [],
-  );
+  if (
+    !normalizedEmail ||
+    !firstName ||
+    !lastName ||
+    !Number.isSafeInteger(tenantId) ||
+    tenantId < 1
+  ) {
+    return createErrorResponse(400, "Invalid user invitation details");
+  }
+
+  const takenEmail = await findEmailUsedByAnotherSale([normalizedEmail]);
   if (takenEmail) {
     return createErrorResponse(
       409,
@@ -164,9 +179,8 @@ async function inviteUser(req: Request, currentUserSale: any) {
 
   const { data, error: userError } = await supabaseAdmin.auth.admin.createUser({
     id,
-    email,
-    password,
-    user_metadata: { first_name, last_name },
+    email: normalizedEmail,
+    user_metadata: { first_name: firstName, last_name: lastName },
   });
 
   let user = data?.user;
@@ -204,16 +218,15 @@ async function inviteUser(req: Request, currentUserSale: any) {
       }
 
       const sale = await createSale(user.id, {
-        email,
-        password,
-        first_name,
-        last_name,
-        disabled,
-        administrator,
+        email: normalizedEmail,
+        first_name: firstName,
+        last_name: lastName,
+        disabled: isDisabled,
+        administrator: isAdministrator,
       });
 
       // Assign tenant membership and role after creating the sale
-      await assignTenantMembership(sale.user_id, role_key, sale.id);
+      await assignTenantMembership(user.id, roleKey, tenantId);
 
       return new Response(
         JSON.stringify({
@@ -243,18 +256,22 @@ async function inviteUser(req: Request, currentUserSale: any) {
       console.error("Error inviting user: undefined user");
       return createErrorResponse(500, "Internal Server Error");
     }
-    const { error: emailError } =
-      await supabaseAdmin.auth.admin.inviteUserByEmail(email);
-
-    if (emailError) {
-      console.error(`Error inviting user, email_error=${emailError}`);
-      return createErrorResponse(500, "Failed to send invitation mail");
-    }
   }
 
   try {
-    await updateSaleDisabled(user.id, disabled);
-    const sale = await updateSaleAdministrator(user.id, administrator);
+    await updateSaleDisabled(user.id, isDisabled);
+    const sale = await updateSaleAdministrator(user.id, isAdministrator);
+    await assignTenantMembership(user.id, roleKey, tenantId);
+    const { error: emailError } =
+      await supabaseAdmin.auth.resetPasswordForEmail(normalizedEmail);
+    if (emailError) {
+      console.error(`Error sending password setup email: ${emailError}`);
+      return createErrorResponse(
+        500,
+        "User account created, but the password setup email could not be sent",
+        { code: "password_setup_email_failed" },
+      );
+    }
 
     return new Response(
       JSON.stringify({
@@ -273,74 +290,55 @@ async function inviteUser(req: Request, currentUserSale: any) {
 async function assignTenantMembership(
   userId: string,
   roleKey: string,
-  saleId: string,
+  tenantId: number,
 ) {
-  // Get the tenant the user should belong to based on role_key
-  // For now, assign based on the role's scope_default
-  const { data: role } = await supabaseAdmin
+  const { data: role, error: roleError } = await supabaseAdmin
     .from("roles")
     .select("id, key, scope_default, requires_mfa")
     .eq("key", roleKey)
     .single();
 
-  if (!role) {
-    console.error(`Role ${roleKey} not found`);
-    return;
+  if (roleError || !role) {
+    throw roleError ?? new Error(`Role ${roleKey} not found`);
   }
 
-  // Determine tenant_id based on role
-  // Super admins (group scope) can access all tenants
-  // Regular tenants are assigned based on role
-  let tenantId: string;
-
+  let tenantIds = [tenantId];
   if (role.scope_default === "group") {
-    // Group-level role - assign to all active tenants
-    const { data: tenants } = await supabaseAdmin
+    const { data: tenants, error: tenantsError } = await supabaseAdmin
       .from("tenants")
       .select("id")
       .eq("active", true);
 
-    if (tenants && tenants.length > 0) {
-      for (const tenant of tenants) {
-        await supabaseAdmin.from("tenant_memberships").insert({
-          sales_id: saleId,
-          tenant_id: tenant.id,
-          role_id: role.id,
-          status: "active",
-        });
-      }
+    if (tenantsError || !tenants?.length) {
+      throw tenantsError ?? new Error("No active tenants are available");
     }
-  } else {
-    // Tenant-specific role - determine tenant from role key mapping
-    // Map role keys to tenant IDs
-    const roleTenantMap: Record<string, string> = {
-      goldland: "goldland",
-      abbadi: "abbadi",
-      casavera: "casavera",
-      // Default: assign to first active tenant
-    };
-
-    tenantId = roleTenantMap[roleKey] || (await getFirstActiveTenantId());
-
-    if (tenantId) {
-      await supabaseAdmin.from("tenant_memberships").insert({
-        sales_id: saleId,
-        tenant_id: tenantId,
-        role_id: role.id,
-        status: "active",
-      });
-    }
+    tenantIds = tenants.map((tenant) => tenant.id);
   }
-}
 
-async function getFirstActiveTenantId(): Promise<string | null> {
-  const { data: tenants } = await supabaseAdmin
+  const { data: tenant, error: tenantError } = await supabaseAdmin
     .from("tenants")
     .select("id")
+    .eq("id", tenantIds[0])
     .eq("active", true)
-    .limit(1);
+    .maybeSingle();
+  if (role.scope_default !== "group" && (tenantError || !tenant)) {
+    throw tenantError ?? new Error("Selected tenant is not active");
+  }
 
-  return data?.[0]?.id || null;
+  const { error: membershipError } = await supabaseAdmin
+    .from("tenant_memberships")
+    .upsert(
+      tenantIds.map((activeTenantId) => ({
+        user_id: userId,
+        tenant_id: activeTenantId,
+        role_id: role.id,
+        status: "active",
+      })),
+      { onConflict: "user_id,tenant_id" },
+    );
+  if (membershipError) {
+    throw membershipError;
+  }
 }
 
 async function patchUser(req: Request, currentUserSale: any) {

@@ -21,11 +21,12 @@ export type SalesFormData = {
   avatar?: string;
   email: string;
   secondary_emails?: string[];
-  password?: string;
   first_name: string;
   last_name: string;
   administrator: boolean;
   disabled: boolean;
+  role_key?: string;
+  tenant_id?: number;
 };
 
 export type Sale = {
@@ -48,6 +49,8 @@ export type Sale = {
    * This is used by the fake rest provider to store the password
    * DO NOT USE this field in your code besides the fake rest provider
    * @deprecated
+   * NOTE: This field is only used by the fakerest auth provider for demo login.
+   * Do not use this field in the Supabase-backed CRM application.
    */
   password?: string;
 
@@ -247,10 +250,10 @@ export type Project = {
   reference_no: string;
   tenant_id: number; // 1: Goldland, 2: Abbadi, 3: Casavera
   deal_id?: Identifier;
-  company_id: Identifier;
+  company_id?: Identifier;
   contact_id?: Identifier;
   engineer_id?: Identifier;
-  status: "in_progress" | "on_hold" | "completed" | "delayed";
+  status: "in_progress" | "on_hold" | "completed" | "delayed" | "cancelled";
   current_stage: string;
   progress_percent: number;
   contract_value: number;
@@ -626,7 +629,10 @@ export type ConversationMember = {
 
 export type Message = {
   id: number;
+  /** Browser-only delivery state for optimistic messages. */
+  delivery_status?: "pending" | "sent" | "failed";
   conversation_id: number;
+  tenant_id?: number;
   sender_id: Identifier;
   sender_name?: string;
   sender_role?: string;

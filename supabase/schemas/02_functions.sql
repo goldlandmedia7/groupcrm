@@ -568,3 +568,418 @@ BEGIN
     );
 END;
 $$;
+
+-- Canonical access decision used by the access module and new RLS policies.
+CREATE OR REPLACE FUNCTION public.crm_has_permission(
+    _user_id uuid, _permission_key text, _tenant_id bigint DEFAULT NULL
+) RETURNS boolean
+    LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO ''
+AS $$
+DECLARE override_effect text;
+BEGIN
+    IF auth.role() <> 'service_role' AND _user_id IS DISTINCT FROM auth.uid() THEN
+        RETURN false;
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.sales s WHERE s.user_id = _user_id
+          AND NOT coalesce(s.disabled, false) AND coalesce(s.status, 'active') = 'active'
+          AND s.deleted_at IS NULL
+    ) THEN RETURN false; END IF;
+    IF EXISTS (SELECT 1 FROM public.sales s WHERE s.user_id = _user_id AND s.administrator) THEN
+        RETURN true;
+    END IF;
+    SELECT o.effect INTO override_effect
+    FROM public.user_permission_overrides o
+    WHERE o.user_id = _user_id AND o.permission_key = _permission_key
+      AND (o.tenant_id IS NULL OR o.tenant_id = _tenant_id)
+      AND (o.expires_at IS NULL OR o.expires_at > now())
+    ORDER BY (o.tenant_id IS NOT NULL) DESC, o.created_at DESC LIMIT 1;
+    IF override_effect IS NOT NULL THEN RETURN override_effect = 'allow'; END IF;
+    RETURN EXISTS (
+        SELECT 1 FROM public.tenant_memberships m
+        JOIN public.access_role_permissions rp ON rp.role_id = m.access_role_id
+        JOIN public.access_roles r ON r.id = m.access_role_id AND r.is_active
+        WHERE m.user_id = _user_id AND m.status = 'active'
+          AND ((_tenant_id IS NULL AND rp.data_scope = 'group') OR (_tenant_id IS NOT NULL AND (m.tenant_id = _tenant_id OR rp.data_scope = 'group')))
+          AND rp.permission_key = _permission_key AND rp.allowed
+    );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.crm_permission_scope(
+    _user_id uuid, _permission_key text, _tenant_id bigint DEFAULT NULL
+) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO ''
+AS $$
+DECLARE override_row public.user_permission_overrides%rowtype; permission_scope text;
+BEGIN
+    IF auth.role() <> 'service_role' AND _user_id IS DISTINCT FROM auth.uid() THEN RETURN NULL; END IF;
+    IF EXISTS (SELECT 1 FROM public.sales s WHERE s.user_id = _user_id AND s.administrator AND NOT coalesce(s.disabled, false)) THEN
+        RETURN 'group';
+    END IF;
+    SELECT o.* INTO override_row FROM public.user_permission_overrides o
+    WHERE o.user_id = _user_id AND o.permission_key = _permission_key AND o.effect = 'allow'
+      AND (o.tenant_id IS NULL OR o.tenant_id = _tenant_id)
+      AND (o.expires_at IS NULL OR o.expires_at > now())
+    ORDER BY (o.tenant_id IS NOT NULL) DESC, o.created_at DESC LIMIT 1;
+    IF FOUND THEN RETURN override_row.data_scope; END IF;
+    SELECT rp.data_scope INTO permission_scope FROM public.tenant_memberships m
+    JOIN public.access_role_permissions rp ON rp.role_id = m.access_role_id
+    JOIN public.access_roles r ON r.id = m.access_role_id AND r.is_active
+    WHERE m.user_id = _user_id AND m.status = 'active'
+      AND ((_tenant_id IS NULL AND rp.data_scope = 'group') OR (_tenant_id IS NOT NULL AND (m.tenant_id = _tenant_id OR rp.data_scope = 'group')))
+      AND rp.permission_key = _permission_key AND rp.allowed
+    ORDER BY CASE rp.data_scope WHEN 'own' THEN 1 WHEN 'team' THEN 2 WHEN 'department' THEN 3 WHEN 'tenant' THEN 4 ELSE 5 END
+    LIMIT 1;
+    RETURN permission_scope;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.crm_has_permission(uuid, text, bigint) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.crm_permission_scope(uuid, text, bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.crm_has_permission(uuid, text, bigint) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.crm_permission_scope(uuid, text, bigint) TO authenticated, service_role;
+
+create or replace function public.crm_save_access_role(
+  _actor_id uuid,
+  _role_id bigint,
+  _tenant_id bigint,
+  _role_key text,
+  _label text,
+  _description text,
+  _permissions jsonb
+) returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  saved_role_id bigint;
+  grant_item jsonb;
+  permission_key text;
+  requested_scope text;
+  actor_scope text;
+  scope_rank jsonb := '{"own":1,"team":2,"department":3,"tenant":4,"group":5}'::jsonb;
+  existing_role public.access_roles%rowtype;
+begin
+  if auth.role() <> 'service_role' or not public.crm_has_permission(_actor_id, 'roles.manage', _tenant_id) then
+    raise exception using errcode = '42501', message = 'Permission denied';
+  end if;
+  if _tenant_id is null then
+    raise exception using errcode = '22023', message = 'Custom roles must belong to one operating company';
+  end if;
+  if jsonb_typeof(_permissions) <> 'array' then
+    raise exception using errcode = '22023', message = 'Permissions must be an array';
+  end if;
+
+  if _role_id is null then
+    insert into public.access_roles (role_key, label, description, tenant_id, is_system, created_by)
+    values (_role_key, _label, coalesce(_description, ''), _tenant_id, false, _actor_id)
+    returning id into saved_role_id;
+  else
+    select * into existing_role from public.access_roles where id = _role_id for update;
+    if not found or existing_role.is_system or existing_role.tenant_id is distinct from _tenant_id then
+      raise exception using errcode = '42501', message = 'System roles and roles from another company cannot be changed';
+    end if;
+    update public.access_roles set label = _label, description = coalesce(_description, ''), updated_at = now()
+      where id = _role_id returning id into saved_role_id;
+  end if;
+
+  for grant_item in select value from jsonb_array_elements(_permissions)
+  loop
+    permission_key := grant_item->>'permission_key';
+    requested_scope := grant_item->>'data_scope';
+    if not exists (select 1 from public.access_permissions p where p.permission_key = grant_item->>'permission_key') then
+      raise exception using errcode = '22023', message = 'Unknown permission';
+    end if;
+    if coalesce((grant_item->>'allowed')::boolean, false) then
+      if requested_scope not in ('tenant','group') then
+        raise exception using errcode = '22023', message = 'Own, team, and department scopes are unavailable until their row policies are configured';
+      end if;
+      if _tenant_id is not null and requested_scope = 'group' then
+        raise exception using errcode = '22023', message = 'A company-scoped role cannot grant group-wide access';
+      end if;
+      if not public.crm_has_permission(_actor_id, permission_key, _tenant_id) then
+        raise exception using errcode = '42501', message = 'Cannot grant a permission the actor does not hold';
+      end if;
+      actor_scope := public.crm_permission_scope(_actor_id, permission_key, _tenant_id);
+      if coalesce((scope_rank->>requested_scope)::integer, 0) > coalesce((scope_rank->>actor_scope)::integer, 0) then
+        raise exception using errcode = '42501', message = 'Cannot grant a broader data scope';
+      end if;
+    end if;
+  end loop;
+
+  delete from public.access_role_permissions where role_id = saved_role_id;
+  insert into public.access_role_permissions (role_id, permission_key, allowed, data_scope, updated_by)
+  select saved_role_id, x->>'permission_key', coalesce((x->>'allowed')::boolean, false), x->>'data_scope', _actor_id
+  from jsonb_array_elements(_permissions) x;
+  insert into public.user_access_audit_events (actor_user_id, tenant_id, action, details)
+  values (_actor_id, _tenant_id, 'role.permissions.updated', jsonb_build_object('role_id', saved_role_id, 'role_key', _role_key));
+  return saved_role_id;
+end;
+$$;
+
+create or replace function public.crm_assign_user_access(
+  _actor_id uuid,
+  _target_user_id uuid,
+  _access_role_id bigint,
+  _tenant_ids bigint[],
+  _default_tenant_id bigint
+) returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  role_row public.access_roles%rowtype;
+  prior_membership record;
+  role_permission record;
+  tenant_loop bigint;
+  actor_scope text;
+  scope_rank jsonb := '{"own":1,"team":2,"department":3,"tenant":4,"group":5}'::jsonb;
+begin
+  if auth.role() <> 'service_role' or _actor_id = _target_user_id then
+    raise exception using errcode = '42501', message = 'Permission denied';
+  end if;
+  if _tenant_ids is null or cardinality(_tenant_ids) < 1 or cardinality(_tenant_ids) > 3 or not (_default_tenant_id = any(_tenant_ids)) then
+    raise exception using errcode = '22023', message = 'Invalid operating-company assignment';
+  end if;
+  for prior_membership in
+    select tenant_id from public.tenant_memberships where user_id = _target_user_id and status = 'active'
+  loop
+    if not public.crm_has_permission(_actor_id, 'users.manage', prior_membership.tenant_id) then
+      raise exception using errcode = '42501', message = 'Permission denied for an existing company membership';
+    end if;
+  end loop;
+  foreach tenant_loop in array _tenant_ids loop
+    if not public.crm_has_permission(_actor_id, 'users.manage', tenant_loop) then
+      raise exception using errcode = '42501', message = 'Permission denied for an assigned company';
+    end if;
+  end loop;
+  if not exists (select 1 from public.sales where user_id = _target_user_id and not disabled and status = 'active' and deleted_at is null) then
+    raise exception using errcode = '22023', message = 'Target user is not active';
+  end if;
+  select * into role_row from public.access_roles where id = _access_role_id and is_active;
+  if not found or (role_row.tenant_id is not null and exists (select 1 from unnest(_tenant_ids) tid where tid <> role_row.tenant_id)) then
+    raise exception using errcode = '22023', message = 'Role is unavailable for the selected companies';
+  end if;
+  if role_row.tenant_id is not null and exists (
+    select 1 from public.access_role_permissions
+    where role_id = role_row.id and allowed and data_scope = 'group'
+  ) then
+    raise exception using errcode = '22023', message = 'Company-scoped roles cannot grant group-wide access';
+  end if;
+  if exists (
+    select 1 from public.tenant_memberships old_membership
+    join public.access_roles old_role on old_role.id = old_membership.access_role_id
+    where old_membership.user_id = _target_user_id and old_membership.status = 'active'
+      and old_role.role_key = 'super_admin' and old_role.is_active
+  ) and role_row.role_key <> 'super_admin' and not exists (
+    select 1 from public.tenant_memberships other_membership
+    join public.access_roles other_role on other_role.id = other_membership.access_role_id
+    where other_membership.user_id <> _target_user_id and other_membership.status = 'active'
+      and other_role.role_key = 'super_admin' and other_role.is_active
+  ) and not exists (
+    select 1 from public.sales other_admin
+    where other_admin.user_id <> _target_user_id and other_admin.administrator
+      and not coalesce(other_admin.disabled, false) and other_admin.status = 'active'
+  ) then
+    raise exception using errcode = '42501', message = 'Cannot remove the last active Super Admin';
+  end if;
+  if role_row.role_key = 'super_admin' and not exists (
+    select 1 from public.tenant_memberships actor_membership
+    join public.access_roles actor_role on actor_role.id = actor_membership.access_role_id
+    where actor_membership.user_id = _actor_id and actor_membership.status = 'active'
+      and actor_role.role_key = 'super_admin' and actor_role.is_active
+  ) then
+    raise exception using errcode = '42501', message = 'Only an active Super Admin may assign that role';
+  end if;
+  for role_permission in
+    select permission_key, data_scope from public.access_role_permissions where role_id = role_row.id and allowed
+  loop
+    foreach tenant_loop in array _tenant_ids loop
+      if not public.crm_has_permission(_actor_id, role_permission.permission_key, tenant_loop) then
+        raise exception using errcode = '42501', message = 'Cannot assign permissions the actor does not hold';
+      end if;
+      actor_scope := public.crm_permission_scope(_actor_id, role_permission.permission_key, tenant_loop);
+      if coalesce((scope_rank->>role_permission.data_scope)::integer, 0) > coalesce((scope_rank->>actor_scope)::integer, 0) then
+        raise exception using errcode = '42501', message = 'Cannot assign a broader data scope';
+      end if;
+    end loop;
+  end loop;
+
+  update public.tenant_memberships set status = 'ended', is_default = false
+    where user_id = _target_user_id and status = 'active' and not (tenant_id = any(_tenant_ids));
+  insert into public.tenant_memberships (user_id, tenant_id, access_role_id, status, is_default, effective_from)
+  select _target_user_id, tid, _access_role_id, 'active', tid = _default_tenant_id, now()
+  from unnest(_tenant_ids) tid
+  on conflict (user_id, tenant_id) do update set
+    access_role_id = excluded.access_role_id,
+    status = 'active',
+    is_default = excluded.is_default,
+    effective_from = now();
+
+  insert into public.user_access_audit_events (actor_user_id, target_user_id, tenant_id, action, details)
+  values (_actor_id, _target_user_id, _default_tenant_id, 'user.access.updated',
+    jsonb_build_object('role_id', _access_role_id, 'tenant_ids', to_jsonb(_tenant_ids), 'default_tenant_id', _default_tenant_id));
+  return true;
+end;
+$$;
+
+create or replace function public.crm_save_user_permission_override(
+  _actor_id uuid,
+  _user_id uuid,
+  _tenant_id bigint,
+  _permission_key text,
+  _effect text,
+  _data_scope text,
+  _reason text,
+  _expires_at timestamptz
+) returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  saved_id bigint;
+  actor_scope text;
+  scope_rank jsonb := '{"own":1,"team":2,"department":3,"tenant":4,"group":5}'::jsonb;
+begin
+  if auth.role() <> 'service_role' or _actor_id = _user_id
+    or not public.crm_has_permission(_actor_id, 'users.manage', _tenant_id) then
+    raise exception using errcode = '42501', message = 'Permission denied';
+  end if;
+  if _effect not in ('allow','deny') or _data_scope not in ('tenant','group')
+    or length(trim(_reason)) < 5 then
+    raise exception using errcode = '22023', message = 'Invalid override';
+  end if;
+  if _tenant_id is not null and _data_scope = 'group' then
+    raise exception using errcode = '22023', message = 'A company-scoped override cannot grant group-wide access';
+  end if;
+  if not exists (select 1 from public.access_permissions where permission_key = _permission_key) then
+    raise exception using errcode = '22023', message = 'Unknown permission';
+  end if;
+  if exists (select 1 from public.sales where user_id = _user_id and administrator)
+    or exists (
+      select 1 from public.tenant_memberships target_membership
+      join public.access_roles target_role on target_role.id = target_membership.access_role_id
+      where target_membership.user_id = _user_id and target_membership.status = 'active'
+        and target_role.role_key = 'super_admin' and target_role.is_active
+    ) then
+    raise exception using errcode = '42501', message = 'Group administrator permissions cannot be overridden';
+  end if;
+  if _effect = 'allow' then
+    if not public.crm_has_permission(_actor_id, _permission_key, _tenant_id) then
+      raise exception using errcode = '42501', message = 'Cannot grant a permission the actor does not hold';
+    end if;
+    actor_scope := public.crm_permission_scope(_actor_id, _permission_key, _tenant_id);
+    if coalesce((scope_rank->>_data_scope)::integer, 0) > coalesce((scope_rank->>actor_scope)::integer, 0) then
+      raise exception using errcode = '42501', message = 'Cannot grant a broader data scope';
+    end if;
+  end if;
+  if _tenant_id is not null then
+    insert into public.user_permission_overrides
+      (user_id, tenant_id, permission_key, effect, data_scope, reason, expires_at, granted_by)
+    values (_user_id, _tenant_id, _permission_key, _effect, _data_scope, trim(_reason), _expires_at, _actor_id)
+    on conflict (user_id, tenant_id, permission_key) where tenant_id is not null
+    do update set effect = excluded.effect, data_scope = excluded.data_scope,
+      reason = excluded.reason, expires_at = excluded.expires_at, granted_by = excluded.granted_by
+    returning id into saved_id;
+  else
+    insert into public.user_permission_overrides
+      (user_id, tenant_id, permission_key, effect, data_scope, reason, expires_at, granted_by)
+    values (_user_id, null, _permission_key, _effect, _data_scope, trim(_reason), _expires_at, _actor_id)
+    on conflict (user_id, permission_key) where tenant_id is null
+    do update set effect = excluded.effect, data_scope = excluded.data_scope,
+      reason = excluded.reason, expires_at = excluded.expires_at, granted_by = excluded.granted_by
+    returning id into saved_id;
+  end if;
+  insert into public.user_access_audit_events(actor_user_id,target_user_id,tenant_id,action,details)
+  values (_actor_id,_user_id,_tenant_id,'user.override.' || _effect,
+    jsonb_build_object('permission_key',_permission_key,'data_scope',_data_scope,'reason',trim(_reason),'expires_at',_expires_at));
+  return saved_id;
+end;
+$$;
+
+create or replace function public.crm_set_user_access_status(
+  _actor_id uuid,
+  _user_id uuid,
+  _status text
+) returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  membership_row record;
+  audit_tenant_id bigint;
+begin
+  if auth.role() <> 'service_role' or _actor_id = _user_id
+    or _status not in ('active','suspended','deactivated') then
+    raise exception using errcode = '42501', message = 'Permission denied';
+  end if;
+  for membership_row in
+    select tenant_id from public.tenant_memberships where user_id = _user_id and status = 'active'
+  loop
+    if not public.crm_has_permission(_actor_id, 'users.manage', membership_row.tenant_id) then
+      raise exception using errcode = '42501', message = 'Permission denied for this company';
+    end if;
+  end loop;
+  if not exists (select 1 from public.tenant_memberships where user_id = _user_id and status = 'active')
+    and not public.crm_has_permission(_actor_id, 'users.manage', null) then
+    raise exception using errcode = '42501', message = 'Permission denied';
+  end if;
+  select tenant_id into audit_tenant_id from public.tenant_memberships
+    where user_id = _user_id and status = 'active'
+    order by is_default desc, tenant_id limit 1;
+  if not exists (select 1 from public.sales where user_id = _user_id) then
+    raise exception using errcode = 'P0002', message = 'User not found';
+  end if;
+  if _status <> 'active' and exists (
+    select 1 from public.sales target where target.user_id = _user_id and (
+      target.administrator or exists (
+        select 1 from public.tenant_memberships target_membership
+        join public.access_roles target_role on target_role.id = target_membership.access_role_id
+        where target_membership.user_id = _user_id and target_membership.status = 'active'
+          and target_role.role_key = 'super_admin' and target_role.is_active
+      )
+    )
+  ) and not exists (
+    select 1 from public.sales other_user where other_user.user_id <> _user_id
+      and not coalesce(other_user.disabled, false) and other_user.status = 'active'
+      and (other_user.administrator or exists (
+        select 1 from public.tenant_memberships other_membership
+        join public.access_roles other_role on other_role.id = other_membership.access_role_id
+        where other_membership.user_id = other_user.user_id and other_membership.status = 'active'
+          and other_role.role_key = 'super_admin' and other_role.is_active
+      ))
+  ) then
+    raise exception using errcode = '42501', message = 'Cannot suspend the last active group administrator';
+  end if;
+  if _status <> 'active' and exists (
+    select 1 from public.sales target where target.user_id = _user_id and target.administrator
+    union all
+    select 1 from public.tenant_memberships target_membership
+      join public.access_roles target_role on target_role.id = target_membership.access_role_id
+      where target_membership.user_id = _user_id and target_membership.status = 'active'
+        and target_role.role_key = 'super_admin' and target_role.is_active
+  ) and public.crm_permission_scope(_actor_id, 'users.manage', null) is distinct from 'group' then
+    raise exception using errcode = '42501', message = 'Only a Group Super Admin may suspend a Group Super Admin';
+  end if;
+  update public.sales
+    set status = _status, disabled = (_status <> 'active'), updated_at = now()
+    where user_id = _user_id;
+  insert into public.user_access_audit_events(actor_user_id,target_user_id,tenant_id,action,details)
+  values (_actor_id,_user_id,audit_tenant_id,'user.status.updated',jsonb_build_object('status',_status));
+  return true;
+end;
+$$;
+
+revoke all on function public.crm_save_access_role(uuid, bigint, bigint, text, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.crm_assign_user_access(uuid, uuid, bigint, bigint[], bigint) from public, anon, authenticated;
+revoke all on function public.crm_save_user_permission_override(uuid, uuid, bigint, text, text, text, text, timestamptz) from public, anon, authenticated;
+revoke all on function public.crm_set_user_access_status(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.crm_save_access_role(uuid, bigint, bigint, text, text, text, jsonb) to service_role;
+grant execute on function public.crm_assign_user_access(uuid, uuid, bigint, bigint[], bigint) to service_role;
+grant execute on function public.crm_save_user_permission_override(uuid, uuid, bigint, text, text, text, text, timestamptz) to service_role;
+grant execute on function public.crm_set_user_access_status(uuid, uuid, text) to service_role;

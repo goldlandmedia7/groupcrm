@@ -1,15 +1,119 @@
 import { supabaseDataProvider } from "ra-supabase-core";
-import type { RAFile } from "../../types";
+import type {
+  RAFile,
+  Sale,
+  SalesFormData,
+  SearchResourceName,
+  SearchResult,
+} from "../../types";
 import { ATTACHMENTS_BUCKET } from "../commons/attachments";
 import { getSupabaseClient } from "./supabase";
 
-const getBaseDataProvider = () =>
-  supabaseDataProvider({
+const getBaseDataProvider = () => {
+  const baseProvider = supabaseDataProvider({
     instanceUrl: import.meta.env.VITE_SUPABASE_URL,
     apiKey: import.meta.env.VITE_SB_PUBLISHABLE_KEY,
     supabaseClient: getSupabaseClient(),
     sortOrder: "asc,desc.nullslast" as any,
   });
+
+  return {
+    ...baseProvider,
+    getList: (resource: string, params: any) =>
+      baseProvider.getList(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    getOne: (resource: string, params: any) =>
+      baseProvider.getOne(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    getMany: (resource: string, params: any) =>
+      baseProvider.getMany(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    getManyReference: (resource: string, params: any) =>
+      baseProvider.getManyReference(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    create: (resource: string, params: any) =>
+      baseProvider.create(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    update: (resource: string, params: any) =>
+      baseProvider.update(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    updateMany: (resource: string, params: any) =>
+      baseProvider.updateMany(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    delete: (resource: string, params: any) =>
+      baseProvider.delete(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    deleteMany: (resource: string, params: any) =>
+      baseProvider.deleteMany(
+        resource === "companies" ? "organizations" : resource,
+        params,
+      ),
+    globalSearch: async (
+      query: string,
+      resources: readonly SearchResourceName[],
+      limit: number,
+    ): Promise<SearchResult[]> => {
+      const { data, error, status } = await getSupabaseClient().rpc(
+        "global_search",
+        { query, resources, max_results: limit },
+      );
+      if (error) throw Object.assign(new Error(error.message), { status });
+      return data;
+    },
+    salesCreate: async (data: SalesFormData) => {
+      const { data: result, error } =
+        await getSupabaseClient().functions.invoke<{
+          data: Sale;
+        }>("users", {
+          method: "POST",
+          body: {
+            ...data,
+            role_key: data.role_key || "sales",
+            tenant_id: data.tenant_id || 1,
+          },
+        });
+
+      if (error) {
+        const errorContext = "context" in error ? error.context : undefined;
+        if (errorContext instanceof Response) {
+          const payload: unknown = await errorContext
+            .clone()
+            .json()
+            .catch(() => null);
+          if (
+            payload !== null &&
+            typeof payload === "object" &&
+            "message" in payload &&
+            typeof payload.message === "string"
+          ) {
+            throw new Error(payload.message);
+          }
+        }
+        throw error;
+      }
+      if (!result?.data) {
+        throw new Error("User invitation completed without a user record");
+      }
+      return result.data;
+    },
+  };
+};
 
 const processCompanyLogo = async (params: any) => {
   const logo = params.data.logo;
@@ -75,8 +179,11 @@ const processUserAvatar = async (params: any) => {
   };
 };
 
-const getBaseFilters = (resource: string, params: any) => {
-  const filters: any = {};
+const getBaseFilters = (
+  _resource: string,
+  params: { q?: string; resource?: string },
+) => {
+  const filters: Record<string, string> = {};
 
   if (params.q) {
     const column = params.resource === "contacts" ? "first_name" : "name";
@@ -86,11 +193,11 @@ const getBaseFilters = (resource: string, params: any) => {
   return filters;
 };
 
-const getBaseSort = (params: any) => {
-  const sort = {};
+const getBaseSort = (params: { sortBy?: string; sortOrder?: string }) => {
+  const sort: Record<string, string> = {};
 
   if (params.sortBy) {
-    sort[params.sortBy] = params.sortOrder;
+    sort[params.sortBy] = params.sortOrder ?? "ASC";
   }
 
   return sort;

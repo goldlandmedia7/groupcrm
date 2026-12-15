@@ -831,3 +831,107 @@ create policy "Enable insert for admin" on public.drive_bucket_config for insert
 create policy "Enable update for admin" on public.drive_bucket_config for update to authenticated using (public.is_admin_scope('organization')) with check (public.is_admin_scope('organization'));
 create policy "Enable delete for admin" on public.drive_bucket_config for delete to authenticated using (public.is_admin_scope('organization'));
 create policy "Enable read for authenticated" on public.drive_bucket_config for select to authenticated using (true);
+
+-- User & Access Management. Writes are issued through the users Edge Function
+-- with server-side authorization; authenticated clients receive read access
+-- only to catalog/role data they are entitled to inspect.
+alter table public.access_permissions enable row level security;
+alter table public.access_roles enable row level security;
+alter table public.access_role_permissions enable row level security;
+alter table public.user_permission_overrides enable row level security;
+alter table public.user_access_audit_events enable row level security;
+
+create policy "access_permissions_read_authenticated" on public.access_permissions
+    for select to authenticated using (true);
+create policy "access_roles_read_member" on public.access_roles
+    for select to authenticated using (
+      tenant_id is null
+      or exists (select 1 from public.tenant_memberships m where m.user_id = auth.uid() and m.tenant_id = access_roles.tenant_id and m.status = 'active')
+      or public.crm_has_permission(auth.uid(), 'roles.manage', tenant_id)
+    );
+create policy "access_role_permissions_read_assigned" on public.access_role_permissions
+    for select to authenticated using (
+      exists (
+        select 1 from public.tenant_memberships m
+        where m.user_id = auth.uid() and m.status = 'active' and m.access_role_id = access_role_permissions.role_id
+      )
+      or public.crm_has_permission(auth.uid(), 'roles.manage', null)
+    );
+create policy "user_permission_overrides_read_self_or_admin" on public.user_permission_overrides
+    for select to authenticated using (
+      user_id = auth.uid()
+      or public.crm_has_permission(auth.uid(), 'users.manage', tenant_id)
+    );
+create policy "user_access_audit_read_authorized" on public.user_access_audit_events
+    for select to authenticated using (
+      public.crm_has_permission(auth.uid(), 'audit.list', tenant_id)
+    );
+
+revoke all on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides, public.user_access_audit_events from anon, authenticated;
+grant select on public.user_access_audit_events to authenticated;
+grant all on public.user_access_audit_events to service_role;
+grant select on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides to authenticated;
+grant all on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides to service_role;
+
+-- Add restrictive action checks on the tenant-scoped CRM tables. Existing
+-- tenant isolation policies remain in force and are combined with these checks.
+do $$
+declare
+  table_row record;
+  policy_name text;
+  relation_id oid;
+begin
+  for table_row in
+    select * from (values
+      ('contacts','contacts'), ('contact_notes','contact_notes'),
+      ('deals','deals'), ('deal_notes','deal_notes'), ('leads','leads'),
+      ('projects','projects'), ('project_milestones','projects'),
+      ('site_visits','projects'), ('project_approvals','projects'),
+      ('project_comments','projects'), ('tasks','tasks'),
+      ('daily_reports','daily_reports'), ('conversations','conversations'),
+      ('messages','messages'), ('meetings','meetings'),
+      ('meeting_participants','meetings'), ('feed_posts','feed_posts'),
+      ('organizations','companies'), ('quotations','quotations'), ('invoices','invoices')
+    ) as policy_map(table_name, module_name)
+  loop
+    relation_id := to_regclass(format('public.%I', table_row.table_name));
+    if relation_id is null
+      or not exists (select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = table_row.table_name and column_name = 'tenant_id')
+      or not exists (select 1 from pg_class where oid = relation_id and relrowsecurity) then
+      raise notice 'Skipping action policy for %. It needs tenant_id and RLS enabled.', table_row.table_name;
+      continue;
+    end if;
+
+    policy_name := 'crm_access_' || table_row.table_name || '_select';
+    if not exists (select 1 from pg_policy where polrelid = relation_id and polname = policy_name) then
+      execute format('create policy %I on public.%I as restrictive for select to authenticated using (public.crm_has_permission(auth.uid(), %L, tenant_id) or public.crm_has_permission(auth.uid(), %L, tenant_id) or public.crm_has_permission(auth.uid(), %L, tenant_id))',
+        policy_name, table_row.table_name, table_row.module_name || '.list', table_row.module_name || '.show', table_row.module_name || '.view');
+    end if;
+
+    policy_name := 'crm_access_' || table_row.table_name || '_insert';
+    if not exists (select 1 from pg_policy where polrelid = relation_id and polname = policy_name) then
+      execute format('create policy %I on public.%I as restrictive for insert to authenticated with check (public.crm_has_permission(auth.uid(), %L, tenant_id))',
+        policy_name, table_row.table_name, table_row.module_name || '.create');
+    end if;
+
+    policy_name := 'crm_access_' || table_row.table_name || '_update';
+    if not exists (select 1 from pg_policy where polrelid = relation_id and polname = policy_name) then
+      execute format('create policy %I on public.%I as restrictive for update to authenticated using (public.crm_has_permission(auth.uid(), %L, tenant_id)) with check (public.crm_has_permission(auth.uid(), %L, tenant_id))',
+        policy_name, table_row.table_name, table_row.module_name || '.edit', table_row.module_name || '.edit');
+    end if;
+
+    policy_name := 'crm_access_' || table_row.table_name || '_delete';
+    if not exists (select 1 from pg_policy where polrelid = relation_id and polname = policy_name) then
+      execute format('create policy %I on public.%I as restrictive for delete to authenticated using (public.crm_has_permission(auth.uid(), %L, tenant_id))',
+        policy_name, table_row.table_name, table_row.module_name || '.delete');
+    end if;
+  end loop;
+end;
+$$;
+
+revoke all on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides, public.user_access_audit_events from anon, authenticated;
+grant select on public.user_access_audit_events to authenticated;
+grant all on public.user_access_audit_events to service_role;
+grant select on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides to authenticated;
+grant all on public.access_permissions, public.access_roles, public.access_role_permissions, public.user_permission_overrides to service_role;\n

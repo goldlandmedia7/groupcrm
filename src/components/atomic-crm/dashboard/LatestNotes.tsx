@@ -3,8 +3,7 @@ import { FileText } from "lucide-react";
 import { useGetIdentity, useGetList, useTranslate } from "ra-core";
 import { ReferenceField } from "@/components/admin/reference-field";
 import { TextField } from "@/components/admin/text-field";
-import { Card, CardContent } from "@/components/ui/card";
-
+import { Card, CardContent, Skeleton } from "@/components/ui/card";
 import type { Contact, ContactNote } from "../types";
 
 export const LatestNotes = () => {
@@ -29,11 +28,22 @@ export const LatestNotes = () => {
     { enabled: Number.isInteger(identity?.id) },
   );
   if (contactNotesLoading || dealNotesLoading) {
-    return null;
+    return (
+      <div className="h-96 flex items-center justify-center text-muted-foreground">
+        <Skeleton className="w-3/4 h-6" />
+        <Skeleton className="w-1/2 h-4" />
+        <Skeleton className="w-full h-4" />
+      </div>
+    );
   }
   // TypeScript guards
   if (!contactNotesData || !dealNotesData) {
-    return null;
+    return (
+      <div className="h-96 flex items-center justify-center text-muted-foreground">
+        <Skeleton className="w-3/4 h-6" />
+        <p className="ml-8">No notes yet</p>
+      </div>
+    );
   }
 
   const allNotes = ([] as any[])

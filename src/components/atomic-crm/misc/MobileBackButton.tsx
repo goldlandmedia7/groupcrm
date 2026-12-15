@@ -20,7 +20,8 @@ export const MobileBackButton = (props: { resource?: string; to?: string }) => {
       type="button"
       variant="ghost"
       size="icon"
-      className="rounded-full size-5 pr-2"
+      aria-label={to ? "Go back" : "Back to list"}
+      className="relative z-10 size-11 shrink-0 touch-manipulation rounded-full"
       onClick={(e) => {
         e.preventDefault();
         navigate(finalTo);
