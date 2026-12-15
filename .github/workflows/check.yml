@@ -86,9 +86,6 @@ jobs:
             - name: 📥 Download deps
               run: npm ci
 
-            - name: 🎭 Install Playwright browsers
-              run: npx playwright install chromium-headless-shell 1>/dev/null
-
             - name: 🔎 Unit Tests on App
               run: CI=1 npm run test:unit:app -- --run
             - name: 🔎 Unit Tests on Supabase functions
@@ -108,10 +105,7 @@ jobs:
             cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Install Playwright Browsers
-        run: npx playwright install --with-deps chromium-headless-shell 1>/dev/null
-      - name: Install wait-on and serve
-        run: npm install -g wait-on serve
+
       - name: Run Playwright tests
         run: make test-e2e-ci
 
