@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
+import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/commons/attachments";
@@ -69,6 +70,23 @@ export const MessengerPage = () => {
     meeting: Meeting;
     mode: "audio" | "video";
   } | null>(null);
+
+  // Real-time messaging via Supabase private channels
+  // Must be called exactly once at component top level (not nested in useEffects)
+  // Uses conversationId and tenantId to subscribe to private channel: tenant:{tenantId}:conversation:{conversationId}
+  useRealtimeMessaging(
+    selectedConvId,
+    activeConversation?.tenant_id || 1,
+    (_newMessage) => {
+      void refetchMessages();
+    },
+    (_updatedMessage) => {
+      void refetchMessages();
+    },
+    (_deletedMessageId) => {
+      void refetchMessages();
+    },
+  );
 
   const handleStartInstantCall = async (mode: "audio" | "video") => {
     const prefix =
@@ -169,6 +187,7 @@ export const MessengerPage = () => {
     if (serverMessages.length > 0) setLocalMessages(serverMessages);
   }, [serverMessages]);
 
+  // Real-time synchronization via local event bus
   useEffect(() => {
     if (!authUserId || !isSupabaseBackendAvailable()) return;
     void getSupabaseClient()
@@ -219,6 +238,10 @@ export const MessengerPage = () => {
       };
     }
 
+    return () => {
+      window.removeEventListener("group-crm:message-sent", handleLocalSync);
+      window.removeEventListener("group-crm:mutation", handleLocalSync);
+    };
     const supabase = getSupabaseClient();
     const conversationId = selectedConvId;
 
