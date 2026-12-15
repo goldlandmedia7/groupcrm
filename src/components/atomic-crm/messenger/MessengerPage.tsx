@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
+import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/commons/attachments";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { NewChannelModal } from "./NewChannelModal";
@@ -213,12 +214,58 @@ export const MessengerPage = () => {
       )
       .subscribe();
 
-    return () => {
-      window.removeEventListener("group-crm:message-sent", handleLocalSync);
-      window.removeEventListener("group-crm:mutation", handleLocalSync);
-      supabase.removeChannel(messageChannel);
-      supabase.removeChannel(conversationChannel);
-    };
+    useEffect(() => {
+    if (!selectedConvId) return;
+
+    const tenantId = activeConversation?.tenant_id || 1;
+
+    // Real-time messaging via Supabase Realtime Broadcast (private channels)
+    // Joins tenant:{tenant_id}:conversation:{conversationId} private channel
+    // Subscribes to message.created, message.updated, message.deleted events
+    // Reconciles with TanStack Query cache after each event
+    useRealtimeMessaging(
+      selectedConvId,
+      tenantId,
+      (newMessage) => {
+        void refetchMessages();
+      },
+      (updatedMessage) => {
+        void refetchMessages();
+      },
+      (deletedMessageId) => {
+        void refetchMessages();
+      },
+    );
+  }, [selectedConvId, refetchMessages, refetchConversations]);
+
+  return () => {
+    window.removeEventListener("group-crm:message-sent", handleLocalSync);
+    window.removeEventListener("group-crm:mutation", handleLocalSync);
+    supabase.removeChannel(messageChannel);
+    supabase.removeChannel(conversationChannel);
+  };
+}, [selectedConvId, refetchMessages, refetchConversations, activeConversation?.tenant_id]);
+
+  // Real-time messaging via Supabase Realtime Broadcast (private channels)
+  // Subscribes to message.created, message.updated, message.deleted events
+  // on tenant:{tenant_id}:conversation:{conversationId} private channel
+  // Reconciles with TanStack Query cache after each event
+  useEffect(() => {
+    if (!selectedConvId) return;
+
+    useRealtimeMessaging(
+      selectedConvId,
+      activeConversation?.tenant_id || 1,
+      (newMessage) => {
+        void refetchMessages();
+      },
+      (updatedMessage) => {
+        void refetchMessages();
+      },
+      (deletedMessageId) => {
+        void refetchMessages();
+      },
+    );
   }, [selectedConvId, refetchMessages, refetchConversations]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
