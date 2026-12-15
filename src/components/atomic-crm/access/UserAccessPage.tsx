@@ -69,9 +69,14 @@ async function invokeAccess<T>(
   action: string,
   payload: Record<string, unknown> = {},
 ) {
+  const { data: sessionData } = await getSupabaseClient().auth.getSession();
+  const headers: Record<string, string> = {};
+  if (sessionData?.session?.access_token) {
+    headers.Authorization = `Bearer ${sessionData.session.access_token}`;
+  }
   const { data, error } = await getSupabaseClient().functions.invoke(
     "user-access",
-    { body: { action, ...payload } },
+    { body: { action, ...payload }, headers },
   );
   if (error)
     throw new Error(error.message || "Access management request failed");

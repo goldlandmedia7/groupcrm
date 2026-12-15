@@ -473,7 +473,7 @@ export const MessengerPage = () => {
       await persistOptimisticMessage(
         newMessage,
         async (data) => {
-          const { data: _savedMessage, error } = await getSupabaseClient().rpc(
+          const { data: savedMessage, error } = await getSupabaseClient().rpc(
             "crm_send_message",
             {
               _conversation_id: data.conversation_id,
@@ -490,10 +490,8 @@ export const MessengerPage = () => {
         },
         setLocalMessages,
       );
-      setInputText((current) => (current === newMessage.body ? "" : current));
-      setStagedAttachment((current) =>
-        current === stagedAttachment ? null : current,
-      );
+      setInputText("");
+      setStagedAttachment(null);
       void refetchMessages();
     } catch (error) {
       notify(

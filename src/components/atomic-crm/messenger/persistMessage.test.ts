@@ -17,7 +17,7 @@ describe("persistOptimisticMessage", () => {
     const updateMessages = (update: (current: Message[]) => Message[]) => {
       messages = update(messages);
     };
-    const persist = vi.fn().mockResolvedValue({});
+    const persist = vi.fn().mockResolvedValue({ data: message });
 
     await persistOptimisticMessage(message, persist, updateMessages);
 

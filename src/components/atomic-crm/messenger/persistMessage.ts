@@ -5,7 +5,9 @@ type MessageWithoutLocalId = Omit<Message, "id">;
 /** Persist an optimistic message without sending its browser-only ID to Postgres. */
 export async function persistOptimisticMessage(
   message: Message,
-  persist: (payload: MessageWithoutLocalId) => Promise<unknown>,
+  persist: (
+    payload: MessageWithoutLocalId,
+  ) => Promise<{ data: Message } | undefined>,
   updateMessages: (update: (messages: Message[]) => Message[]) => void,
 ) {
   updateMessages((messages) => [
@@ -19,7 +21,11 @@ export async function persistOptimisticMessage(
   } = message;
 
   try {
-    await persist(payload);
+    const result = await persist(payload);
+    const savedMessage = result?.data;
+    if (!savedMessage) {
+      throw new Error("Message persistence returned no data");
+    }
     updateMessages((messages) =>
       messages.map((current) =>
         current.id === message.id
