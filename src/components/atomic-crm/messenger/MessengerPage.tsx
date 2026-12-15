@@ -35,11 +35,15 @@ import { NewChannelModal } from "./NewChannelModal";
 import { AttachProjectModal } from "./AttachProjectModal";
 import { MeetingPanel } from "../meetings/MeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
+import { persistOptimisticMessage } from "./persistMessage";
+import { getAuthUserId } from "../providers/commons/canAccess";
 
 export const MessengerPage = () => {
   const notify = useNotify();
   const [create] = useCreate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { identity } = useGetIdentity();
+  const authUserId = getAuthUserId(identity);
 
   // Active channel id from URL query or default to 1
   const initialConvId = Number(searchParams.get("c")) || 1;
@@ -152,6 +156,9 @@ export const MessengerPage = () => {
   const [localConversations, setLocalConversations] =
     useState<Conversation[]>(serverConversations);
   const [localMessages, setLocalMessages] = useState<Message[]>(serverMessages);
+  const [readPositions, setReadPositions] = useState<Record<number, string>>(
+    {},
+  );
 
   useEffect(() => {
     if (serverConversations.length > 0)
@@ -161,6 +168,40 @@ export const MessengerPage = () => {
   useEffect(() => {
     if (serverMessages.length > 0) setLocalMessages(serverMessages);
   }, [serverMessages]);
+
+  useEffect(() => {
+    if (!authUserId || !isSupabaseBackendAvailable()) return;
+    void getSupabaseClient()
+      .from("conversation_reads")
+      .select("conversation_id,last_read_at")
+      .eq("user_id", authUserId)
+      .then(({ data, error }) => {
+        if (error) return;
+        setReadPositions(
+          Object.fromEntries(
+            (data || []).map((row) => [row.conversation_id, row.last_read_at]),
+          ),
+        );
+      });
+  }, [authUserId]);
+
+  useEffect(() => {
+    if (!localConversations.length) return;
+    setLocalConversations((conversations) =>
+      conversations.map((conversation) => {
+        const lastReadAt = readPositions[conversation.id];
+        const unreadCount = lastReadAt
+          ? localMessages.filter(
+              (message) =>
+                message.conversation_id === conversation.id &&
+                message.sender_id !== authUserId &&
+                message.created_at > lastReadAt,
+            ).length
+          : conversation.unread_count;
+        return { ...conversation, unread_count: unreadCount };
+      }),
+    );
+  }, [authUserId, localMessages, readPositions]);
 
   // Real-time synchronization via Supabase Realtime (v2 postgres_changes) + local event bus
   useEffect(() => {
@@ -387,8 +428,6 @@ export const MessengerPage = () => {
   const dmChatsList = filteredConversations.filter((c) => c.type === "dm");
 
   // Current logged in persona from auth identity
-  const { identity } = useGetIdentity();
-
   const currentPersona = useMemo(() => {
     if (!identity)
       return {
@@ -412,7 +451,20 @@ export const MessengerPage = () => {
     };
   }, [identity]);
 
-  const authUserId = (identity as any)?.user_id || identity?.id;
+  // Persist the user's read position whenever they open a conversation.
+  useEffect(() => {
+    if (!authUserId || !selectedConvId || !isSupabaseBackendAvailable()) return;
+    const supabase = getSupabaseClient();
+    void supabase.from("conversation_reads").upsert(
+      {
+        conversation_id: selectedConvId,
+        user_id: authUserId,
+        last_read_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "conversation_id,user_id" },
+    );
+  }, [authUserId, selectedConvId]);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -464,23 +516,94 @@ export const MessengerPage = () => {
       created_at: new Date().toISOString(),
     };
 
-    // Optimistic update
-    setLocalMessages((prev) => [...prev, newMessage]);
-    setInputText("");
-    setStagedAttachment(null);
-
     try {
-      await create(
-        "messages",
-        { data: newMessage },
+      await persistOptimisticMessage(
+        newMessage,
+        async (data) => {
+          const { data: savedMessage, error } = await getSupabaseClient().rpc(
+            "crm_send_message",
+            {
+              _conversation_id: data.conversation_id,
+              _body: data.body,
+              _sender_name: data.sender_name,
+              _sender_role: data.sender_role,
+              _attachments: data.attachments,
+              _project_ref: data.project_ref,
+              _project_id: data.project_id,
+            },
+          );
+          if (error) throw error;
+          return { data: savedMessage as Message };
+        },
+        setLocalMessages,
+      );
+      setInputText("");
+      setStagedAttachment(null);
+      void refetchMessages();
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "Message could not be saved. Please try again.",
+        { type: "error" },
+      );
+    }
+  };
+
+  const handleRetryMessage = async (message: Message) => {
+    setLocalMessages((messages) =>
+      messages.map((current) =>
+        current.id === message.id
+          ? { ...current, delivery_status: "pending" }
+          : current,
+      ),
+    );
+    const {
+      id: _id,
+      delivery_status: _status,
+      conversation_id,
+      tenant_id: _tenant_id,
+      sender_id: _sender_id,
+      sender_name,
+      sender_role,
+      body,
+      attachments,
+      project_ref,
+      project_id,
+    } = message;
+    try {
+      const { data: _savedMessage, error } = await getSupabaseClient().rpc(
+        "crm_send_message",
         {
-          onSuccess: () => {
-            refetchMessages();
-          },
+          _conversation_id: conversation_id,
+          _body: body,
+          _sender_name: sender_name,
+          _sender_role: sender_role,
+          _attachments: attachments,
+          _project_ref: project_ref,
+          _project_id: project_id,
         },
       );
-    } catch {
-      // Local state already updated
+      if (error) throw error;
+      setLocalMessages((messages) =>
+        messages.map((current) =>
+          current.id === message.id
+            ? { ...current, delivery_status: "sent" }
+            : current,
+        ),
+      );
+      void refetchMessages();
+    } catch (error) {
+      setLocalMessages((messages) =>
+        messages.map((current) =>
+          current.id === message.id
+            ? { ...current, delivery_status: "failed" }
+            : current,
+        ),
+      );
+      notify(error instanceof Error ? error.message : "Message retry failed.", {
+        type: "error",
+      });
     }
   };
 
@@ -816,7 +939,8 @@ export const MessengerPage = () => {
               <button
                 type="button"
                 onClick={() => setShowMobileChat(false)}
-                className="md:hidden p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0"
+                aria-label="Back to conversations"
+                className="md:hidden relative z-10 size-11 rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0 touch-manipulation"
                 title="Back to Channels"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -972,6 +1096,28 @@ export const MessengerPage = () => {
                             </div>
                           )}
                         </div>
+
+                        {msg.delivery_status &&
+                          msg.delivery_status !== "sent" && (
+                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                              <span>
+                                {msg.delivery_status === "pending"
+                                  ? "Sending…"
+                                  : "Could not send"}
+                              </span>
+                              {msg.delivery_status === "failed" && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 px-2 text-[10px]"
+                                  onClick={() => void handleRetryMessage(msg)}
+                                >
+                                  Retry
+                                </Button>
+                              )}
+                            </div>
+                          )}
 
                         {/* Attachments Card */}
                         {msg.attachments && msg.attachments.length > 0 && (

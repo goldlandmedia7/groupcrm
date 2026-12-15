@@ -4,6 +4,16 @@ import "./index.css";
 import App from "./App.tsx";
 import { ThemeProvider } from "./lib/theme-provider";
 
+// Automatically reload once when a lazy-loaded chunk 404s after a new deployment
+window.addEventListener("vite:preloadError", (event) => {
+  const key = "vite-preload-reloaded";
+  if (!sessionStorage.getItem(key)) {
+    sessionStorage.setItem(key, "1");
+    event.preventDefault();
+    window.location.reload();
+  }
+});
+
 // Default tenant branding - placeholders until client supplies brand assets
 // These will be overridden per-tenant via the ThemeProvider branding prop
 const defaultBranding = {

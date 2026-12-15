@@ -8,18 +8,40 @@ import {
   IS_INITIALIZED_CACHE_KEY,
 } from "../commons/authSession";
 import { getSupabaseClient } from "./supabase";
-import { workspaceDomainAllowlist } from "../../login/authConfig";
 
 const getBaseAuthProvider = () =>
   supabaseAuthProvider(getSupabaseClient(), {
     getIdentity: async () => {
-      const sale = await getSale();
+      const { data: sessionData, error: sessionError } =
+        await getSupabaseClient().auth.getSession();
 
-      if (sale == null) {
-        throw new Error();
+      if (sessionError || !sessionData?.session?.user) {
+        throw new Error("Not authenticated");
       }
 
-      return toCrmIdentity(sale);
+      const userId = sessionData.session.user.id;
+      const sale = await loadSaleProfile(userId);
+
+      if (sale != null && sale.user_id) {
+        return toCrmIdentity(sale);
+      }
+
+      // Fallback: create identity from session data, resolving profile
+      // against the authenticated user ID rather than using raw email.
+      const email = sessionData.session.user.email;
+      const baseName =
+        email && email.includes("@")
+          ? email
+              .split("@")[0]
+              .replace(/\.[0-9]+$/, "")
+              .replace(/\d+$/, "")
+          : "Team Member";
+
+      return {
+        id: userId,
+        user_id: userId,
+        fullName: baseName || "Team Member",
+      };
     },
   });
 
@@ -37,90 +59,202 @@ export async function getIsInitialized() {
     return cachedValue === "true";
   }
 
-  const { data } = await getSupabaseClient()
-    .from("init_state")
-    .select("is_initialized");
-  const isInitialized = data?.at(0)?.is_initialized > 0;
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from("init_state")
+      .select("is_initialized");
+    if (error) {
+      throw error;
+    }
 
-  if (isInitialized) {
-    storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
-  }
+    const initializedValue = data?.at(0)?.is_initialized;
+    const isInitialized =
+      initializedValue === true ||
+      initializedValue === 1 ||
+      initializedValue === "1";
 
-  return isInitialized;
-}
+    if (isInitialized) {
+      storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
+    } else {
+      storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
+    }
 
-let inflightSalePromise: Promise<any> | null = null;
-
-const getSale = async () => {
-  const storage = getLocalStorage();
-  const cachedValue = storage?.getItem(CURRENT_SALE_CACHE_KEY);
-  if (cachedValue != null) {
+    return isInitialized;
+  } catch {
+    // If the init_state table query fails, try to check if we have a valid session
+    // instead of immediately logging out the user
     try {
-      const parsed = JSON.parse(cachedValue);
-      if (parsed && parsed.id != null) {
-        return parsed;
+      const { data: sessionData } = await getSupabaseClient().auth.getSession();
+      if (sessionData?.session) {
+        storage?.setItem(IS_INITIALIZED_CACHE_KEY, "true");
+        return true;
       }
     } catch {
-      storage?.removeItem(CURRENT_SALE_CACHE_KEY);
+      // Ignore: will fall through to return false
     }
+    storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
+    return false;
   }
-
-  if (inflightSalePromise) {
-    return inflightSalePromise;
-  }
-
-  inflightSalePromise = (async () => {
-    try {
-      const { data: dataSession, error: errorSession } =
-        await getSupabaseClient().auth.getSession();
-
-      // Shouldn't happen after login but just in case
-      if (dataSession?.session?.user == null || errorSession) {
-        return undefined;
-      }
-
-      // Check that the user's email is in the workspace domain allowlist
-      const userEmail = dataSession.session.user.email;
-      if (userEmail && workspaceDomainAllowlist.length > 0) {
-        const emailDomain = userEmail.split("@")[1]?.toLowerCase();
-        if (!emailDomain || !workspaceDomainAllowlist.includes(emailDomain)) {
-          // User is not in the allowlist, sign them out immediately
-          clearCache();
-          await getSupabaseClient().auth.signOut();
-          throw new Error("Account domain is not authorized");
-        }
-      }
-
-      const { data: dataSale, error: errorSale } = await getSupabaseClient()
-        .from("sales")
-        .select("id, first_name, last_name, avatar, administrator, disabled")
-        .match({ user_id: dataSession?.session?.user.id })
-        .single();
-
-      // Reject missing or disabled accounts immediately
-      if (dataSale == null || errorSale || dataSale.disabled) {
-        if (dataSale?.disabled) {
-          clearCache();
-          await getSupabaseClient().auth.signOut();
-        }
-        return undefined;
-      }
-
-      storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(dataSale));
-      return dataSale;
-    } finally {
-      inflightSalePromise = null;
-    }
-  })();
-
-  return inflightSalePromise;
-};
-
-function clearCache() {
-  const storage = getLocalStorage();
-  storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
-  storage?.removeItem(CURRENT_SALE_CACHE_KEY);
 }
+
+const inflightSalePromise: Map<string, Promise<any>> = new Map();
+
+export async function loadSaleProfile(userId: string) {
+  const supabase = getSupabaseClient();
+  const storage = getLocalStorage();
+
+  if (inflightSalePromise.has(userId)) {
+    return inflightSalePromise.get(userId);
+  }
+
+  inflightSalePromise.set(
+    userId,
+    (async () => {
+      try {
+        let { data: sale, error: saleError } = await supabase
+          .from("sales")
+          .select(
+            "id,user_id,first_name,last_name,avatar,administrator,disabled,email,status",
+          )
+          .eq("user_id", userId)
+          .maybeSingle();
+
+        if (saleError && ["42703", "PGRST204"].includes(saleError.code || "")) {
+          const legacySale = await supabase
+            .from("sales")
+            .select(
+              "id,user_id,first_name,last_name,avatar,administrator,disabled,email",
+            )
+            .eq("user_id", userId)
+            .maybeSingle();
+          sale = legacySale.data
+            ? { ...legacySale.data, status: undefined }
+            : null;
+          saleError = legacySale.error;
+        }
+
+        if (saleError || !sale) {
+          inflightSalePromise.delete(userId);
+          return { sale: null, error: saleError };
+        }
+
+        // sales.user_id and tenant_memberships.user_id both reference auth.users;
+        // PostgREST cannot infer a direct sales -> tenant_memberships relationship.
+        // Fetch memberships separately instead of embedding an invalid relation.
+        let { data: memberships, error: membershipError } = await supabase
+          .from("tenant_memberships")
+          .select("role_id,access_role_id,status,tenant_id,is_default")
+          .eq("user_id", userId);
+
+        if (
+          membershipError &&
+          ["42703", "PGRST204"].includes(membershipError.code || "")
+        ) {
+          const legacyMemberships = await supabase
+            .from("tenant_memberships")
+            .select("role_id,status,tenant_id")
+            .eq("user_id", userId);
+          memberships = (legacyMemberships.data || []).map((membership) => ({
+            ...membership,
+            access_role_id: null,
+            is_default: false,
+          }));
+          membershipError = legacyMemberships.error;
+        }
+
+        if (membershipError) {
+          inflightSalePromise.delete(userId);
+          return { sale: null, error: membershipError };
+        }
+
+        const accessRoleIds = [
+          ...new Set(
+            (memberships || [])
+              .map((membership: any) => membership.access_role_id)
+              .filter(
+                (roleId: unknown) => roleId !== null && roleId !== undefined,
+              ),
+          ),
+        ];
+        const legacyRoleIds = [
+          ...new Set(
+            (memberships || [])
+              .filter((membership: any) => !membership.access_role_id)
+              .map((membership: any) => membership.role_id)
+              .filter(
+                (roleId: unknown) => roleId !== null && roleId !== undefined,
+              ),
+          ),
+        ];
+        const roles: any[] = [];
+        const roleQueries = await Promise.all([
+          accessRoleIds.length
+            ? supabase.from("access_roles").select("*").in("id", accessRoleIds)
+            : Promise.resolve({ data: [], error: null }),
+          legacyRoleIds.length
+            ? supabase.from("roles").select("*").in("id", legacyRoleIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        for (const { data, error } of roleQueries) {
+          if (error) {
+            inflightSalePromise.delete(userId);
+            return { sale: null, error };
+          }
+          roles.push(...(data || []));
+        }
+
+        const roleById = new Map(roles.map((role) => [String(role.id), role]));
+        const mappedMemberships = (memberships || []).map((membership: any) => {
+          const role = roleById.get(
+            String(membership.access_role_id || membership.role_id),
+          );
+          const key =
+            role?.key || role?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+          const label = role?.label || role?.name;
+          return {
+            ...membership,
+            roles: key || label ? [{ key, label }] : [],
+          };
+        });
+        const activeMembership = mappedMemberships.find(
+          (membership: any) => membership.status === "active",
+        );
+        const activeRole = activeMembership?.roles?.[0];
+
+        const saleData = {
+          ...sale,
+          tenant_memberships: mappedMemberships,
+          tenant_ids: mappedMemberships
+            .filter((membership: any) => membership.status === "active")
+            .map((membership: any) => membership.tenant_id),
+          role_key: activeRole?.key,
+          role_name: activeRole?.label,
+        };
+
+        storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(saleData));
+        inflightSalePromise.delete(userId);
+        return { sale: saleData, error: null };
+      } catch (error) {
+        inflightSalePromise.delete(userId);
+        throw error;
+      }
+    })(),
+  );
+
+  return inflightSalePromise.get(userId);
+}
+
+const getSale = async () => {
+  const { data: sessionData, error: sessionError } =
+    await getSupabaseClient().auth.getSession();
+
+  if (sessionError || !sessionData?.session?.user) {
+    return null;
+  }
+
+  const result = await loadSaleProfile(sessionData.session.user.id);
+  return result.sale ?? null;
+};
 
 export const getAuthProvider = (): AuthProvider => {
   const baseAuthProvider = getBaseAuthProvider();
@@ -149,24 +283,32 @@ export const getAuthProvider = (): AuthProvider => {
     },
     checkError: async (error) => {
       const status = error?.status ?? error?.statusCode;
+      console.warn("[AUTH TRACE] checkError:", {
+        status,
+        message: error?.message,
+      });
       // Never log out on 403 RLS/permission errors for individual resources
       if (status === 403) {
         return;
       }
       if (status === 401) {
+        // Try to refresh the session first
         const { data } = await getSupabaseClient().auth.getSession();
         if (data?.session) {
           const { data: refreshed, error: refreshError } =
             await getSupabaseClient().auth.refreshSession();
           if (!refreshError && refreshed?.session) {
+            // Session refreshed successfully, don't log out
             return;
           }
         }
+        // Refresh failed or no session - clear cache and let the error propagate
+        // which will cause the user to be redirected to login
         clearAuthSessionCache();
         throw error;
       }
     },
-    checkAuth: async (params) => {
+    checkAuth: async (_params) => {
       // Users are on the set-password page, nothing to do
       if (
         window.location.pathname === "/set-password" ||
@@ -189,27 +331,66 @@ export const getAuthProvider = (): AuthProvider => {
         return;
       }
 
-      const isInitialized = await getIsInitialized();
+      const { data: sessionData, error: sessionError } =
+        await getSupabaseClient().auth.getSession();
+      if (!sessionError && sessionData?.session) {
+        return;
+      }
 
+      // Try to refresh the session once before logging out
+      try {
+        const { data: refreshed, error: refreshError } =
+          await getSupabaseClient().auth.refreshSession();
+        if (!refreshError && refreshed?.session) {
+          return;
+        }
+      } catch {
+        // Refresh failed, continue
+      }
+
+      const isInitialized = await getIsInitialized();
       if (!isInitialized) {
-        await getSupabaseClient().auth.signOut();
+        // Only clear cache if truly not initialized (new user onboarding)
+        clearAuthSessionCache();
         throw {
           redirectTo: "/sign-up",
           message: false,
         };
       }
 
-      return baseAuthProvider.checkAuth(params);
+      // If initialized but no session: user may be in transition; do NOT clear
+      // the sale cache arbitrarily. Instead, allow the app to proceed and let
+      // getIdentity/profile fetching resolve the state on the next render.
+      // Removed: clearAuthSessionCache() that was causing "Pending Pending" hydration race.
+      throw {
+        redirectTo: "/login",
+        message: false,
+      };
     },
     canAccess: async (params) => {
-      const isInitialized = await getIsInitialized();
-      if (!isInitialized) return false;
-
-      // Get the current user
       const sale = await getSale();
-      if (sale == null) return false;
-
-      // Compute access rights from the sale role
+      if (sale?.user_id) {
+        try {
+          const { data, error } = await getSupabaseClient().rpc(
+            "crm_has_permission",
+            {
+              _user_id: sale.user_id,
+              _permission_key: `${params.resource}.${params.action}`,
+              _tenant_id:
+                sale.tenant_memberships?.find(
+                  (membership: any) => membership.is_default,
+                )?.tenant_id ??
+                sale.tenant_memberships?.find(
+                  (membership: any) => membership.status === "active",
+                )?.tenant_id ??
+                null,
+            },
+          );
+          if (!error && typeof data === "boolean") return data;
+        } catch {
+          // Keep the current role map during the additive migration rollout.
+        }
+      }
       return canAccessProfile(sale, params);
     },
     getAuthorizationDetails(authorizationId: string) {

@@ -159,6 +159,12 @@ export const ProjectList = () => {
             Delayed
           </Badge>
         );
+      case "cancelled":
+        return (
+          <Badge variant="outline" className="text-muted-foreground">
+            Cancelled
+          </Badge>
+        );
     }
   };
 
@@ -223,6 +229,7 @@ export const ProjectList = () => {
             <option value="completed">Completed</option>
             <option value="on_hold">On Hold</option>
             <option value="delayed">Delayed</option>
+            <option value="cancelled">Cancelled</option>
           </select>
 
           <CanAccess resource="projects" action="create">

@@ -38,7 +38,7 @@ import { MobileContent } from "../layout/MobileContent";
 export const ContactList = () => {
   const { identity } = useGetIdentity();
 
-  if (!identity) return null;
+  if (!identity) return <ContactEmpty />;
 
   return (
     <List

@@ -93,6 +93,16 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         keepNames: true,
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("@livekit") || id.includes("livekit-client"))
+            return "vendor-livekit";
+          if (id.includes("@supabase") || id.includes("supabase"))
+            return "vendor-supabase";
+          if (id.includes("react") || id.includes("react-router"))
+            return "vendor-react";
+          return "vendor-ui";
+        },
       },
     },
     sourcemap: process.env.NODE_ENV !== "production",
