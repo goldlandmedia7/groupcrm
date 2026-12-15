@@ -12,21 +12,36 @@ import { getSupabaseClient } from "./supabase";
 const getBaseAuthProvider = () =>
   supabaseAuthProvider(getSupabaseClient(), {
     getIdentity: async () => {
-      const sale = await getSale();
+      const { data: sessionData, error: sessionError } =
+        await getSupabaseClient().auth.getSession();
 
-      if (sale == null) {
-        const { data } = await getSupabaseClient().auth.getSession();
-        if (data?.session?.user) {
-          return {
-            id: data.session.user.id,
-            user_id: data.session.user.id,
-            fullName: data.session.user.email || "Team Member",
-          };
-        }
+      if (sessionError || !sessionData?.session?.user) {
         throw new Error("Not authenticated");
       }
 
-      return toCrmIdentity(sale);
+      const userId = sessionData.session.user.id;
+      const sale = await loadSaleProfile(userId);
+
+      if (sale != null && sale.user_id) {
+        return toCrmIdentity(sale);
+      }
+
+      // Fallback: create identity from session data, resolving profile
+      // against the authenticated user ID rather than using raw email.
+      const email = sessionData.session.user.email;
+      const baseName =
+        email && email.includes("@")
+          ? email
+              .split("@")[0]
+              .replace(/\.[0-9]+$/, "")
+              .replace(/\d+$/, "")
+          : "Team Member";
+
+      return {
+        id: userId,
+        user_id: userId,
+        fullName: baseName || "Team Member",
+      };
     },
   });
 
@@ -82,192 +97,164 @@ export async function getIsInitialized() {
   }
 }
 
-let inflightSalePromise: Promise<any> | null = null;
+const inflightSalePromise: Map<string, Promise<any>> = new Map();
 
 export async function loadSaleProfile(userId: string) {
   const supabase = getSupabaseClient();
-  let { data: sale, error: saleError } = await supabase
-    .from("sales")
-    .select(
-      "id,user_id,first_name,last_name,avatar,administrator,disabled,email,status",
-    )
-    .eq("user_id", userId)
-    .maybeSingle();
+  const storage = getLocalStorage();
 
-  if (saleError && ["42703", "PGRST204"].includes(saleError.code || "")) {
-    const legacySale = await supabase
-      .from("sales")
-      .select(
-        "id,user_id,first_name,last_name,avatar,administrator,disabled,email",
-      )
-      .eq("user_id", userId)
-      .maybeSingle();
-    sale = legacySale.data ? { ...legacySale.data, status: undefined } : null;
-    saleError = legacySale.error;
+  if (inflightSalePromise.has(userId)) {
+    return inflightSalePromise.get(userId);
   }
 
-  if (saleError || !sale) return { sale: null, error: saleError };
+  inflightSalePromise.set(
+    userId,
+    (async () => {
+      try {
+        let { data: sale, error: saleError } = await supabase
+          .from("sales")
+          .select(
+            "id,user_id,first_name,last_name,avatar,administrator,disabled,email,status",
+          )
+          .eq("user_id", userId)
+          .maybeSingle();
 
-  // sales.user_id and tenant_memberships.user_id both reference auth.users;
-  // PostgREST cannot infer a direct sales -> tenant_memberships relationship.
-  // Fetch memberships separately instead of embedding an invalid relation.
-  let { data: memberships, error: membershipError } = await supabase
-    .from("tenant_memberships")
-    .select("role_id,access_role_id,status,tenant_id,is_default")
-    .eq("user_id", userId);
+        if (saleError && ["42703", "PGRST204"].includes(saleError.code || "")) {
+          const legacySale = await supabase
+            .from("sales")
+            .select(
+              "id,user_id,first_name,last_name,avatar,administrator,disabled,email",
+            )
+            .eq("user_id", userId)
+            .maybeSingle();
+          sale = legacySale.data
+            ? { ...legacySale.data, status: undefined }
+            : null;
+          saleError = legacySale.error;
+        }
 
-  if (
-    membershipError &&
-    ["42703", "PGRST204"].includes(membershipError.code || "")
-  ) {
-    const legacyMemberships = await supabase
-      .from("tenant_memberships")
-      .select("role_id,status,tenant_id")
-      .eq("user_id", userId);
-    memberships = (legacyMemberships.data || []).map((membership) => ({
-      ...membership,
-      access_role_id: null,
-      is_default: false,
-    }));
-    membershipError = legacyMemberships.error;
-  }
+        if (saleError || !sale) {
+          inflightSalePromise.delete(userId);
+          return { sale: null, error: saleError };
+        }
 
-  if (membershipError) return { sale: null, error: membershipError };
+        // sales.user_id and tenant_memberships.user_id both reference auth.users;
+        // PostgREST cannot infer a direct sales -> tenant_memberships relationship.
+        // Fetch memberships separately instead of embedding an invalid relation.
+        let { data: memberships, error: membershipError } = await supabase
+          .from("tenant_memberships")
+          .select("role_id,access_role_id,status,tenant_id,is_default")
+          .eq("user_id", userId);
 
-  const accessRoleIds = [
-    ...new Set(
-      (memberships || [])
-        .map((membership: any) => membership.access_role_id)
-        .filter((roleId: unknown) => roleId !== null && roleId !== undefined),
-    ),
-  ];
-  const legacyRoleIds = [
-    ...new Set(
-      (memberships || [])
-        .filter((membership: any) => !membership.access_role_id)
-        .map((membership: any) => membership.role_id)
-        .filter((roleId: unknown) => roleId !== null && roleId !== undefined),
-    ),
-  ];
-  const roles: any[] = [];
-  const roleQueries = await Promise.all([
-    accessRoleIds.length
-      ? supabase.from("access_roles").select("*").in("id", accessRoleIds)
-      : Promise.resolve({ data: [], error: null }),
-    legacyRoleIds.length
-      ? supabase.from("roles").select("*").in("id", legacyRoleIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  for (const { data, error } of roleQueries) {
-    if (error) return { sale: null, error };
-    roles.push(...(data || []));
-  }
+        if (
+          membershipError &&
+          ["42703", "PGRST204"].includes(membershipError.code || "")
+        ) {
+          const legacyMemberships = await supabase
+            .from("tenant_memberships")
+            .select("role_id,status,tenant_id")
+            .eq("user_id", userId);
+          memberships = (legacyMemberships.data || []).map((membership) => ({
+            ...membership,
+            access_role_id: null,
+            is_default: false,
+          }));
+          membershipError = legacyMemberships.error;
+        }
 
-  const roleById = new Map(roles.map((role) => [String(role.id), role]));
-  const mappedMemberships = (memberships || []).map((membership: any) => {
-    const role = roleById.get(
-      String(membership.access_role_id || membership.role_id),
-    );
-    const key =
-      role?.key || role?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-    const label = role?.label || role?.name;
-    return {
-      ...membership,
-      roles: key || label ? [{ key, label }] : [],
-    };
-  });
-  const activeMembership = mappedMemberships.find(
-    (membership: any) => membership.status === "active",
+        if (membershipError) {
+          inflightSalePromise.delete(userId);
+          return { sale: null, error: membershipError };
+        }
+
+        const accessRoleIds = [
+          ...new Set(
+            (memberships || [])
+              .map((membership: any) => membership.access_role_id)
+              .filter(
+                (roleId: unknown) => roleId !== null && roleId !== undefined,
+              ),
+          ),
+        ];
+        const legacyRoleIds = [
+          ...new Set(
+            (memberships || [])
+              .filter((membership: any) => !membership.access_role_id)
+              .map((membership: any) => membership.role_id)
+              .filter(
+                (roleId: unknown) => roleId !== null && roleId !== undefined,
+              ),
+          ),
+        ];
+        const roles: any[] = [];
+        const roleQueries = await Promise.all([
+          accessRoleIds.length
+            ? supabase.from("access_roles").select("*").in("id", accessRoleIds)
+            : Promise.resolve({ data: [], error: null }),
+          legacyRoleIds.length
+            ? supabase.from("roles").select("*").in("id", legacyRoleIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        for (const { data, error } of roleQueries) {
+          if (error) {
+            inflightSalePromise.delete(userId);
+            return { sale: null, error };
+          }
+          roles.push(...(data || []));
+        }
+
+        const roleById = new Map(roles.map((role) => [String(role.id), role]));
+        const mappedMemberships = (memberships || []).map((membership: any) => {
+          const role = roleById.get(
+            String(membership.access_role_id || membership.role_id),
+          );
+          const key =
+            role?.key || role?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+          const label = role?.label || role?.name;
+          return {
+            ...membership,
+            roles: key || label ? [{ key, label }] : [],
+          };
+        });
+        const activeMembership = mappedMemberships.find(
+          (membership: any) => membership.status === "active",
+        );
+        const activeRole = activeMembership?.roles?.[0];
+
+        const saleData = {
+          ...sale,
+          tenant_memberships: mappedMemberships,
+          tenant_ids: mappedMemberships
+            .filter((membership: any) => membership.status === "active")
+            .map((membership: any) => membership.tenant_id),
+          role_key: activeRole?.key,
+          role_name: activeRole?.label,
+        };
+
+        storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(saleData));
+        inflightSalePromise.delete(userId);
+        return { sale: saleData, error: null };
+      } catch (error) {
+        inflightSalePromise.delete(userId);
+        throw error;
+      }
+    })(),
   );
-  const activeRole = activeMembership?.roles?.[0];
 
-  return {
-    sale: {
-      ...sale,
-      tenant_memberships: mappedMemberships,
-      tenant_ids: mappedMemberships
-        .filter((membership: any) => membership.status === "active")
-        .map((membership: any) => membership.tenant_id),
-      role_key: activeRole?.key,
-      role_name: activeRole?.label,
-    },
-    error: null,
-  };
+  return inflightSalePromise.get(userId);
 }
 
 const getSale = async () => {
-  const storage = getLocalStorage();
-  const cachedValue = storage?.getItem(CURRENT_SALE_CACHE_KEY);
-  if (cachedValue != null) {
-    try {
-      const parsed = JSON.parse(cachedValue);
-      if (parsed && parsed.id != null) {
-        return parsed;
-      }
-    } catch {
-      storage?.removeItem(CURRENT_SALE_CACHE_KEY);
-    }
+  const { data: sessionData, error: sessionError } =
+    await getSupabaseClient().auth.getSession();
+
+  if (sessionError || !sessionData?.session?.user) {
+    return null;
   }
 
-  if (inflightSalePromise) {
-    return inflightSalePromise;
-  }
-
-  inflightSalePromise = (async () => {
-    try {
-      const { data: dataSession, error: errorSession } =
-        await getSupabaseClient().auth.getSession();
-
-      // Shouldn't happen after login but just in case
-      if (dataSession?.session?.user == null || errorSession) {
-        return undefined;
-      }
-
-      const { sale: dataSale, error: errorSale } = await loadSaleProfile(
-        dataSession.session.user.id,
-      );
-
-      // Reject missing or disabled accounts immediately
-      if (
-        dataSale == null ||
-        errorSale ||
-        dataSale.disabled ||
-        (dataSale.status && dataSale.status !== "active")
-      ) {
-        if (
-          dataSale?.disabled ||
-          (dataSale?.status && dataSale.status !== "active")
-        ) {
-          console.warn("[AUTH TRACE] signOut: sale account disabled", {
-            userId: dataSession?.session?.user.id,
-          });
-          clearCache();
-          await getSupabaseClient().auth.signOut();
-        }
-        return undefined;
-      }
-
-      // Extract the first active role key from tenant_memberships
-      // Stringify the sale data and add the role key
-      const saleData = {
-        ...dataSale,
-      };
-
-      storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(saleData));
-      return saleData;
-    } finally {
-      inflightSalePromise = null;
-    }
-  })();
-
-  return inflightSalePromise;
+  const result = await loadSaleProfile(sessionData.session.user.id);
+  return result.sale ?? null;
 };
-
-function clearCache() {
-  const storage = getLocalStorage();
-  storage?.removeItem(IS_INITIALIZED_CACHE_KEY);
-  storage?.removeItem(CURRENT_SALE_CACHE_KEY);
-}
 
 export const getAuthProvider = (): AuthProvider => {
   const baseAuthProvider = getBaseAuthProvider();
@@ -363,6 +350,7 @@ export const getAuthProvider = (): AuthProvider => {
 
       const isInitialized = await getIsInitialized();
       if (!isInitialized) {
+        // Only clear cache if truly not initialized (new user onboarding)
         clearAuthSessionCache();
         throw {
           redirectTo: "/sign-up",
@@ -370,7 +358,10 @@ export const getAuthProvider = (): AuthProvider => {
         };
       }
 
-      clearAuthSessionCache();
+      // If initialized but no session: user may be in transition; do NOT clear
+      // the sale cache arbitrarily. Instead, allow the app to proceed and let
+      // getIdentity/profile fetching resolve the state on the next render.
+      // Removed: clearAuthSessionCache() that was causing "Pending Pending" hydration race.
       throw {
         redirectTo: "/login",
         message: false,
