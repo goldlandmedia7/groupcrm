@@ -473,7 +473,7 @@ export const MessengerPage = () => {
       await persistOptimisticMessage(
         newMessage,
         async (data) => {
-          const { data: _savedMessage, error } = await getSupabaseClient().rpc(
+          const { data: savedMessage, error } = await getSupabaseClient().rpc(
             "crm_send_message",
             {
               _conversation_id: data.conversation_id,
