@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
+import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/commons/attachments";
@@ -329,6 +330,12 @@ export const MessengerPage = () => {
   const activeConversation =
     localConversations.find((c) => c.id === selectedConvId) ||
     localConversations[0];
+
+  const handleRealtimeMessage = useCallback(() => {
+    void refetchMessages();
+  }, [refetchMessages]);
+
+  useRealtimeMessaging(selectedConvId, handleRealtimeMessage);
 
   const currentMessages = localMessages.filter(
     (m) => m.conversation_id === selectedConvId,
