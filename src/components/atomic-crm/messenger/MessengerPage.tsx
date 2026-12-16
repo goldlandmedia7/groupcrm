@@ -27,7 +27,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
-import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/commons/attachments";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
@@ -65,23 +64,6 @@ export const MessengerPage = () => {
     meeting: Meeting;
     mode: "audio" | "video";
   } | null>(null);
-
-  // Real-time messaging via Supabase private channels
-  // Must be called exactly once at component top level (not nested in useEffects)
-  // Uses conversationId and tenantId to subscribe to private channel: tenant:{tenantId}:conversation:{conversationId}
-  useRealtimeMessaging(
-    selectedConvId,
-    activeConversation?.tenant_id || 1,
-    (_newMessage) => {
-      void refetchMessages();
-    },
-    (_updatedMessage) => {
-      void refetchMessages();
-    },
-    (_deletedMessageId) => {
-      void refetchMessages();
-    },
-  );
 
   const handleStartInstantCall = async (mode: "audio" | "video") => {
     const prefix =
