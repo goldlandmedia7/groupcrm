@@ -9,10 +9,10 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { useTenantContext } from "@/hooks/useTenant";
+import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { Clock, Phone, AlertTriangle } from "lucide-react";
 
-// Safe client placeholder for client-side evaluation
-const supabaseAdmin: any = null;
+const supabase = getSupabaseClient();
 
 export const LeadShow = () => {
   const { leadId } = useParams<{ leadId: string }>();
@@ -34,25 +34,25 @@ export const LeadShow = () => {
 
       try {
         // Fetch lead with related data
-        const { data, error } = await supabaseAdmin
+        const { data, error } = await supabase
           .from("leads")
           .select(
             `
-            *,
-            sales:tenant_memberships!inner (role_id),
-            contacts (
-              first_name,
-              last_name,
-              email,
-              phone,
-              title,
-              organization_id
-            ),
-            lead_stage_history (
               *,
-              sales:tenant_memberships!inner (role_id)
-            )
-          `,
+              sales:tenant_memberships!inner (role_id),
+              contacts (
+                first_name,
+                last_name,
+                email,
+                phone,
+                title,
+                organization_id
+              ),
+              lead_stage_history (
+                *,
+                sales:tenant_memberships!inner (role_id)
+              )
+            `,
           )
           .eq("id", leadId)
           .eq("tenant_id", activeTenantId)
@@ -106,7 +106,7 @@ export const LeadShow = () => {
 
         // Fetch timeline events (calls, meetings, notes, messages)
         if (data && mounted) {
-          const { data: messages, error: msgError } = (await supabaseAdmin
+          const { data: messages, error: msgError } = (await supabase
             ?.from("messages")
             ?.select("*")
             ?.eq("lead_id", leadId)
@@ -117,7 +117,7 @@ export const LeadShow = () => {
           };
 
           if (!msgError && mounted) {
-            const { data: notes, error: notesError } = (await supabaseAdmin
+            const { data: notes, error: notesError } = (await supabase
               ?.from("contact_notes")
               ?.select("*")
               ?.eq("contact_id", data.contact_id)

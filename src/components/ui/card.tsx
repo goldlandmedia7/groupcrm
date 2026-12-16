@@ -91,6 +91,8 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+import { Skeleton } from "./skeleton"
+
 export {
   Card,
   CardHeader,
@@ -99,4 +101,5 @@ export {
   CardAction,
   CardDescription,
   CardContent,
+  Skeleton,
 }

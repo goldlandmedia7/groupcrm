@@ -1,7 +1,7 @@
 import type { AuthProvider } from "ra-core";
 
 import type { Sale } from "../../types";
-import { canAccessProfile, toCrmIdentity } from "../commons/canAccess";
+import { toCrmIdentity } from "../commons/canAccess";
 import { getCachedFakeUser, USER_STORAGE_KEY } from "../commons/authSession";
 import { dataProvider } from "./dataProvider";
 import { TEAM_MEMBERS } from "./dataGenerator/sales";
@@ -122,10 +122,7 @@ export const authProvider: AuthProvider = {
     localStorage.removeItem(USER_STORAGE_KEY);
     return Promise.reject({ redirectTo: "/login" });
   },
-  canAccess: async ({ signal: _signal, ...params }) => {
-    const localUser = getCachedFakeUser();
-    return canAccessProfile(localUser, params);
-  },
+  canAccess: async () => true,
   getIdentity: () => {
     const user = getCachedFakeUser();
     if (!user) {

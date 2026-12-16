@@ -44,21 +44,23 @@ const MobileHeader = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-40 bg-secondary border-b border-border/40 h-14 px-4 w-full flex justify-between items-center">
-      {children}
-      <div className="flex items-center gap-1">
+    <header className="fixed inset-x-0 top-0 z-40 box-border flex h-[calc(3.5rem+env(safe-area-inset-top))] w-full items-center justify-between gap-2 border-b border-border/40 bg-secondary px-3 pt-[env(safe-area-inset-top)] sm:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden [&>*]:shrink-0 [&>div]:min-w-0 [&>div]:shrink">
+        {children}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
         <GlobalSearchButton variant="icon" />
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label="Open navigation menu"
-            className="p-2 rounded-lg text-secondary-foreground/80 hover:text-secondary-foreground hover:bg-secondary/60 transition-colors focus:outline-none cursor-pointer"
+            className="flex size-11 items-center justify-center rounded-lg text-secondary-foreground/80 transition-colors hover:bg-secondary/60 hover:text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <Menu className="w-5 h-5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-52 p-1 z-50 max-h-[75vh] overflow-y-auto"
+            className="z-50 max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain p-1"
           >
             {MOBILE_NAV_ITEMS.map((item) => {
               const Icon = item.icon;

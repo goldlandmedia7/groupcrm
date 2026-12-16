@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslate } from "ra-core";
 import { useTenantContext } from "@/hooks/useTenant";
+import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 
-const supabaseAdmin: any = null;
+const supabase = getSupabaseClient();
 
 interface Lead {
   id: string;
@@ -32,7 +33,7 @@ interface Lead {
 }
 
 export const LeadList = () => {
-  const { tenant, activeTenantId } = useTenantContext();
+  const { activeTenantId } = useTenantContext();
   const translate = useTranslate();
 
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -43,12 +44,12 @@ export const LeadList = () => {
 
     const fetchLeads = async () => {
       if (!activeTenantId) {
-        setIsLoading(false);
+        if (mounted) setIsLoading(false);
         return;
       }
 
       try {
-        const { data, error } = await supabaseAdmin
+        const { data, error } = await supabase
           .from("leads")
           .select(
             `
@@ -117,7 +118,7 @@ export const LeadList = () => {
       mounted = false;
       window.removeEventListener("leadCreated", handleNewLead);
     };
-  }, [activeTenantId, tenant]);
+  }, [activeTenantId]);
 
   // Group leads by stage for kanban board
   const groupedLeads = leads.reduce(

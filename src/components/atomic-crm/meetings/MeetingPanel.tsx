@@ -12,7 +12,6 @@ import {
 import "@livekit/components-styles";
 import { Track } from "livekit-client";
 import {
-  AlertTriangle,
   Check,
   FileText,
   Loader2,
@@ -33,7 +32,7 @@ import type { Meeting } from "../types";
 import {
   admitOrDeclineGuest,
   fetchMeetingLiveKitToken,
-  LiveKitConfigError,
+  moderateMeeting,
   type LiveKitConnectionInfo,
 } from "./livekitService";
 
@@ -50,11 +49,16 @@ const LiveKitStage = ({
   mode,
   onLeave,
   isGuest,
+  onModerate,
 }: {
   meeting: Meeting;
   mode: "video" | "audio";
   onLeave: () => void;
   isGuest?: boolean;
+  onModerate: (
+    action: "remove_participant" | "end_room",
+    identity?: string,
+  ) => Promise<void>;
 }) => {
   const notify = useNotify();
   const participants = useParticipants();
@@ -161,6 +165,21 @@ const LiveKitStage = ({
                   {p.name || p.identity}
                   {p.isLocal ? " (You)" : ""}
                 </span>
+                {String(localParticipant.identity) ===
+                  String(meeting.host_id) &&
+                  !p.isLocal && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      className="h-6 px-2 text-[10px]"
+                      onClick={() =>
+                        void onModerate("remove_participant", p.identity)
+                      }
+                    >
+                      Remove
+                    </Button>
+                  )}
                 <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   {p.isMicrophoneEnabled ? (
                     <>
@@ -187,7 +206,7 @@ const LiveKitStage = ({
       </div>
 
       {/* Controls Bar */}
-      <div className="flex items-center justify-center gap-2.5 px-4 py-3 bg-card border-t border-border shrink-0">
+      <div className="flex flex-wrap items-center justify-center gap-2 px-2 sm:px-4 py-3 bg-card border-t border-border shrink-0">
         <Button
           type="button"
           size="sm"
@@ -239,6 +258,18 @@ const LiveKitStage = ({
           <PhoneOff className="h-4 w-4" />
           {isGuest ? "Leave Call" : "End Call"}
         </Button>
+        {!isGuest &&
+          String(localParticipant.identity) === String(meeting.host_id) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={() => void onModerate("end_room")}
+              className="h-9 px-4 gap-1.5 text-xs font-semibold"
+            >
+              End Room
+            </Button>
+          )}
       </div>
     </div>
   );
@@ -261,7 +292,6 @@ export const MeetingPanel = ({
     externalConnection,
   );
   const [connectError, setConnectError] = useState<string | null>(null);
-  const [isConfigMissing, setIsConfigMissing] = useState(false);
   const [isConnecting, setIsConnecting] = useState(!externalConnection);
   const [waitingGuests, setWaitingGuests] = useState(
     (meeting.participants || []).filter(
@@ -277,18 +307,10 @@ export const MeetingPanel = ({
     }
     setIsConnecting(true);
     setConnectError(null);
-    setIsConfigMissing(false);
     try {
-      const info = await fetchMeetingLiveKitToken(
-        meeting.id,
-        meeting.room_name,
-        meeting.created_by,
-      );
+      const info = await fetchMeetingLiveKitToken(meeting.id);
       setConnection(info);
     } catch (err) {
-      if (err instanceof LiveKitConfigError) {
-        setIsConfigMissing(true);
-      }
       setConnectError(
         err instanceof Error ? err.message : "Failed to connect to LiveKit",
       );
@@ -372,10 +394,33 @@ export const MeetingPanel = ({
     }
   };
 
+  const handleModerate = async (
+    action: "remove_participant" | "end_room",
+    participantIdentity?: string,
+  ) => {
+    try {
+      await moderateMeeting(meeting.id, action, participantIdentity);
+      notify(
+        action === "end_room" ? "Meeting room ended" : "Participant removed",
+        {
+          type: "success",
+        },
+      );
+      if (action === "end_room") onEndCall?.();
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Moderation action failed",
+        {
+          type: "error",
+        },
+      );
+    }
+  };
+
   return (
-    <div className="flex flex-col h-[560px] bg-card text-foreground rounded-xl overflow-hidden border border-border shadow-2xl">
+    <div className="flex flex-col h-[min(560px,calc(100dvh-2rem))] min-h-[420px] bg-card text-foreground rounded-xl overflow-hidden border border-border shadow-2xl">
       {/* Call Header */}
-      <div className="flex items-center justify-between px-4 py-3 pr-12 bg-muted/40 border-b border-border shrink-0 gap-3">
+      <div className="flex flex-wrap items-center justify-between px-4 py-3 pr-12 bg-muted/40 border-b border-border shrink-0 gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="flex h-2.5 w-2.5 relative shrink-0">
             <span
@@ -406,13 +451,13 @@ export const MeetingPanel = ({
       </div>
 
       {/* Main Stage + Outcomes Sidebar */}
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-background/60 overflow-hidden min-h-0">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-2 sm:p-3 bg-background/60 overflow-y-auto md:overflow-hidden min-h-0">
         <div className="md:col-span-2 relative rounded-lg bg-card border border-border flex flex-col overflow-hidden min-h-0">
           {isConnecting ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
               <p className="text-xs text-muted-foreground font-medium">
-                Minting secure LiveKit room token...
+                Connecting to LiveKit room...
               </p>
             </div>
           ) : connection ? (
@@ -430,37 +475,51 @@ export const MeetingPanel = ({
                 mode={mode}
                 onLeave={handleEndCall}
                 isGuest={isGuest}
+                onModerate={handleModerate}
               />
             </LiveKitRoom>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-              <AlertTriangle className="h-9 w-9 text-amber-500" />
-              <h3 className="text-sm font-semibold text-foreground">
-                {isConfigMissing
-                  ? "LiveKit Media Server Not Configured"
-                  : "Unable to Connect to LiveKit Room"}
-              </h3>
-              <p className="text-xs text-muted-foreground max-w-md leading-relaxed">
-                {connectError}
-              </p>
-              <div className="flex items-center gap-2 pt-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={connectToRoom}
-                  className="text-xs"
+            <div className="flex-1 flex flex-col min-h-0">
+              {connectError && (
+                <div
+                  className="flex items-center justify-between gap-3 p-3 bg-amber-500/10 border-b border-amber-500/30 text-xs"
+                  role="status"
                 >
-                  Retry Connection
-                </Button>
+                  <p className="text-foreground">
+                    LiveKit connection failed: {connectError}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void connectToRoom()}
+                    className="shrink-0"
+                  >
+                    Retry LiveKit
+                  </Button>
+                </div>
+              )}
+              <iframe
+                title={`Jitsi Meeting: ${meeting.title}`}
+                src={`https://meet.jit.si/${encodeURIComponent(
+                  (
+                    meeting.room_name ||
+                    `GroupCRM-${meeting.join_code || meeting.id}`
+                  ).replace(/[^a-zA-Z0-9_-]/g, "-"),
+                )}#config.startWithVideoMuted=${mode === "audio"}&config.prejoinPageEnabled=false&interfaceConfig.SHOW_JITSI_WATERMARK=false`}
+                allow="camera; microphone; fullscreen; display-capture; autoplay"
+                className="w-full flex-1 border-0 min-h-[380px]"
+              />
+              <div className="flex items-center justify-end gap-2 px-3 py-2 border-t border-border bg-card">
                 <Button
                   type="button"
                   size="sm"
                   variant="destructive"
                   onClick={handleEndCall}
-                  className="text-xs"
+                  className="text-xs gap-1.5"
                 >
-                  Close Panel
+                  <PhoneOff className="h-3.5 w-3.5" />
+                  End Call
                 </Button>
               </div>
             </div>

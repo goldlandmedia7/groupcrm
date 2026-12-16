@@ -6,6 +6,18 @@ Configure two **GitHub Environments** under **Repository Settings → Environmen
 
 > **Security Rule**: Never share Production secrets with `qa`, and never store `LIVEKIT_API_SECRET` or `SUPABASE_SERVICE_ROLE_KEY` in `VITE_*` frontend variables.
 
+The browser obtains LiveKit room tokens only through the authenticated
+`meeting-token` Edge Function. Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and
+`LIVEKIT_API_SECRET` as Edge Function secrets in each Supabase project and
+deploy the meeting functions. Do not configure a `VITE_LIVEKIT_API_SECRET`.
+
+The user invitation function creates the account and sends a password setup
+email through Supabase Auth. Configure the Auth Site URL, redirect allowlist,
+and email provider for each environment. Build-time
+`VITE_SUPABASE_URL`/`VITE_SB_PUBLISHABLE_KEY` must refer to that same Supabase
+project; a closed connection to `/rest/v1` is an environment/network
+connectivity issue and cannot be repaired by form validation.
+
 ---
 
 ## Environment A: `qa` (GitHub Environment)
