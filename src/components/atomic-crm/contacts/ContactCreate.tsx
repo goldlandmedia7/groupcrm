@@ -1,5 +1,5 @@
 import { CreateBase, Form, useGetIdentity, type MutationMode } from "ra-core";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, Skeleton } from "@/components/ui/card";
 
 import { ContactInputs } from "./ContactInputs";
 import { FormToolbar } from "../layout/FormToolbar";
@@ -33,6 +33,7 @@ export const ContactCreate = ({
           >
             <Card>
               <CardContent>
+                <Skeleton className="h-48 w-full rounded-md mb-4" />
                 <ContactInputs />
                 <FormToolbar />
               </CardContent>

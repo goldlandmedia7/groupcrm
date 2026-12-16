@@ -180,7 +180,7 @@ select
     sum(d.deal_value) filter (where d.deal_value is not null) as total_value,
     sum(d.expected_value) as expected_total
 from public.deals d
-    left public.organizations c on d.organization_id = c.id
+    left JOIN public.organizations c on d.organization_id = c.id
 group by c.id, c.name, d.pipeline_stage;
 
 -- Task summary per organization

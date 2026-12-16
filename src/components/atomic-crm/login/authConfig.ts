@@ -11,6 +11,8 @@ export const googleWorkplaceDomain: string | undefined = import.meta.env
  */
 export const workspaceDomainAllowlist: ReadonlyArray<string> = [
   "goldlandcontracting.ae",
+  "qaconnect.goldlandcontracting.ae",
   "abbaditech.ae",
   "casavera.ae",
+  "groupcrm.ae",
 ];

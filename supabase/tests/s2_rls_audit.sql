@@ -1,101 +1,95 @@
--- pgTAP tests for S2: RLS rewrite and audit log
--- These tests verify RLS policies and audit log functionality
+begin;
 
-BEGIN;
+select plan(14);
 
--- Test 1: RLS is enabled on all public tables
-SELECT
-    tablename,
-    rowlevel_security
-FROM pg_tables
-WHERE schemaname = 'public'
-ORDER BY tablename;
+select ok(
+  not exists (
+    select 1 from pg_class relation
+    join pg_namespace schema on schema.oid = relation.relnamespace
+    where schema.nspname = 'public'
+      and relation.relkind = 'r'
+      and not relation.relrowsecurity
+  ),
+  'every public table has row level security enabled'
+);
 
--- Should return rowlevel_security = true for all tables
+select has_table('public', 'projects', 'projects table exists');
+select col_is_pk('public', 'projects', 'id', 'projects has a primary key');
+select has_column('public', 'projects', 'tenant_id', 'projects is tenant scoped');
+select has_table('public', 'tenant_memberships', 'tenant memberships exist');
+select has_column('public', 'tenant_memberships', 'user_id', 'memberships use auth user IDs');
+select has_column('public', 'tenant_memberships', 'effective_from', 'memberships have an effective start');
+select has_column('public', 'tenant_memberships', 'effective_to', 'memberships support expiration');
 
--- Test 2: Contacts are organization-scoped -- a user in Goldland cannot see Abbadi contacts
--- This requires test data setup (users in specific organizations)
--- For now, verify the policy exists
+select ok(
+  exists (
+    select 1 from pg_policy policy
+    join pg_class relation on relation.oid = policy.polrelid
+    join pg_namespace schema on schema.oid = relation.relnamespace
+    where schema.nspname = 'public'
+      and relation.relname = 'projects'
+      and policy.polname = 'crm_access_projects_insert'
+      and policy.polpermissive = false
+      and pg_get_expr(policy.polwithcheck, policy.polrelid) like '%crm_has_permission%projects.create%'
+  ),
+  'project creation has a restrictive explicit permission check'
+);
 
--- Test 3: Audit log table exists and has correct columns
-SELECT
-    count(*) AS audit_log_exists
-FROM information_schema.tables
-WHERE table_schema = 'public'
-  AND table_name = 'audit_log';
+select ok(
+  exists (
+    select 1 from pg_policy policy
+    where policy.polrelid = 'public.projects'::regclass
+      and policy.polname = 'projects_tenant_insert'
+      and pg_get_expr(policy.polwithcheck, policy.polrelid) like '%tenant_memberships%'
+  ),
+  'project creation requires tenant membership or admin authorization'
+);
 
--- Should return 1
+select ok(
+  exists (
+    select 1 from pg_trigger trigger_row
+    where trigger_row.tgrelid = 'public.messages'::regclass
+      and trigger_row.tgname = 'messages_set_tenant_from_conversation'
+      and not trigger_row.tgisinternal
+  ),
+  'message tenant is derived from its conversation'
+);
 
--- Test 4: Audit log has correct columns
-SELECT
-    count(*) AS column_count
-FROM information_schema.columns
-WHERE table_schema = 'public'
-  AND table_name = 'audit_log'
-  AND column_name IN ('id', 'table_name', 'record_id', 'action', 'old_data', 'new_data', 'changed_by', 'changed_at', 'reason', 'company_id');
+select ok(
+  exists (
+    select 1 from pg_policy policy
+    where policy.polrelid = 'public.messages'::regclass
+      and policy.polname = 'Enable insert for admin or approved member'
+      and pg_get_expr(policy.polwithcheck, policy.polrelid) like '%tenant_memberships%'
+  ),
+  'message insert policy requires active tenant membership or admin'
+);
 
--- Should return 10 (all required columns)
+select ok(
+  exists (
+    select 1 from pg_proc procedure
+    join pg_namespace schema on schema.oid = procedure.pronamespace
+    where schema.nspname = 'public'
+      and procedure.proname = 'crm_send_message'
+      and procedure.prosecdef
+      and procedure.proconfig @> array['search_path=""']
+      and has_function_privilege('authenticated', procedure.oid, 'EXECUTE')
+      and not has_function_privilege('anon', procedure.oid, 'EXECUTE')
+  ),
+  'message RPC is secured and only executable by authenticated users'
+);
 
--- Test 5: Audit log is insert-only for authenticated users
--- Verify that update and delete are revoked for authenticated
-SELECT
-    grantee,
-    privilege_type
-FROM information_schema.table_privileges
-WHERE table_schema = 'public'
-  AND table_name = 'audit_log'
-  AND grantee = 'authenticated';
+select ok(
+  exists (
+    select 1 from pg_proc procedure
+    join pg_namespace schema on schema.oid = procedure.pronamespace
+    where schema.nspname = 'public'
+      and procedure.proname = 'crm_has_permission'
+      and procedure.prosecdef
+      and procedure.proconfig @> array['search_path=""']
+  ),
+  'permission helper is SECURITY DEFINER with an empty search path'
+);
 
--- Should show no UPDATE or DELETE privileges for authenticated
-
--- Test 6: RLS is enabled on contacts
-SELECT
-    relname,
-    relrowsecurity
-FROM pg_class
-WHERE relname = 'contacts';
-
--- Should return relrowsecurity = true
-
--- Test 7: Policies use has_role check instead of using (true)
-SELECT
-    polname,
-    polcmd,
-    polqual
-FROM pg_policy
-WHERE polname LIKE '%organization%'
-   OR polname LIKE '%has_role%';
-
--- Should show policies with organization membership checks
-
--- Test 8: Break-glass admin access via is_admin()
-SELECT
-    proname,
-    prosrc
-FROM pg_proc
-WHERE proname = 'is_admin';
-
--- Should return the is_admin function that checks sales.administrator
-
--- Test 9: User company memberships table has correct structure
-SELECT
-    count(*) AS membership_count
-FROM information_schema.tables
-WHERE table_schema = 'public'
-  AND table_name = 'user_company_memberships';
-
--- Should return 1
-
--- Test 10: Helper functions exist
-SELECT
-    proname,
-    prosrc
-FROM pg_proc
-WHERE proname IN ('auth_company_ids', 'has_role');
-
--- Should return both functions with SECURITY DEFINER and empty search_path
-
--- End test output
-SELECT 'S2 RLS and audit log tests completed' AS summary;
-
-ROLLBACK;
+select * from finish();
+rollback;

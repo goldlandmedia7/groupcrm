@@ -189,7 +189,10 @@ export const createDataProvider = ({
       }
       return baseDataProvider.getMany(resource, params);
     },
-    async getList(resource: string, params: any) {
+    async getList<RecordType extends import("ra-core").RaRecord = any>(
+      resource: string,
+      params: any,
+    ) {
       if (resource === "activity_log") {
         const { filter = {}, pagination } = params;
         const all = await getActivityLog(
@@ -199,7 +202,10 @@ export const createDataProvider = ({
         );
         const { page, perPage } = pagination;
         const start = (page - 1) * perPage;
-        return { data: all.slice(start, start + perPage), total: all.length };
+        return {
+          data: all.slice(start, start + perPage) as unknown as RecordType[],
+          total: all.length,
+        };
       }
       return baseDataProvider.getList(resource, params);
     },

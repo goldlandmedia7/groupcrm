@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test:unit:app": "vitest --config vitest.config.ts",
+    "test": "npm run test:unit:app",
+    "test:unit:app": "vitest --config vitest.config.ts --project app",
     "test:unit:claude": "vitest --config vitest.config.ts --project claude",
     "test:unit:functions": "vitest --config vitest.config.ts --project functions",
     "dev": "vite --force",
@@ -21,6 +22,8 @@
     "registry:gen": "node ./scripts/generate-registry.mjs",
     "ghpages:deploy": "node ./scripts/ghpages-deploy.mjs",
     "supabase:remote:init": "node ./scripts/supabase-remote-init.mjs",
+    "seed:demo": "node ./scripts/seed-demo.mjs",
+    "seed:demo:reset": "node ./scripts/seed-demo.mjs --reset",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "prepare": "husky",

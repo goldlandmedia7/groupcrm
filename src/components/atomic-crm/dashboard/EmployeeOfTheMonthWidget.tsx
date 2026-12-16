@@ -54,7 +54,17 @@ export const EmployeeOfTheMonthWidget = () => {
     return ranked[0]?.score > 0 ? ranked[0] : null;
   }, [sales, tasks, deals]);
 
-  if (!topPerformer) return null;
+  if (!topPerformer)
+    return (
+      <Card className="border-border bg-card mb-4">
+        <CardContent className="p-4 text-center text-muted-foreground">
+          <div className="h-24 w-24 rounded-full mx-auto mb-3 border border-muted/50 flex items-center justify-center">
+            <Trophy className="h-6 w-6 opacity-50" />
+          </div>
+          <p className="text-sm">No performers yet</p>
+        </CardContent>
+      </Card>
+    );
 
   const { sale, score, completedTasks, wonDeals } = topPerformer;
   const fullName = `${sale.first_name} ${sale.last_name}`.trim();

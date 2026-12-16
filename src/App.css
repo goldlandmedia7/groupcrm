@@ -7,15 +7,25 @@
 
 .logo {
   height: 6em;
+  width: 200px;
   padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
+  will-change: transform;
+  transition: transform 300ms;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
 }
 .logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
+  transform: scale(1.05);
 }
 .logo.react:hover {
   filter: drop-shadow(0 0 2em #61dafbaa);
+}
+
+.logo-connected {
+  background-image: url("/logos/connect-crm-platform-light.png");
+  height: 8em;
+  width: 240px;
 }
 
 @keyframes logo-spin {
@@ -30,6 +40,24 @@
 @media (prefers-reduced-motion: no-preference) {
   a:nth-of-type(2) .logo {
     animation: logo-spin infinite 20s linear;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a:nth-of-type(2) .logo-connected {
+    animation: logo-spin infinite 15s linear;
+  }
+}
+
+@media (max-width: 768px) {
+  .logo {
+    height: 4em;
+    width: 160px;
+    padding: 1em;
+  }
+  .logo-connected {
+    height: 6em;
+    width: 200px;
   }
 }
 

@@ -18,7 +18,8 @@ export function getCorsHeaders(req?: Request) {
   const isAllowed =
     ALLOWED_ORIGINS.includes(origin) ||
     origin.endsWith(".groupcrm.ae") ||
-    origin.endsWith(".goldlandcontracting.ae");
+    origin.endsWith(".goldlandcontracting.ae") ||
+    origin.endsWith(".vercel.app");
   return {
     "Access-Control-Allow-Origin": isAllowed
       ? origin

@@ -99,6 +99,7 @@ import { ContactShow } from "../contacts/ContactShow.tsx";
 import { CompanyShow } from "../companies/CompanyShow.tsx";
 import { NoteShowPage } from "../notes/NoteShowPage.tsx";
 import meetings from "../meetings";
+import { UserAccessPage } from "../access/UserAccessPage";
 const GuestWaitingRoomPage = lazy(() =>
   import("../meetings/GuestWaitingRoomPage").then((m) => ({
     default: m.GuestWaitingRoomPage,
@@ -276,7 +277,30 @@ const DesktopAdmin = (
       </CustomRoutes>
 
       <CustomRoutes>
-        <Route path="/my-day" element={<MyDayPage />} />
+        <Route
+          path="/users-access"
+          element={
+            <CanAccess
+              resource="users"
+              action="manage"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <UserAccessPage />
+            </CanAccess>
+          }
+        />
+        <Route
+          path="/my-day"
+          element={
+            <CanAccess
+              resource="my-day"
+              action="view"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <MyDayPage />
+            </CanAccess>
+          }
+        />
         <Route
           path="/quotes"
           element={
@@ -308,17 +332,29 @@ const DesktopAdmin = (
         <Route
           path="/feed"
           element={
-            <LazyRoute>
-              <FeedPage />
-            </LazyRoute>
+            <CanAccess
+              resource="feed_posts"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <FeedPage />
+              </LazyRoute>
+            </CanAccess>
           }
         />
         <Route
           path="/messages"
           element={
-            <LazyRoute>
-              <MessengerPage />
-            </LazyRoute>
+            <CanAccess
+              resource="messages"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <MessengerPage />
+              </LazyRoute>
+            </CanAccess>
           }
         />
         <Route
@@ -374,7 +410,18 @@ const DesktopAdmin = (
             </CanAccess>
           }
         />
-        <Route path={ChangelogPage.path} element={<ChangelogPage />} />
+        <Route
+          path={ChangelogPage.path}
+          element={
+            <CanAccess
+              resource="changelog"
+              action="view"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <ChangelogPage />
+            </CanAccess>
+          }
+        />
       </CustomRoutes>
       <Resource name="deals" {...deals} />
       <Resource name="projects" {...projects} />
@@ -475,6 +522,18 @@ const MobileAdmin = (
           />
         </CustomRoutes>
         <CustomRoutes>
+          <Route
+            path="/users-access"
+            element={
+              <CanAccess
+                resource="users"
+                action="manage"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <UserAccessPage />
+              </CanAccess>
+            }
+          />
           <Route path="/my-day" element={<MyDayPage />} />
           <Route
             path="/quotes"
@@ -562,6 +621,9 @@ const MobileAdmin = (
           />
           <Route path={ChangelogPage.path} element={<ChangelogPage />} />
         </CustomRoutes>
+        <Resource name="deals" {...deals} />
+        <Resource name="projects" {...projects} />
+        <Resource name="leads" {...leads} />
         <Resource
           name="contacts"
           list={ContactListMobile}
@@ -570,7 +632,7 @@ const MobileAdmin = (
         >
           <Route path=":id/notes/:noteId" element={<NoteShowPage />} />
         </Resource>
-        <Resource name="companies" show={CompanyShow} />
+        <Resource name="companies" list={companies.list} show={CompanyShow} />
         <Resource name="contact_notes" />
         <Resource name="deal_notes" />
         <Resource name="tasks" list={MobileTasksList} />

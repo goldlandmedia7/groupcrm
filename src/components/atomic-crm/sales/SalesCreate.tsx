@@ -6,18 +6,22 @@ import {
   useNotify,
   useRedirect,
   useTranslate,
+  type DataProvider,
 } from "ra-core";
-import type { SubmitHandler } from "react-hook-form";
 import { SimpleForm } from "@/components/admin/simple-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-import type { CrmDataProvider } from "../providers/types";
-import type { SalesFormData } from "../types";
+import type { Sale, SalesFormData } from "../types";
 import { getSalesErrorNotification } from "./salesErrorNotification";
 import { SalesInputs } from "./SalesInputs";
+import { salesInviteSchema, validateSalesInvite } from "./salesInviteSchema";
+
+type SalesCreateDataProvider = DataProvider & {
+  salesCreate: (data: SalesFormData) => Promise<Sale>;
+};
 
 export function SalesCreate() {
-  const dataProvider = useDataProvider<CrmDataProvider>();
+  const dataProvider = useDataProvider<SalesCreateDataProvider>();
   const notify = useNotify();
   const translate = useTranslate();
   const redirect = useRedirect();
@@ -46,10 +50,6 @@ export function SalesCreate() {
       notify(message, { type: "error", messageArgs: args });
     },
   });
-  const onSubmit: SubmitHandler<SalesFormData> = async (data) => {
-    mutate(data);
-  };
-
   return (
     <CanAccess
       resource="sales"
@@ -66,7 +66,18 @@ export function SalesCreate() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <SimpleForm onSubmit={onSubmit as SubmitHandler<any>}>
+            <SimpleForm
+              onSubmit={(data: Record<string, unknown>) =>
+                mutate(salesInviteSchema.parse(data) as SalesFormData)
+              }
+              validate={validateSalesInvite}
+              defaultValues={{
+                administrator: false,
+                disabled: false,
+                role_key: "sales",
+                tenant_id: 1,
+              }}
+            >
               <SalesInputs />
             </SimpleForm>
           </CardContent>

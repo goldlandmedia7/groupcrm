@@ -1,0 +1,4 @@
+id,tenant_id,contact_id,company_id,source,source_meta,service,project_type,location,owner_id,stage,priority,risk_flag,next_followup_at,estimated_value,lost_reason,junk_reason,normalized_phone,normalized_email,created_by,updated_by,created_at,updated_at,archived_at
+1,1,1,1,"referral","{}","web","none","New York",1,NEW,normal,null,2026-01-15,10000,,,"555-0100","john@example.com",1,1,2026-01-15,2026-01-15,null
+2,1,2,2,"import","{}","api","none","Chicago",2,QUALIFIED,high,null,2026-02-20,25000,"Budget not approved","",null,"jane@example.com",2,2,2026-02-20,2026-02-20,null
+3,2,NULL,3,"partner","{}","integration","none","Boston",3,PROPOSAL_SENT,normal,null,2026-03-15,50000,,,"555-0103","robert@example.com",3,3,2026-03-15,2026-03-15,null
