@@ -34,7 +34,8 @@ import {
 } from "lucide-react";
 import { useActiveTenant } from "@/hooks/useTenant";
 import { getAuthUserId } from "../providers/commons/canAccess";
-import type { Meeting } from "../types";
+import type { Meeting, MeetingParticipantRecord } from "../types";
+import { generateJoinCode, generateRoomName } from "./meetingCodes";
 
 export const MeetingsPage = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
@@ -71,8 +72,25 @@ export const MeetingsPage = () => {
     sort: { field: "scheduled_start", order: "DESC" },
   });
 
+  // The caller's own invitations (RLS: a user always sees their own rows), so
+  // invited employees can find the meetings they were asked to join.
+  const authUserId = getAuthUserId(identity);
+  const { data: myInvitations = [], refetch: refetchInvitations } =
+    useGetList<MeetingParticipantRecord>(
+      "meeting_participants",
+      {
+        filter: { user_id: authUserId },
+        pagination: { page: 1, perPage: 500 },
+      },
+      { enabled: Boolean(authUserId), meta: { persist: false } },
+    );
+  const myInviteStatus = new Map(
+    myInvitations.map((p) => [String(p.meeting_id), p.invite_status]),
+  );
+
   useRealtimeSync(() => {
     refetch();
+    if (authUserId) void refetchInvitations();
   });
 
   const now = new Date();
@@ -104,11 +122,12 @@ export const MeetingsPage = () => {
       if (m.status !== "ended" && m.status !== "cancelled" && startTime >= now)
         return false;
     } else if (activeTab === "mine") {
-      const myId = getAuthUserId(identity);
       const myName = identity?.fullName;
-      const isHost = myId !== undefined && String(m.host_id) === String(myId);
+      const isHost =
+        authUserId !== undefined && String(m.host_id) === String(authUserId);
       const isCreator = Boolean(myName && m.created_by === myName);
-      if (!isHost && !isCreator) return false;
+      const isInvited = myInviteStatus.has(String(m.id));
+      if (!isHost && !isCreator && !isInvited) return false;
     }
 
     // 3. Search Filter
@@ -175,7 +194,7 @@ export const MeetingsPage = () => {
     setIsSubmitting(true);
     try {
       const prefix = newTenantId === 1 ? "GL" : newTenantId === 2 ? "AT" : "CV";
-      const code = `${prefix}-${Math.floor(Math.random() * 90000 + 10000)}`;
+      const code = generateJoinCode(prefix);
 
       const start = new Date(newDate);
       const end = new Date(start.getTime() + Number(newDuration) * 60 * 1000);
@@ -190,7 +209,7 @@ export const MeetingsPage = () => {
         scheduled_end: end.toISOString(),
         timezone: "Asia/Dubai",
         status: newKind === "instant" ? "live" : "scheduled",
-        room_name: `${prefix}-ROOM-${code}`,
+        room_name: generateRoomName(prefix),
         join_code: code,
         guest_access: "waiting_room",
         max_guests: 20,
@@ -404,6 +423,16 @@ export const MeetingsPage = () => {
                     <CardTitle className="text-sm font-semibold line-clamp-2 leading-snug">
                       {m.title}
                     </CardTitle>
+                    {myInviteStatus.has(String(m.id)) && (
+                      <Badge
+                        variant="outline"
+                        className="mt-1 text-[10px] capitalize bg-primary/10 text-primary border-primary/30"
+                      >
+                        {myInviteStatus.get(String(m.id)) === "invited"
+                          ? "You're invited"
+                          : `Invitation: ${myInviteStatus.get(String(m.id))}`}
+                      </Badge>
+                    )}
                     <span className="text-[11px] font-mono text-muted-foreground">
                       Code: {m.join_code}
                     </span>
@@ -426,8 +455,11 @@ export const MeetingsPage = () => {
                     </span>
                     <span className="flex items-center gap-1">
                       <Users className="h-3 w-3 shrink-0" />
-                      {m.participants?.length || 1} attendee
-                      {m.participants?.length === 1 ? "" : "s"}
+                      {m.guest_access === "off"
+                        ? "Internal only"
+                        : m.guest_access === "open"
+                          ? "Open to guests"
+                          : "Guest waiting room"}
                     </span>
                   </div>
 

@@ -1,4 +1,6 @@
+import { FunctionsHttpError } from "@supabase/supabase-js";
 import { getSupabaseClient } from "../providers/supabase/supabase";
+import type { MeetingInviteStatus } from "../types";
 
 export interface LiveKitConnectionInfo {
   url: string;
@@ -15,6 +17,23 @@ export class LiveKitConfigError extends Error {
   }
 }
 
+/**
+ * A meeting Edge Function refused the request. `status` is the
+ * machine-readable reason the server returned (for example "waiting",
+ * "declined", "not_invited"), `httpStatus` the HTTP code.
+ */
+export class MeetingAccessError extends Error {
+  readonly status?: string;
+  readonly httpStatus?: number;
+
+  constructor(message: string, status?: string, httpStatus?: number) {
+    super(message);
+    this.name = "MeetingAccessError";
+    this.status = status;
+    this.httpStatus = httpStatus;
+  }
+}
+
 export function isSupabaseBackendAvailable(): boolean {
   return Boolean(
     import.meta.env.VITE_SUPABASE_URL &&
@@ -22,18 +41,66 @@ export function isSupabaseBackendAvailable(): boolean {
   );
 }
 
+function assertBackend(action: string): void {
+  if (!isSupabaseBackendAvailable()) {
+    throw new LiveKitConfigError(`Supabase is not configured. ${action}`);
+  }
+}
+
+async function readErrorBody(
+  response: Response,
+): Promise<{ status?: string; message?: string }> {
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object") {
+      const { status, message } = body as Record<string, unknown>;
+      return {
+        status: typeof status === "string" ? status : undefined,
+        message: typeof message === "string" ? message : undefined,
+      };
+    }
+  } catch {
+    // Non-JSON error body: fall through to the generic message.
+  }
+  return {};
+}
+
+/** Invokes an authenticated meeting function and normalizes its errors. */
+async function invokeMeetingFunction<T>(
+  name: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  const { data, error } = await getSupabaseClient().functions.invoke<T>(name, {
+    method: "POST",
+    body,
+  });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const response = error.context as Response;
+      const details = await readErrorBody(response);
+      throw new MeetingAccessError(
+        details.message ?? `Request failed (${response.status})`,
+        details.status,
+        response.status,
+      );
+    }
+    throw new MeetingAccessError(error.message);
+  }
+  if (data == null) {
+    throw new MeetingAccessError("The meeting service returned no data");
+  }
+  return data;
+}
+
 /**
- * Requests a short-lived, room-scoped LiveKit JWT for an authenticated CRM user.
- * The room token is minted server-side by the authenticated Supabase Edge Function.
+ * Requests a short-lived, room-scoped LiveKit JWT for an authenticated CRM
+ * user. The server refuses invited / waiting / declined users with a
+ * MeetingAccessError whose `status` names the reason.
  */
 export async function fetchMeetingLiveKitToken(
   meetingId: string | number,
 ): Promise<LiveKitConnectionInfo> {
-  if (!isSupabaseBackendAvailable()) {
-    throw new LiveKitConfigError(
-      "Supabase is not configured. LiveKit room tokens must be issued by the server.",
-    );
-  }
+  assertBackend("LiveKit room tokens must be issued by the server.");
 
   const supabase = getSupabaseClient();
   const { data: sessionData, error: sessionError } =
@@ -49,17 +116,11 @@ export async function fetchMeetingLiveKitToken(
     );
   }
 
-  const { data, error } =
-    await supabase.functions.invoke<LiveKitConnectionInfo>("meeting-token", {
-      method: "POST",
-      body: { meeting_id: String(meetingId) },
-    });
-  if (error) {
-    throw new LiveKitConfigError(
-      `Could not obtain a LiveKit room token: ${error.message}`,
-    );
-  }
-  if (!data?.token || !data.url || !data.room) {
+  const data = await invokeMeetingFunction<LiveKitConnectionInfo>(
+    "meeting-token",
+    { meeting_id: String(meetingId) },
+  );
+  if (!data.token || !data.url || !data.room) {
     throw new LiveKitConfigError(
       "The meeting-token service returned incomplete LiveKit connection details.",
     );
@@ -67,33 +128,46 @@ export async function fetchMeetingLiveKitToken(
   return data;
 }
 
-/**
- * Host action to admit or decline a waiting guest participant.
- */
-export async function admitOrDeclineGuest(
+/** Host / meeting-manager decision on a WAITING guest or internal attendee. */
+export async function admitOrDeclineParticipant(
   meetingId: string | number,
-  ticket: string,
+  participantId: string,
   action: "admit" | "decline",
-): Promise<void> {
-  if (isSupabaseBackendAvailable()) {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase.functions.invoke("meeting-guest-admit", {
-      method: "POST",
-      body: {
-        meeting_id: String(meetingId),
-        ticket,
-        action,
-      },
-    });
-    if (error) {
-      throw error;
-    }
-    return;
-  }
+): Promise<{ status: MeetingInviteStatus }> {
+  assertBackend("Meeting admission cannot be updated.");
+  return invokeMeetingFunction("meeting-guest-admit", {
+    meeting_id: String(meetingId),
+    participant_id: participantId,
+    action,
+  });
+}
 
-  throw new LiveKitConfigError(
-    "Supabase is not configured. Guest access cannot be updated.",
-  );
+export interface InviteMembersResult {
+  invited: string[];
+  already_invited: string[];
+  not_eligible: string[];
+}
+
+/** Host / meeting-manager invites internal employees of the meeting tenant. */
+export async function inviteMeetingMembers(
+  meetingId: string | number,
+  userIds: string[],
+): Promise<InviteMembersResult> {
+  assertBackend("Invitations cannot be sent.");
+  return invokeMeetingFunction("meeting-invite", {
+    meeting_id: String(meetingId),
+    user_ids: userIds,
+  });
+}
+
+/** An invited employee asks the host to admit them (invited -> waiting). */
+export async function requestMeetingEntry(
+  meetingId: string | number,
+): Promise<{ status: MeetingInviteStatus }> {
+  assertBackend("Meeting entry cannot be requested.");
+  return invokeMeetingFunction("meeting-member-request", {
+    meeting_id: String(meetingId),
+  });
 }
 
 /** Host-only LiveKit moderation action, enforced by the Edge Function. */
@@ -102,9 +176,7 @@ export async function moderateMeeting(
   action: "remove_participant" | "end_room",
   participantIdentity?: string,
 ): Promise<void> {
-  if (!isSupabaseBackendAvailable()) {
-    throw new LiveKitConfigError("Supabase is not configured.");
-  }
+  assertBackend("Moderation is unavailable.");
   const { error } = await getSupabaseClient().functions.invoke(
     "meeting-moderate",
     {
@@ -126,42 +198,41 @@ export interface GuestRequestResponse {
   ticket: string;
   status: "waiting" | "admitted";
   message: string;
-  room?: string;
 }
 
-/**
- * Public (unauthenticated) guest join request by join_code or meeting_id.
- */
-export async function submitGuestJoinRequest(params: {
-  joinCode?: string;
-  meetingId?: string;
-  guestName: string;
-  guestEmail?: string;
-}): Promise<GuestRequestResponse> {
-  if (!isSupabaseBackendAvailable()) {
-    throw new LiveKitConfigError(
-      "Supabase is not configured. Meeting guests cannot be admitted.",
-    );
-  }
-
-  const baseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const anonKey = import.meta.env.VITE_SB_PUBLISHABLE_KEY;
-  const res = await fetch(`${baseUrl}/functions/v1/meeting-guest-request`, {
+/** Calls a PUBLIC guest function with only the publishable key. */
+async function postPublicGuestFunction(
+  name: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  return fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${name}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      apikey: anonKey,
+      apikey: import.meta.env.VITE_SB_PUBLISHABLE_KEY,
     },
-    body: JSON.stringify({
-      join_code: params.joinCode,
-      meeting_id: params.meetingId,
-      guest_name: params.guestName,
-      guest_email: params.guestEmail,
-    }),
+    body: JSON.stringify(body),
+  });
+}
+
+/** Public (unauthenticated) guest join request by join code. */
+export async function submitGuestJoinRequest(params: {
+  joinCode: string;
+  guestName: string;
+  guestEmail?: string;
+}): Promise<GuestRequestResponse> {
+  assertBackend("Meeting guests cannot be admitted.");
+  const res = await postPublicGuestFunction("meeting-guest-request", {
+    join_code: params.joinCode,
+    guest_name: params.guestName,
+    guest_email: params.guestEmail,
   });
   if (!res.ok) {
-    throw new Error(
-      `Guest request failed (${res.status}): ${await res.text()}`,
+    const details = await readErrorBody(res);
+    throw new MeetingAccessError(
+      details.message ?? "Unable to request access to this meeting",
+      details.status,
+      res.status,
     );
   }
   return (await res.json()) as GuestRequestResponse;
@@ -177,30 +248,18 @@ export interface GuestTokenPollResponse {
 }
 
 /**
- * Polls for host admission and retrieves a restricted LiveKit JWT once admitted.
+ * Polls for host admission and retrieves a restricted LiveKit JWT once
+ * admitted. Throws MeetingAccessError (httpStatus 404) when the meeting is
+ * no longer available; other failures are transient and may be retried.
  */
 export async function pollGuestLiveKitToken(
   meetingId: string,
   participantId: string,
 ): Promise<GuestTokenPollResponse> {
-  if (!isSupabaseBackendAvailable()) {
-    throw new LiveKitConfigError(
-      "Supabase is not configured. Guest access cannot be checked.",
-    );
-  }
-
-  const baseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const anonKey = import.meta.env.VITE_SB_PUBLISHABLE_KEY;
-  const res = await fetch(`${baseUrl}/functions/v1/meeting-guest-token`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: anonKey,
-    },
-    body: JSON.stringify({
-      meeting_id: meetingId,
-      participant_id: participantId,
-    }),
+  assertBackend("Guest access cannot be checked.");
+  const res = await postPublicGuestFunction("meeting-guest-token", {
+    meeting_id: meetingId,
+    participant_id: participantId,
   });
   if (res.status === 202) {
     return { status: "waiting", message: "Waiting for host admission" };
@@ -209,8 +268,11 @@ export async function pollGuestLiveKitToken(
     return { status: "declined", message: "Host declined admission" };
   }
   if (!res.ok) {
-    throw new Error(
-      `Guest token request failed (${res.status}): ${await res.text()}`,
+    const details = await readErrorBody(res);
+    throw new MeetingAccessError(
+      details.message ?? `Guest token request failed (${res.status})`,
+      details.status,
+      res.status,
     );
   }
   return (await res.json()) as GuestTokenPollResponse;

@@ -14,30 +14,81 @@ import { Label } from "@/components/ui/label";
 import type { Meeting } from "../types";
 import { MeetingPanel } from "./MeetingPanel";
 import {
+  MeetingAccessError,
   pollGuestLiveKitToken,
   submitGuestJoinRequest,
   type LiveKitConnectionInfo,
 } from "./livekitService";
+
+const GUEST_POLL_MS = 3000;
+
+interface StoredGuestTicket {
+  meetingId: string;
+  participantId: string;
+  meetingTitle?: string;
+}
+
+// The participant UUID is the guest's capability. Keeping it for the tab's
+// lifetime lets a reload resume waiting instead of creating a new request.
+const ticketKey = (joinCode: string) => `crm.meeting-guest.${joinCode}`;
+
+function loadTicket(joinCode: string | undefined): StoredGuestTicket | null {
+  if (!joinCode) return null;
+  try {
+    const raw = sessionStorage.getItem(ticketKey(joinCode));
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      typeof (parsed as StoredGuestTicket).meetingId === "string" &&
+      typeof (parsed as StoredGuestTicket).participantId === "string"
+    ) {
+      return parsed as StoredGuestTicket;
+    }
+  } catch {
+    // Corrupt or unavailable storage: start from the form.
+  }
+  return null;
+}
+
+function saveTicket(joinCode: string, ticket: StoredGuestTicket | null) {
+  try {
+    if (ticket) {
+      sessionStorage.setItem(ticketKey(joinCode), JSON.stringify(ticket));
+    } else {
+      sessionStorage.removeItem(ticketKey(joinCode));
+    }
+  } catch {
+    // Storage unavailable (private mode): resuming after reload is best effort.
+  }
+}
 
 export const GuestWaitingRoomPage = () => {
   const { joinCode } = useParams<{ joinCode: string }>();
 
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
+  const [storedTicket] = useState(() => loadTicket(joinCode));
   const [phase, setPhase] = useState<
     "form" | "waiting" | "admitted" | "declined" | "error"
-  >("form");
+  >(storedTicket ? "waiting" : "form");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [meetingId, setMeetingId] = useState<string | null>(null);
-  const [meetingTitle, setMeetingTitle] = useState<string>("Client Meeting");
+  const [meetingId, setMeetingId] = useState<string | null>(
+    storedTicket?.meetingId ?? null,
+  );
+  const [meetingTitle, setMeetingTitle] = useState<string>(
+    storedTicket?.meetingTitle ?? "Client Meeting",
+  );
 
   // Extract tenant ID from joinCode prefix (GL=1, AT=2, CV=3)
   const tenantIdFromJoinCode = joinCode ? joinCode.split("-")[0] : "";
   const tenantMap: Record<string, number> = { GL: 1, AT: 2, CV: 3 };
   const resolvedTenantId = tenantMap[tenantIdFromJoinCode] || 1;
-  const [participantId, setParticipantId] = useState<string | null>(null);
+  const [participantId, setParticipantId] = useState<string | null>(
+    storedTicket?.participantId ?? null,
+  );
   const [connection, setConnection] = useState<LiveKitConnectionInfo | null>(
     null,
   );
@@ -58,6 +109,11 @@ export const GuestWaitingRoomPage = () => {
       setMeetingId(res.meeting_id);
       if (res.meeting_title) setMeetingTitle(res.meeting_title);
       setParticipantId(res.participant_id);
+      saveTicket(joinCode, {
+        meetingId: res.meeting_id,
+        participantId: res.participant_id,
+        meetingTitle: res.meeting_title,
+      });
 
       if (res.status === "admitted") {
         const tok = await pollGuestLiveKitToken(
@@ -89,11 +145,18 @@ export const GuestWaitingRoomPage = () => {
   };
 
   useEffect(() => {
-    if (phase !== "waiting" || !meetingId || !participantId) return;
+    if (phase !== "waiting" || !meetingId || !participantId || !joinCode) {
+      return;
+    }
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const interval = setInterval(async () => {
+    // Self-scheduling poll: the next check starts only after the previous
+    // one finished, so slow responses never overlap.
+    const check = async () => {
       try {
         const res = await pollGuestLiveKitToken(meetingId, participantId);
+        if (cancelled) return;
         if (res.status === "admitted" && res.token && res.url && res.room) {
           setConnection({
             url: res.url,
@@ -103,19 +166,32 @@ export const GuestWaitingRoomPage = () => {
             meeting_id: meetingId,
           });
           setPhase("admitted");
-        } else if (res.status === "declined") {
+          return;
+        }
+        if (res.status === "declined") {
+          saveTicket(joinCode, null);
           setPhase("declined");
+          return;
         }
       } catch (err) {
-        setErrorMsg(
-          err instanceof Error ? err.message : "Unable to check meeting access",
-        );
-        setPhase("error");
+        if (cancelled) return;
+        // Only a definitive "unavailable" ends the wait; network blips retry.
+        if (err instanceof MeetingAccessError && err.httpStatus === 404) {
+          saveTicket(joinCode, null);
+          setErrorMsg(err.message);
+          setPhase("error");
+          return;
+        }
       }
-    }, 3000);
+      timer = setTimeout(check, GUEST_POLL_MS);
+    };
+    timer = setTimeout(check, storedTicket ? 0 : GUEST_POLL_MS);
 
-    return () => clearInterval(interval);
-  }, [phase, meetingId, participantId]);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [phase, meetingId, participantId, joinCode, storedTicket]);
 
   if (phase === "admitted" && connection && meetingId) {
     const guestMeeting: Meeting = {
