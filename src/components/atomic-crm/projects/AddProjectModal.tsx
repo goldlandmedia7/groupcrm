@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useCreate, useGetIdentity, useNotify } from "ra-core";
 import { X, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,17 @@ export const AddProjectModal = ({
   const { data: identity } = useGetIdentity();
   const notify = useNotify();
 
+  const fieldId = useId();
+  const ids = {
+    title: `${fieldId}-title`,
+    name: `${fieldId}-name`,
+    company: `${fieldId}-company`,
+    stage: `${fieldId}-stage`,
+    value: `${fieldId}-value`,
+    date: `${fieldId}-date`,
+    location: `${fieldId}-location`,
+    scope: `${fieldId}-scope`,
+  };
   const [name, setName] = useState("");
   const [tenantId, setTenantId] = useState<number>(defaultTenantId);
   const [stageId, setStageId] = useState<string>("new_project");
@@ -124,21 +135,28 @@ export const AddProjectModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card text-card-foreground shadow-xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={ids.title}
+        className="w-full max-w-lg max-h-[100dvh] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-t-xl sm:rounded-xl border border-border bg-card text-card-foreground shadow-xl"
+      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-primary" />
-            <h2 className="text-base font-bold">New Project</h2>
+            <h2 id={ids.title} className="text-base font-bold">
+              New Project
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+            className="-mr-2 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
@@ -152,10 +170,14 @@ export const AddProjectModal = ({
             </p>
           )}
           <div>
-            <label className="block text-xs font-medium text-foreground mb-1">
+            <label
+              htmlFor={ids.name}
+              className="block text-xs font-medium text-foreground mb-1"
+            >
               Project Name *
             </label>
             <input
+              id={ids.name}
               type="text"
               required
               value={name}
@@ -167,7 +189,7 @@ export const AddProjectModal = ({
                 }));
               }}
               placeholder="e.g. Business Bay Office Fit-Out & DEWA Approval"
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-3 text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-ring"
               aria-invalid={Boolean(validationErrors.name)}
             />
             {validationErrors.name && (
@@ -179,13 +201,17 @@ export const AddProjectModal = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-foreground mb-1">
+              <label
+                htmlFor={ids.company}
+                className="block text-xs font-medium text-foreground mb-1"
+              >
                 Operating Company
               </label>
               <select
+                id={ids.company}
                 value={tenantId}
                 onChange={(e) => setTenantId(Number(e.target.value))}
-                className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-2.5 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 <option value={1}>GL · Goldland Contracting LLC</option>
                 <option value={2}>AT · Abbadi Tech Technical Services</option>
@@ -194,13 +220,17 @@ export const AddProjectModal = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-foreground mb-1">
+              <label
+                htmlFor={ids.stage}
+                className="block text-xs font-medium text-foreground mb-1"
+              >
                 Initial Project Stage
               </label>
               <select
+                id={ids.stage}
                 value={stageId}
                 onChange={(e) => setStageId(e.target.value)}
-                className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-2.5 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 {PROJECT_STAGES.map((st) => (
                   <option key={st.id} value={st.id}>
@@ -213,10 +243,14 @@ export const AddProjectModal = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-foreground mb-1">
+              <label
+                htmlFor={ids.value}
+                className="block text-xs font-medium text-foreground mb-1"
+              >
                 Contract Value (AED)
               </label>
               <input
+                id={ids.value}
                 type="number"
                 min="0"
                 value={contractValue}
@@ -228,7 +262,7 @@ export const AddProjectModal = ({
                   }));
                 }}
                 placeholder="150000"
-                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-3 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                 aria-invalid={Boolean(validationErrors.contractValue)}
               />
               {validationErrors.contractValue && (
@@ -239,10 +273,14 @@ export const AddProjectModal = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-foreground mb-1">
+              <label
+                htmlFor={ids.date}
+                className="block text-xs font-medium text-foreground mb-1"
+              >
                 Target Completion Date
               </label>
               <input
+                id={ids.date}
                 type="date"
                 value={targetDate}
                 onChange={(e) => {
@@ -252,7 +290,7 @@ export const AddProjectModal = ({
                     targetDate: undefined,
                   }));
                 }}
-                className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-3 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                 aria-invalid={Boolean(validationErrors.targetDate)}
               />
               {validationErrors.targetDate && (
@@ -264,10 +302,14 @@ export const AddProjectModal = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-foreground mb-1">
+            <label
+              htmlFor={ids.location}
+              className="block text-xs font-medium text-foreground mb-1"
+            >
               Site Location
             </label>
             <input
+              id={ids.location}
               type="text"
               value={siteLocation}
               onChange={(e) => {
@@ -278,7 +320,7 @@ export const AddProjectModal = ({
                 }));
               }}
               placeholder="e.g. Business Bay, Dubai"
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-3 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-ring"
             />
             {validationErrors.siteLocation && (
               <p className="mt-1 text-xs text-destructive" role="alert">
@@ -288,10 +330,14 @@ export const AddProjectModal = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-foreground mb-1">
+            <label
+              htmlFor={ids.scope}
+              className="block text-xs font-medium text-foreground mb-1"
+            >
               Scope Summary
             </label>
             <textarea
+              id={ids.scope}
               rows={2}
               value={scopeSummary}
               onChange={(e) => {
@@ -302,7 +348,7 @@ export const AddProjectModal = ({
                 }));
               }}
               placeholder="Authority approvals, MEP execution, or fit-out deliverables..."
-              className="w-full rounded-md border border-input bg-background p-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+              className="w-full rounded-md border border-input bg-background p-2.5 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-ring"
             />
             {validationErrors.scopeSummary && (
               <p className="mt-1 text-xs text-destructive" role="alert">
@@ -311,11 +357,22 @@ export const AddProjectModal = ({
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          <div className="flex flex-col-reverse gap-2 pt-2 border-t border-border pb-[env(safe-area-inset-bottom)] sm:flex-row sm:justify-end sm:pb-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-11 sm:h-8"
+              onClick={onClose}
+            >
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isPending}>
+            <Button
+              type="submit"
+              size="sm"
+              className="h-11 sm:h-8"
+              disabled={isPending}
+            >
               {isPending ? "Creating..." : "Create Project"}
             </Button>
           </div>

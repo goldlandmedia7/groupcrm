@@ -213,7 +213,7 @@ export const GuestWaitingRoomPage = () => {
     };
 
     return (
-      <div className="min-h-dvh bg-background p-3 sm:p-4 md:p-8 flex items-center justify-center">
+      <div className="min-h-dvh bg-background p-0 sm:p-4 md:p-8 flex items-center justify-center">
         <div className="w-full max-w-5xl">
           <MeetingPanel
             meeting={guestMeeting}

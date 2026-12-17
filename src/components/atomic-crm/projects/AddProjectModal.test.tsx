@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { page } from "vitest/browser";
 
 import { StoryWrapper } from "@/test/StoryWrapper";
 import type { Project } from "../types";
@@ -66,5 +67,33 @@ describe("AddProjectModal", () => {
       )
       .toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("is a labelled dialog whose fields fit a 375px phone", async () => {
+    await page.viewport(375, 812);
+    const screen = await render(
+      <StoryWrapper>
+        <AddProjectModal isOpen onClose={vi.fn()} />
+      </StoryWrapper>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "New Project" });
+    await expect.element(dialog).toBeVisible();
+    for (const label of [
+      "Project Name *",
+      "Operating Company",
+      "Initial Project Stage",
+      "Contract Value (AED)",
+      "Target Completion Date",
+      "Site Location",
+      "Scope Summary",
+    ]) {
+      await expect.element(dialog.getByLabelText(label)).toBeVisible();
+    }
+    const create = dialog.getByRole("button", { name: "Create Project" });
+    expect(
+      create.element().getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
   });
 });

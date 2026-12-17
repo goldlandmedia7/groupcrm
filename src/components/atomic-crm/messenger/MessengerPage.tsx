@@ -52,6 +52,11 @@ import { MeetingPanel } from "../meetings/MeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
 import { persistOptimisticMessage } from "./persistMessage";
 import { getAuthUserId } from "../providers/commons/canAccess";
+import { CALL_DIALOG_CLASS } from "../meetings/callDialog";
+
+/** Icon-only on phones and tablets (44px tap target), labelled from xl. */
+const HEADER_ACTION_CLASS =
+  "size-11 p-0 text-xs xl:size-auto xl:h-8 xl:px-3 gap-1.5";
 
 export const MessengerPage = () => {
   const notify = useNotify();
@@ -865,21 +870,22 @@ export const MessengerPage = () => {
         <div
           className={`${showMobileChat ? "flex" : "hidden md:flex"} flex-1 min-w-0 flex-col rounded-2xl border border-border/70 bg-card overflow-hidden min-h-0 shadow-sm`}
         >
-          {/* Active Chat Header */}
-          <div className="p-4 border-b border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20">
-            <div className="flex items-center gap-3">
+          {/* Active Chat Header: one row on every screen size; actions
+              collapse to labelled icon buttons on narrow screens. */}
+          <div className="p-3 sm:p-4 border-b border-border/70 flex items-center justify-between gap-2 bg-muted/20">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               {/* Mobile Back Button */}
               <button
                 type="button"
                 onClick={() => setShowMobileChat(false)}
                 aria-label="Back to conversations"
-                className="md:hidden relative z-10 size-11 rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0 touch-manipulation"
+                className="md:hidden relative z-10 inline-flex size-11 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0 touch-manipulation"
                 title="Back to Channels"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
 
-              <div className="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex w-10 h-10 rounded-2xl bg-primary/10 text-primary items-center justify-center shrink-0">
                 {activeConversation?.type === "project" ? (
                   <FolderKanban className="w-5 h-5" />
                 ) : activeConversation?.type === "dm" ? (
@@ -889,12 +895,14 @@ export const MessengerPage = () => {
                 )}
               </div>
 
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-foreground">
+              <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="truncate text-base font-bold text-foreground">
                     {conversationTitle(activeConversation)}
                   </h2>
-                  {getCompanyBadge(activeConversation?.operating_company)}
+                  <span className="hidden shrink-0 sm:inline-flex">
+                    {getCompanyBadge(activeConversation?.operating_company)}
+                  </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
                   {activeConversation?.description ||
@@ -904,54 +912,60 @@ export const MessengerPage = () => {
             </div>
 
             {/* Call & Project Hub Actions */}
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {activeConversation && (
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   onClick={() => setIsMembersOpen(true)}
-                  className="text-xs flex items-center gap-1.5"
+                  className={HEADER_ACTION_CLASS}
+                  aria-label="Members"
+                  title="Members"
                 >
-                  <Users className="w-3.5 h-3.5" />
-                  Members
+                  <Users className="w-4 h-4" />
+                  <span className="hidden xl:inline">Members</span>
                 </Button>
               )}
               <Button
                 type="button"
-                size="sm"
                 variant="outline"
                 onClick={() => handleStartInstantCall("audio")}
-                className="text-xs flex items-center gap-1.5"
+                className={HEADER_ACTION_CLASS}
+                aria-label="Start voice call"
                 title="Start Voice Call"
               >
-                <Phone className="w-3.5 h-3.5 text-emerald-500" />
-                Voice Call
+                <Phone className="w-4 h-4 text-emerald-500" />
+                <span className="hidden xl:inline">Voice Call</span>
               </Button>
 
               <Button
                 type="button"
-                size="sm"
                 variant="outline"
                 onClick={() => handleStartInstantCall("video")}
-                className="text-xs flex items-center gap-1.5"
+                className={HEADER_ACTION_CLASS}
+                aria-label="Start video call"
                 title="Start Video Meeting"
               >
-                <Video className="w-3.5 h-3.5 text-primary" />
-                Video Call
+                <Video className="w-4 h-4 text-primary" />
+                <span className="hidden xl:inline">Video Call</span>
               </Button>
 
               {activeConversation?.project_id && (
-                <Link to={`/projects/${activeConversation.project_id}/show`}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-xs flex items-center gap-1.5 text-primary border-primary/30 hover:bg-primary/10 font-bold"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    View Project Hub ({activeConversation.project_name})
-                  </Button>
-                </Link>
+                <Button
+                  variant="outline"
+                  className={`${HEADER_ACTION_CLASS} text-primary border-primary/30 hover:bg-primary/10 font-bold`}
+                  aria-label={`Open project ${activeConversation.project_name ?? ""}`.trim()}
+                  title={`View Project Hub (${activeConversation.project_name})`}
+                  nativeButton={false}
+                  render={
+                    <Link
+                      to={`/projects/${activeConversation.project_id}/show`}
+                    />
+                  }
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span className="hidden xl:inline">Project Hub</span>
+                </Button>
               )}
             </div>
           </div>
@@ -1332,7 +1346,7 @@ export const MessengerPage = () => {
           if (!open) setActiveCall(null);
         }}
       >
-        <DialogContent className="sm:max-w-5xl w-[95vw] p-0 border-0 bg-transparent shadow-none overflow-hidden">
+        <DialogContent className={CALL_DIALOG_CLASS}>
           {activeCall && (
             <MeetingPanel
               meeting={activeCall.meeting}
