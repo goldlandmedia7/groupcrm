@@ -18,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getSupabaseClient } from "../providers/supabase/supabase";
+import { invokeEdgeFunction } from "../providers/supabase/invokeEdgeFunction";
 import {
   accessRoleSchema,
   inviteUserAccessSchema,
@@ -68,20 +68,15 @@ const scopeValues = ["tenant"];
 async function invokeAccess<T>(
   action: string,
   payload: Record<string, unknown> = {},
-) {
-  const { data: sessionData } = await getSupabaseClient().auth.getSession();
-  const headers: Record<string, string> = {};
-  if (sessionData?.session?.access_token) {
-    headers.Authorization = `Bearer ${sessionData.session.access_token}`;
-  }
-  const { data, error } = await getSupabaseClient().functions.invoke(
-    "user-access",
-    { body: { action, ...payload }, headers },
-  );
-  if (error)
-    throw new Error(error.message || "Access management request failed");
-  if (data?.error) throw new Error(data.message || data.error);
-  return data as T;
+): Promise<T> {
+  // functions.invoke sends the current session; errors carry the server's
+  // reason (e.g. expired session, missing permission) instead of a generic
+  // "non-2xx status code".
+  const data = await invokeEdgeFunction<
+    T & { error?: string; message?: string }
+  >("user-access", { action, ...payload });
+  if (data.error) throw new Error(data.message || data.error);
+  return data;
 }
 
 export function UserAccessPage() {
