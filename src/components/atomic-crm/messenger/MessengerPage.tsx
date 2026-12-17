@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useGetList, useCreate, useNotify, useGetIdentity } from "ra-core";
+import {
+  useGetList,
+  useCreate,
+  useDataProvider,
+  useNotify,
+  useGetIdentity,
+} from "ra-core";
 import {
   Hash,
   Send,
@@ -30,7 +36,11 @@ import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/commons/attachments";
-import { isSupabaseBackendAvailable } from "../meetings/livekitService";
+import {
+  inviteMeetingMembers,
+  isSupabaseBackendAvailable,
+} from "../meetings/livekitService";
+import { generateJoinCode, generateRoomName } from "../meetings/meetingCodes";
 import { NewChannelModal } from "./NewChannelModal";
 import { AttachProjectModal } from "./AttachProjectModal";
 import { MeetingPanel } from "../meetings/MeetingPanel";
@@ -40,6 +50,7 @@ import { getAuthUserId } from "../providers/commons/canAccess";
 
 export const MessengerPage = () => {
   const notify = useNotify();
+  const dataProvider = useDataProvider();
   const [create] = useCreate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { identity } = useGetIdentity();
@@ -70,15 +81,47 @@ export const MessengerPage = () => {
     mode: "audio" | "video";
   } | null>(null);
 
+  // Members of the chat are invited so they can ask to join; the server keeps
+  // only active members of the meeting's tenant. Others can still be invited
+  // from the meeting page.
+  const inviteConversationMembers = async (meetingId: Meeting["id"]) => {
+    try {
+      const { data: members } = await dataProvider.getList<{
+        id: number;
+        user_id: string;
+      }>("conversation_members", {
+        filter: { conversation_id: selectedConvId },
+        pagination: { page: 1, perPage: 50 },
+        sort: { field: "id", order: "ASC" },
+      });
+      const userIds = [
+        ...new Set(
+          members
+            .map((m) => m.user_id)
+            .filter((id): id is string => Boolean(id) && id !== authUserId),
+        ),
+      ];
+      if (userIds.length > 0) await inviteMeetingMembers(meetingId, userIds);
+    } catch {
+      notify(
+        "Call started, but chat members could not be invited automatically. Invite them from the meeting page.",
+        { type: "warning" },
+      );
+    }
+  };
+
   const handleStartInstantCall = async (mode: "audio" | "video") => {
-    const prefix =
-      activeConversation?.operating_company === "abbadi"
-        ? "AT"
+    // The conversation's tenant is authoritative: the meeting must live in
+    // the same tenant so its members are eligible for invitation and tokens.
+    const tenantId =
+      activeConversation?.tenant_id ??
+      (activeConversation?.operating_company === "abbadi"
+        ? 2
         : activeConversation?.operating_company === "casavera"
-          ? "CV"
-          : "GL";
-    const tenantId = prefix === "AT" ? 2 : prefix === "CV" ? 3 : 1;
-    const code = `${prefix}-${Math.floor(Math.random() * 90000 + 10000)}`;
+          ? 3
+          : 1);
+    const prefix = tenantId === 2 ? "AT" : tenantId === 3 ? "CV" : "GL";
+    const code = generateJoinCode(prefix);
     const now = new Date();
     const durationMin = mode === "audio" ? 30 : 45;
     const end = new Date(now.getTime() + durationMin * 60 * 1000);
@@ -94,7 +137,7 @@ export const MessengerPage = () => {
       scheduled_end: end.toISOString(),
       timezone: "Asia/Dubai",
       status: "live",
-      room_name: `${prefix}-${mode.toUpperCase()}-${code}`,
+      room_name: generateRoomName(prefix),
       join_code: code,
       guest_access: "waiting_room",
       max_guests: 20,
@@ -114,6 +157,7 @@ export const MessengerPage = () => {
         "data" in created && created.data ? created.data : (created as Meeting);
       broadcastCrmMutation("meetings");
       setActiveCall({ meeting: meetingObj, mode });
+      void inviteConversationMembers(meetingObj.id);
       await create("messages", {
         data: {
           conversation_id: selectedConvId,
@@ -122,7 +166,7 @@ export const MessengerPage = () => {
           sender_name:
             currentPersona.fullName || currentPersona.email || "Unknown",
           sender_role: currentPersona.role || "Employee",
-          body: `Started a ${label} (${meetingObj.room_name}). Open Meetings -> #${meetingObj.id} to join.`,
+          body: `Started a ${label}. Open Meetings -> #${meetingObj.id} and ask to join.`,
           created_at: now.toISOString(),
         },
       });
@@ -1296,6 +1340,8 @@ export const MessengerPage = () => {
             <MeetingPanel
               meeting={activeCall.meeting}
               mode={activeCall.mode}
+              // The caller started this call, so they host it.
+              canModerate
               onEndCall={() => setActiveCall(null)}
             />
           )}
