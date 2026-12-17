@@ -11,7 +11,6 @@ export function createProjectPayload({
   scopeSummary,
   engineerId,
   now = new Date(),
-  referenceNumber = Math.floor(100 + Math.random() * 900),
 }: {
   name: string;
   tenantId: number;
@@ -22,16 +21,15 @@ export function createProjectPayload({
   scopeSummary: string;
   engineerId?: number;
   now?: Date;
-  referenceNumber?: number;
-}): Omit<Project, "id"> {
+}): Omit<Project, "id" | "reference_no"> {
   const stage = findProjectStage(stageId);
   if (!stage) throw new Error("Select a valid project stage");
 
-  const companyPrefix = tenantId === 1 ? "GL" : tenantId === 2 ? "AT" : "CV";
+  // reference_no (GL-PRJ-2026-001) is assigned by the database so numbers
+  // are sequential and unique per company and year.
   const today = now.toISOString().slice(0, 10);
 
   return {
-    reference_no: `${companyPrefix}-PRJ-${now.getFullYear()}-${referenceNumber}`,
     name: name.trim(),
     tenant_id: tenantId,
     ...(engineerId === undefined ? {} : { engineer_id: engineerId }),

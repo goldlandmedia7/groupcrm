@@ -49,3 +49,16 @@ Each entry names the decision, why, and how to reverse it.
 9. **The public meet.jit.si fallback was removed.** It joined a public room
    named after `room_name` whenever the LiveKit token was refused, bypassing
    admission. A refused user now sees the reason and a retry button.
+
+## RBAC, chat, projects and leads repair (2026-12-17)
+
+1. **Permissive policies mirror the permission checks.** Tenant tables protected by restrictive `crm_access_*` policies get a permissive policy with the identical `crm_has_permission` expression. Effective access is "has the permission for the row's company", the same as before where `USING (true)` existed, and newly possible where an operation had no permissive policy (projects read/update/delete, all lead operations).
+2. **Project creation needs `projects.create` or `projects.manage`.** It also accepted `projects.list`/`projects.view` as a rollout fallback; every QA role with any project permission already has `projects.create`.
+3. **Chats are written only through database functions.** `crm_create_conversation`, `crm_add_conversation_participants`, `crm_remove_conversation_participant`, `crm_toggle_message_reaction` and `crm_send_message`; direct inserts into `conversations`/`conversation_participants` stay refused by RLS.
+4. **Who manages a conversation.** Its owner/admin participants and CRM administrators; a participant holding `conversations.manage` may also add members. Anyone may leave; the last owner cannot leave while others remain.
+5. **Ineligible invitees are skipped, not fatal.** Adding members silently skips people who are not active, enabled members of the conversation's company; the UI reports how many were skipped.
+6. **Conversations belong to one company.** The "Group-Wide" option in the new-channel form was removed: it silently created a Goldland conversation.
+7. **Direct messages are reused.** Starting a DM with someone you already have an active DM with in that company opens the existing one.
+8. **Project references are assigned by the database.** Sequential per company and year (`GL-PRJ-2026-001`), unique per company.
+9. **Lead owner is the signed-in user's `sales.id`** (bigint), matching QA. The declarative schema's uuid `owner_id` could never reference `sales.id` and is not used.
+10. **Schema drift is not fully resolved.** `supabase/schemas/*.sql` does not describe QA (it lacks `conversation_participants`, `user_notifications`, the access-control tables), and about 50 repo tables are absent from QA. These fixes are delivered as idempotent migrations; reconciling the declarative schema with QA is a separate task.

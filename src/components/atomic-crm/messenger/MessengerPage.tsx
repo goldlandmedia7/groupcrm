@@ -1,12 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router";
-import {
-  useGetList,
-  useCreate,
-  useDataProvider,
-  useNotify,
-  useGetIdentity,
-} from "ra-core";
+import { useGetList, useCreate, useNotify, useGetIdentity } from "ra-core";
 import {
   Hash,
   Send,
@@ -42,6 +36,17 @@ import {
 } from "../meetings/livekitService";
 import { generateJoinCode, generateRoomName } from "../meetings/meetingCodes";
 import { NewChannelModal } from "./NewChannelModal";
+import { NewDirectMessageDialog } from "./NewDirectMessageDialog";
+import { ConversationMembersDialog } from "./ConversationMembersDialog";
+import { useChatNotifications } from "./useChatNotifications";
+import { useConversationParticipants } from "./useConversationParticipants";
+import {
+  createConversation,
+  fetchConversationParticipants,
+  markConversationRead,
+  toggleMessageReaction,
+  type CreateConversationInput,
+} from "./chatApi";
 import { AttachProjectModal } from "./AttachProjectModal";
 import { MeetingPanel } from "../meetings/MeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
@@ -50,7 +55,6 @@ import { getAuthUserId } from "../providers/commons/canAccess";
 
 export const MessengerPage = () => {
   const notify = useNotify();
-  const dataProvider = useDataProvider();
   const [create] = useCreate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { identity } = useGetIdentity();
@@ -67,6 +71,8 @@ export const MessengerPage = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [inputText, setInputText] = useState("");
   const [isNewChannelModalOpen, setIsNewChannelModalOpen] = useState(false);
+  const [isNewDmOpen, setIsNewDmOpen] = useState(false);
+  const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [isAttachProjectModalOpen, setIsAttachProjectModalOpen] =
     useState(false);
   const [stagedAttachment, setStagedAttachment] = useState<{
@@ -86,14 +92,7 @@ export const MessengerPage = () => {
   // from the meeting page.
   const inviteConversationMembers = async (meetingId: Meeting["id"]) => {
     try {
-      const { data: members } = await dataProvider.getList<{
-        id: number;
-        user_id: string;
-      }>("conversation_members", {
-        filter: { conversation_id: selectedConvId },
-        pagination: { page: 1, perPage: 50 },
-        sort: { field: "id", order: "ASC" },
-      });
+      const members = await fetchConversationParticipants([selectedConvId]);
       const userIds = [
         ...new Set(
           members
@@ -128,7 +127,7 @@ export const MessengerPage = () => {
     const label = mode === "audio" ? "Voice Call" : "Video Meeting";
 
     const newMeeting: Partial<Meeting> = {
-      title: `${activeConversation?.name || "Team"} — ${label}`,
+      title: `${conversationTitle(activeConversation)} — ${label}`,
       tenant_id: tenantId,
       kind: activeConversation?.type === "dm" ? "call" : "instant",
       project_id: activeConversation?.project_id,
@@ -185,11 +184,22 @@ export const MessengerPage = () => {
       sort: { field: "id", order: "ASC" },
     });
 
-  const { data: serverMessages = [], refetch: refetchMessages } =
-    useGetList<Message>("messages", {
-      pagination: { page: 1, perPage: 300 },
-      sort: { field: "created_at", order: "ASC" },
-    });
+  // Newest 200 messages of the open conversation (the previous query loaded
+  // the 300 oldest messages across all conversations, so new ones vanished).
+  const { data: serverMessagesNewestFirst, refetch: refetchMessages } =
+    useGetList<Message>(
+      "messages",
+      {
+        filter: { conversation_id: selectedConvId },
+        pagination: { page: 1, perPage: 200 },
+        sort: { field: "created_at", order: "DESC" },
+      },
+      { enabled: Boolean(selectedConvId) },
+    );
+  const serverMessages = useMemo(
+    () => [...(serverMessagesNewestFirst ?? [])].reverse(),
+    [serverMessagesNewestFirst],
+  );
 
   const { data: projects = [] } = useGetList<Project>("projects", {
     pagination: { page: 1, perPage: 50 },
@@ -200,9 +210,6 @@ export const MessengerPage = () => {
   const [localConversations, setLocalConversations] =
     useState<Conversation[]>(serverConversations);
   const [localMessages, setLocalMessages] = useState<Message[]>(serverMessages);
-  const [readPositions, setReadPositions] = useState<Record<number, string>>(
-    {},
-  );
 
   useEffect(() => {
     if (serverConversations.length > 0)
@@ -213,40 +220,23 @@ export const MessengerPage = () => {
     if (serverMessages.length > 0) setLocalMessages(serverMessages);
   }, [serverMessages]);
 
-  // Real-time synchronization via local event bus
-  useEffect(() => {
-    if (!authUserId || !isSupabaseBackendAvailable()) return;
-    void getSupabaseClient()
-      .from("conversation_reads")
-      .select("conversation_id,last_read_at")
-      .eq("user_id", authUserId)
-      .then(({ data, error }) => {
-        if (error) return;
-        setReadPositions(
-          Object.fromEntries(
-            (data || []).map((row) => [row.conversation_id, row.last_read_at]),
-          ),
-        );
-      });
-  }, [authUserId]);
+  // Unread counts and "added to a conversation" arrive in realtime from the
+  // user's notification rows.
+  const unreadCounts = useChatNotifications(authUserId, {
+    onConversationAdded: () => void refetchConversations(),
+    onMessage: () => undefined,
+  });
 
+  // Fall back to the first conversation the user belongs to when the
+  // requested one is not theirs (or no longer exists).
   useEffect(() => {
-    if (!localConversations.length) return;
-    setLocalConversations((conversations) =>
-      conversations.map((conversation) => {
-        const lastReadAt = readPositions[conversation.id];
-        const unreadCount = lastReadAt
-          ? localMessages.filter(
-              (message) =>
-                message.conversation_id === conversation.id &&
-                message.sender_id !== authUserId &&
-                message.created_at > lastReadAt,
-            ).length
-          : conversation.unread_count;
-        return { ...conversation, unread_count: unreadCount };
-      }),
-    );
-  }, [authUserId, localMessages, readPositions]);
+    if (
+      localConversations.length > 0 &&
+      !localConversations.some((c) => c.id === selectedConvId)
+    ) {
+      setSelectedConvId(localConversations[0].id);
+    }
+  }, [localConversations, selectedConvId]);
 
   // Real-time synchronization via Supabase Realtime (v2 postgres_changes) + local event bus
   useEffect(() => {
@@ -366,8 +356,27 @@ export const MessengerPage = () => {
     (m) => m.conversation_id === selectedConvId,
   );
 
+  const conversationsWithUnread = localConversations.map((c) => ({
+    ...c,
+    unread_count: c.id === selectedConvId ? 0 : (unreadCounts.get(c.id) ?? 0),
+  }));
+
+  // Direct conversations are titled with the other person's name.
+  const dmIds = useMemo(
+    () => localConversations.filter((c) => c.type === "dm").map((c) => c.id),
+    [localConversations],
+  );
+  const { participants: dmParticipants } = useConversationParticipants(dmIds);
+  const conversationTitle = (conversation?: Conversation) => {
+    if (conversation?.type !== "dm") return conversation?.name || "Team Chat";
+    const other = dmParticipants.find(
+      (p) => p.conversation_id === conversation.id && p.user_id !== authUserId,
+    );
+    return other?.displayName || conversation.name || "Direct message";
+  };
+
   // Filter conversations based on entity and search
-  const filteredConversations = localConversations.filter((c) => {
+  const filteredConversations = conversationsWithUnread.filter((c) => {
     if (companyFilter !== "all") {
       if (
         c.operating_company &&
@@ -379,7 +388,7 @@ export const MessengerPage = () => {
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const matchName = c.name?.toLowerCase().includes(q);
+      const matchName = conversationTitle(c).toLowerCase().includes(q);
       const matchDesc = c.description?.toLowerCase().includes(q);
       return matchName || matchDesc;
     }
@@ -418,20 +427,15 @@ export const MessengerPage = () => {
     };
   }, [identity]);
 
-  // Persist the user's read position whenever they open a conversation.
+  // Opening a conversation (or receiving messages while it is open) marks
+  // its notifications read.
+  const currentMessageCount = localMessages.filter(
+    (m) => m.conversation_id === selectedConvId,
+  ).length;
   useEffect(() => {
     if (!authUserId || !selectedConvId || !isSupabaseBackendAvailable()) return;
-    const supabase = getSupabaseClient();
-    void supabase.from("conversation_reads").upsert(
-      {
-        conversation_id: selectedConvId,
-        user_id: authUserId,
-        last_read_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "conversation_id,user_id" },
-    );
-  }, [authUserId, selectedConvId]);
+    void markConversationRead(selectedConvId, authUserId);
+  }, [authUserId, selectedConvId, currentMessageCount]);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -574,95 +578,48 @@ export const MessengerPage = () => {
     }
   };
 
-  const handleCreateChannel = async (
-    newChan: Omit<Conversation, "id" | "created_at" | "unread_count">,
+  const startConversation = async (
+    input: CreateConversationInput,
+    successMessage: string,
   ) => {
-    const created: Conversation = {
-      ...newChan,
-      id: Date.now(),
-      unread_count: 0,
-      created_at: new Date().toISOString(),
-      last_activity: new Date().toISOString(),
-    };
-
-    setLocalConversations((prev) => [...prev, created]);
-    setSelectedConvId(created.id);
-    setSearchParams({ c: created.id.toString() });
-
     try {
-      await create(
-        "conversations",
-        { data: created },
-        {
-          onSuccess: () => {
-            notify("Channel created successfully", { type: "success" });
-            refetchConversations();
-          },
-        },
+      const id = await createConversation(input);
+      broadcastCrmMutation("conversations");
+      await refetchConversations();
+      selectConversation(id);
+      notify(successMessage, { type: "success" });
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "The conversation could not be created.",
+        { type: "error" },
       );
-    } catch {
-      notify("Channel created locally", { type: "info" });
+      throw error;
     }
   };
 
-  const toggleReaction = async (messageId: number, emoji: string) => {
-    const targetMsg = localMessages.find((m) => m.id === messageId);
-    if (!targetMsg) return;
+  const handleCreateChannel = (input: CreateConversationInput) =>
+    startConversation(input, "Channel created");
 
-    const existingReactions = targetMsg.reactions || [];
-    const foundReaction = existingReactions.find((r) => r.emoji === emoji);
-
-    let updatedReactions = existingReactions;
-    if (foundReaction) {
-      const userHasReacted = foundReaction.users.includes(currentPersona.id);
-      if (userHasReacted) {
-        updatedReactions = existingReactions
-          .map((r) =>
-            r.emoji === emoji
-              ? {
-                  ...r,
-                  count: r.count - 1,
-                  users: r.users.filter((u) => u !== currentPersona.id),
-                }
-              : r,
-          )
-          .filter((r) => r.count > 0);
-      } else {
-        updatedReactions = existingReactions.map((r) =>
-          r.emoji === emoji
-            ? {
-                ...r,
-                count: r.count + 1,
-                users: [...r.users, currentPersona.id],
-              }
-            : r,
-        );
-      }
-    } else {
-      updatedReactions = [
-        ...existingReactions,
-        { emoji, count: 1, users: [currentPersona.id] },
-      ];
-    }
-
-    setLocalMessages((prev) =>
-      prev.map((msg) =>
-        msg.id === messageId ? { ...msg, reactions: updatedReactions } : msg,
-      ),
+  const handleStartDirectMessage = (tenantId: number, userId: string) =>
+    startConversation(
+      { tenantId, type: "dm", participantIds: [userId] },
+      "Conversation opened",
     );
 
+  const toggleReaction = async (messageId: number, emoji: string) => {
     if (!isSupabaseBackendAvailable()) return;
-
-    // Persist reaction to Supabase DB
     try {
-      await getSupabaseClient()
-        .from("messages")
-        .update({
-          reactions: updatedReactions,
-        })
-        .eq("id", messageId);
-    } catch (err) {
-      console.error("Failed to persist reaction", err);
+      const reactions = await toggleMessageReaction(messageId, emoji);
+      setLocalMessages((prev) =>
+        prev.map((msg) => (msg.id === messageId ? { ...msg, reactions } : msg)),
+      );
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Reaction could not be saved",
+        { type: "error" },
+      );
     }
   };
 
@@ -860,7 +817,14 @@ export const MessengerPage = () => {
             <div className="space-y-1">
               <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center justify-between">
                 <span>Direct Messages</span>
-                <span>{dmChatsList.length}</span>
+                <button
+                  type="button"
+                  onClick={() => setIsNewDmOpen(true)}
+                  aria-label="New direct message"
+                  className="p-0.5 rounded hover:bg-muted hover:text-foreground"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
               </span>
               <div className="space-y-0.5 pt-1">
                 {dmChatsList.map((dm) => {
@@ -878,9 +842,11 @@ export const MessengerPage = () => {
                     >
                       <div className="flex items-center gap-2 truncate">
                         <div className="w-5 h-5 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-[10px] shrink-0">
-                          {dm.name?.slice(0, 1) || "U"}
+                          {conversationTitle(dm).slice(0, 1)}
                         </div>
-                        <span className="truncate">{dm.name}</span>
+                        <span className="truncate">
+                          {conversationTitle(dm)}
+                        </span>
                       </div>
                       {dm.unread_count > 0 && !isSelected && (
                         <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-primary text-primary-foreground font-bold">
@@ -926,7 +892,7 @@ export const MessengerPage = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-bold text-foreground">
-                    {activeConversation?.name || "Team Chat"}
+                    {conversationTitle(activeConversation)}
                   </h2>
                   {getCompanyBadge(activeConversation?.operating_company)}
                 </div>
@@ -939,6 +905,18 @@ export const MessengerPage = () => {
 
             {/* Call & Project Hub Actions */}
             <div className="flex items-center gap-2 flex-wrap">
+              {activeConversation && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsMembersOpen(true)}
+                  className="text-xs flex items-center gap-1.5"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  Members
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -1141,9 +1119,9 @@ export const MessengerPage = () => {
                         <div className="flex items-center gap-1 pt-1">
                           {msg.reactions &&
                             msg.reactions.map((react, i) => {
-                              const userHasReacted = react.users.includes(
-                                currentPersona.id,
-                              );
+                              const userHasReacted = react.users
+                                .map(String)
+                                .includes(authUserId ?? "");
                               return (
                                 <button
                                   key={i}
@@ -1313,8 +1291,27 @@ export const MessengerPage = () => {
         isOpen={isNewChannelModalOpen}
         onClose={() => setIsNewChannelModalOpen(false)}
         projects={projects}
+        currentUserId={authUserId}
         onCreateChannel={handleCreateChannel}
       />
+
+      <NewDirectMessageDialog
+        open={isNewDmOpen}
+        onOpenChange={setIsNewDmOpen}
+        currentUserId={authUserId}
+        onStart={handleStartDirectMessage}
+      />
+
+      {activeConversation && authUserId && (
+        <ConversationMembersDialog
+          conversation={activeConversation}
+          currentUserId={authUserId}
+          isAdministrator={currentPersona.role === "Administrator"}
+          open={isMembersOpen}
+          onOpenChange={setIsMembersOpen}
+          onLeft={() => void refetchConversations()}
+        />
+      )}
 
       {/* Attach Project Modal */}
       <AttachProjectModal

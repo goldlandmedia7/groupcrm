@@ -94,26 +94,24 @@ export const AddProjectModal = ({
             ? identity.id
             : undefined,
       });
-      await create(
+      const created = await create(
         "projects",
-        {
-          data: payload,
-        },
-        {
-          onSuccess: () => {
-            notify(`Project ${payload.reference_no} created`, {
-              type: "success",
-            });
-            broadcastCrmMutation("projects");
-            setName("");
-            setContractValue("");
-            setSiteLocation("");
-            setScopeSummary("");
-            onCreated?.();
-            onClose();
-          },
-        },
+        { data: payload },
+        { returnPromise: true },
       );
+      notify(
+        created?.reference_no
+          ? `Project ${created.reference_no} created`
+          : "Project created",
+        { type: "success" },
+      );
+      broadcastCrmMutation("projects");
+      setName("");
+      setContractValue("");
+      setSiteLocation("");
+      setScopeSummary("");
+      onCreated?.();
+      onClose();
     } catch (error) {
       notify(
         error instanceof Error

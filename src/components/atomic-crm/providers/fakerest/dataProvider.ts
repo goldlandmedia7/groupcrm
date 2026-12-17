@@ -690,6 +690,41 @@ export const createDataProvider = ({
         },
       } satisfies ResourceCallbacks<Task>,
       {
+        // Mirrors the crm_assign_project_reference trigger: sequential
+        // GL-PRJ-2026-001 numbers per company and year.
+        resource: "projects",
+        beforeCreate: async (params, dataProvider) => {
+          if (params.data.reference_no) return params;
+          const tenantId = Number(params.data.tenant_id ?? 1);
+          const prefix =
+            tenantId === 1
+              ? "GL"
+              : tenantId === 2
+                ? "AT"
+                : tenantId === 3
+                  ? "CV"
+                  : "GR";
+          const year = new Date().getFullYear();
+          const { data: existing } = await dataProvider.getList("projects", {
+            filter: { tenant_id: tenantId },
+            pagination: { page: 1, perPage: 10000 },
+            sort: { field: "id", order: "ASC" },
+          });
+          const pattern = new RegExp(`^${prefix}-PRJ-${year}-(\\d+)$`);
+          const highest = existing.reduce((max, project) => {
+            const match = pattern.exec(String(project.reference_no ?? ""));
+            return match ? Math.max(max, Number(match[1])) : max;
+          }, 0);
+          return {
+            ...params,
+            data: {
+              ...params.data,
+              reference_no: `${prefix}-PRJ-${year}-${String(highest + 1).padStart(3, "0")}`,
+            },
+          };
+        },
+      },
+      {
         resource: "task_comments",
         beforeCreate: async (params) => ({
           ...params,

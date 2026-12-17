@@ -22,6 +22,7 @@ export default (): Db => {
   db.projects = [];
   db.meetings = [];
   db.meeting_participants = [];
+  db.tenant_memberships = [];
   db.tasks = [];
   db.daily_reports = [];
   db.task_comments = [];

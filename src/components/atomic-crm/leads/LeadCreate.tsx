@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useTranslate } from "ra-core";
+import { useGetIdentity, useNotify, useTranslate } from "ra-core";
 import {
   Card,
   CardHeader,
@@ -31,6 +31,8 @@ interface LeadFormData {
 export const LeadCreate = () => {
   const { tenant, activeTenantId } = useTenantContext();
   const translate = useTranslate();
+  const notify = useNotify();
+  const { identity } = useGetIdentity();
 
   const [form, setForm] = useState<LeadFormData>({
     source: "",
@@ -151,60 +153,63 @@ export const LeadCreate = () => {
   }, [activeTenantId, form.normalized_phone, form.normalized_email, form.id]);
 
   // Create lead
-  const handleCreate = async (values: any) => {
+  const handleCreate = async (values: LeadFormData) => {
+    const tenantId = tenant?.id ?? activeTenantId;
+    if (!tenantId) {
+      notify("Select a company before creating a lead", { type: "error" });
+      return { success: false };
+    }
+    const title =
+      [values.service, values.project_type, values.location]
+        .map((part) => part?.trim())
+        .filter(Boolean)
+        .join(" · ") || "New lead";
     try {
-      const { data, error } = await supabase.from("leads").insert({
-        tenant_id: tenant?.id,
-        source: values.source,
-        service: values.service,
-        project_type: values.project_type,
-        location: values.location,
-        priority: values.priority,
-        estimated_value: values.estimated_value || null,
-        next_followup_at: values.next_followup_at,
-        source_meta: {},
-        stage: "NEW",
-        owner_id:
-          (tenant as any)?.memberships?.find((m: any) => m.status === "active")
-            ?.sales_id || undefined,
-        created_by: values.created_by,
-        normalized_phone: values.normalized_phone?.toLowerCase() || undefined,
-        normalized_email: values.normalized_email?.toLowerCase() || undefined,
-        company_id: values.company_id || null,
-        contact_id: values.contact_id || null,
-        lost_reason: null,
-        junk_reason: null,
-      });
+      // created_by / updated_by are set by the database from the session.
+      const { data, error } = await supabase
+        .from("leads")
+        .insert({
+          tenant_id: tenantId,
+          title,
+          source: values.source || "manual",
+          service: values.service || null,
+          project_type: values.project_type || null,
+          location: values.location || null,
+          priority: values.priority,
+          estimated_value: values.estimated_value
+            ? Number(values.estimated_value)
+            : null,
+          next_followup_at: values.next_followup_at,
+          source_meta: {},
+          stage: "NEW",
+          owner_id: typeof identity?.id === "number" ? identity.id : null,
+          normalized_phone: values.normalized_phone?.toLowerCase() || null,
+          normalized_email: values.normalized_email?.toLowerCase() || null,
+          company_id: values.company_id ? Number(values.company_id) : null,
+        })
+        .select()
+        .single();
 
       if (error) throw error;
 
-      // Dispatch event for list to reload
       window.dispatchEvent(
-        new CustomEvent("leadCreated", {
-          detail: { lead: data },
-        }),
+        new CustomEvent("leadCreated", { detail: { lead: data } }),
       );
-
-      // Show success
-      window.dispatchEvent(
-        new CustomEvent("showNotification", {
-          detail: {
-            message: translate("crm.lead.created_successfully"),
-            type: "success",
-          },
-        }),
+      notify(
+        translate("crm.lead.created_successfully", { _: "Lead created" }),
+        {
+          type: "success",
+        },
       );
-
       return { success: true, lead: data };
     } catch (err) {
-      console.error("Error creating lead:", err);
-      window.dispatchEvent(
-        new CustomEvent("showNotification", {
-          detail: {
-            message: translate("crm.lead.create_failed"),
-            type: "error",
-          },
-        }),
+      notify(
+        err instanceof Error && err.message
+          ? `${translate("crm.lead.create_failed", { _: "Lead could not be created" })}: ${err.message}`
+          : translate("crm.lead.create_failed", {
+              _: "Lead could not be created",
+            }),
+        { type: "error" },
       );
       return { success: false };
     }
