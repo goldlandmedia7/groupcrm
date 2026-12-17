@@ -1,13 +1,20 @@
 import type { AuthProvider } from "ra-core";
 import { supabaseAuthProvider } from "ra-supabase-core";
 
-import { canAccessProfile, toCrmIdentity } from "../commons/canAccess";
+import { toCrmIdentity } from "../commons/canAccess";
+import { getStoredActiveTenantId } from "@/hooks/useTenant";
 import {
   clearAuthSessionCache,
   CURRENT_SALE_CACHE_KEY,
   IS_INITIALIZED_CACHE_KEY,
 } from "../commons/authSession";
 import { getSupabaseClient } from "./supabase";
+import {
+  clearPermissionCache,
+  hasPermission,
+  loadMyPermissions,
+  resolvePermissionTenant,
+} from "./permissions";
 
 const getBaseAuthProvider = () =>
   supabaseAuthProvider(getSupabaseClient(), {
@@ -261,6 +268,7 @@ export const getAuthProvider = (): AuthProvider => {
   return {
     ...baseAuthProvider,
     login: async (params) => {
+      clearPermissionCache();
       if (params.ssoDomain) {
         const { error } = await getSupabaseClient().auth.signInWithSSO({
           domain: params.ssoDomain,
@@ -274,6 +282,7 @@ export const getAuthProvider = (): AuthProvider => {
     },
     logout: async (params) => {
       clearAuthSessionCache();
+      clearPermissionCache();
       try {
         return await baseAuthProvider.logout(params);
       } catch {
@@ -368,30 +377,24 @@ export const getAuthProvider = (): AuthProvider => {
       };
     },
     canAccess: async (params) => {
+      // Fail closed: the UI never grants more than the database would.
       const sale = await getSale();
-      if (sale?.user_id) {
-        try {
-          const { data, error } = await getSupabaseClient().rpc(
-            "crm_has_permission",
-            {
-              _user_id: sale.user_id,
-              _permission_key: `${params.resource}.${params.action}`,
-              _tenant_id:
-                sale.tenant_memberships?.find(
-                  (membership: any) => membership.is_default,
-                )?.tenant_id ??
-                sale.tenant_memberships?.find(
-                  (membership: any) => membership.status === "active",
-                )?.tenant_id ??
-                null,
-            },
-          );
-          if (!error && typeof data === "boolean") return data;
-        } catch {
-          // Keep the current role map during the additive migration rollout.
-        }
+      if (!sale?.user_id || sale.disabled) return false;
+      try {
+        const permissions = await loadMyPermissions(sale.user_id);
+        const tenantId = resolvePermissionTenant(
+          getStoredActiveTenantId(),
+          sale.tenant_memberships,
+        );
+        return hasPermission(
+          permissions,
+          tenantId,
+          `${params.resource}.${params.action}`,
+        );
+      } catch (error) {
+        console.error("Permission check failed", error);
+        return false;
       }
-      return canAccessProfile(sale, params);
     },
     getAuthorizationDetails(authorizationId: string) {
       return getSupabaseClient().auth.oauth.getAuthorizationDetails(

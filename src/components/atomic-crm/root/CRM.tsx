@@ -59,6 +59,7 @@ const LazyRoute = ({ children }: { children: ReactNode }) => (
 );
 import { Layout } from "../layout/Layout";
 import { MobileLayout } from "../layout/MobileLayout";
+import { TenantProvider } from "@/hooks/useTenant";
 import { LoginPage } from "../login/LoginPage";
 import { SignupPage } from "../login/SignupPage";
 import { ConfirmationRequired } from "../login/ConfirmationRequired";
@@ -224,16 +225,20 @@ export const CRM = ({
   const ResponsiveAdmin = isMobile ? MobileAdmin : DesktopAdmin;
 
   return (
-    <ResponsiveAdmin
-      dataProvider={dataProvider}
-      authProvider={wrappedAuthProvider}
-      i18nProvider={i18nProvider}
-      store={store}
-      loginPage={LoginPage}
-      requireAuth
-      disableTelemetry
-      {...rest}
-    />
+    // TenantProvider makes the company switcher effective: the selected
+    // company drives data filters and which tenant's permissions apply.
+    <TenantProvider>
+      <ResponsiveAdmin
+        dataProvider={dataProvider}
+        authProvider={wrappedAuthProvider}
+        i18nProvider={i18nProvider}
+        store={store}
+        loginPage={LoginPage}
+        requireAuth
+        disableTelemetry
+        {...rest}
+      />
+    </TenantProvider>
   );
 };
 

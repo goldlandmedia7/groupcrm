@@ -36,6 +36,7 @@ import { MeetingJoinAction } from "./MeetingJoinAction";
 import { MeetingPanel } from "./MeetingPanel";
 import { MeetingParticipantsCard } from "./MeetingParticipantsCard";
 import { useMeetingParticipants } from "./useMeetingParticipants";
+import { CALL_DIALOG_CLASS } from "./callDialog";
 
 export const MeetingDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -402,7 +403,7 @@ export const MeetingDetail = () => {
 
       {/* In-Call Modal */}
       <Dialog open={isCallOpen} onOpenChange={setIsCallOpen}>
-        <DialogContent className="sm:max-w-5xl w-[95vw] p-0 border-0 bg-transparent shadow-none overflow-hidden">
+        <DialogContent className={CALL_DIALOG_CLASS}>
           {isCallOpen && (
             <MeetingPanel
               meeting={meeting}

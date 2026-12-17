@@ -214,14 +214,14 @@ const LiveKitStage = ({
           size="sm"
           variant={isMicOn ? "secondary" : "destructive"}
           onClick={toggleMic}
-          className="h-9 px-3.5 gap-1.5 text-xs"
+          className="h-11 min-w-11 px-3 sm:h-9 sm:px-3.5 gap-1.5 text-xs"
         >
           {isMicOn ? (
             <Mic className="h-4 w-4" />
           ) : (
             <MicOff className="h-4 w-4" />
           )}
-          {isMicOn ? "Mute" : "Unmute"}
+          <span className="max-sm:sr-only">{isMicOn ? "Mute" : "Unmute"}</span>
         </Button>
 
         <Button
@@ -229,14 +229,16 @@ const LiveKitStage = ({
           size="sm"
           variant={isCamOn ? "secondary" : "outline"}
           onClick={toggleCam}
-          className="h-9 px-3.5 gap-1.5 text-xs"
+          className="h-11 min-w-11 px-3 sm:h-9 sm:px-3.5 gap-1.5 text-xs"
         >
           {isCamOn ? (
             <Video className="h-4 w-4" />
           ) : (
             <VideoOff className="h-4 w-4" />
           )}
-          {isCamOn ? "Camera On" : "Camera Off"}
+          <span className="max-sm:sr-only">
+            {isCamOn ? "Camera On" : "Camera Off"}
+          </span>
         </Button>
 
         <Button
@@ -244,10 +246,12 @@ const LiveKitStage = ({
           size="sm"
           variant={isScreenOn ? "default" : "outline"}
           onClick={toggleScreen}
-          className="h-9 px-3.5 gap-1.5 text-xs"
+          className="h-11 min-w-11 px-3 sm:h-9 sm:px-3.5 gap-1.5 text-xs"
         >
           <MonitorUp className="h-4 w-4" />
-          {isScreenOn ? "Stop Share" : "Share Screen"}
+          <span className="max-sm:sr-only">
+            {isScreenOn ? "Stop Share" : "Share Screen"}
+          </span>
         </Button>
 
         <Button
@@ -255,10 +259,12 @@ const LiveKitStage = ({
           size="sm"
           variant="destructive"
           onClick={onLeave}
-          className="h-9 px-4 gap-1.5 text-xs font-semibold"
+          className="h-11 min-w-11 px-3 sm:h-9 sm:px-4 gap-1.5 text-xs font-semibold"
         >
           <PhoneOff className="h-4 w-4" />
-          {canModerate ? "End Call" : "Leave Call"}
+          <span className="max-sm:sr-only">
+            {canModerate ? "End Call" : "Leave Call"}
+          </span>
         </Button>
         {canModerate && (
           <Button
@@ -266,7 +272,7 @@ const LiveKitStage = ({
             size="sm"
             variant="destructive"
             onClick={() => void onModerate("end_room")}
-            className="h-9 px-4 gap-1.5 text-xs font-semibold"
+            className="h-11 min-w-11 px-3 sm:h-9 sm:px-4 gap-1.5 text-xs font-semibold"
           >
             End Room
           </Button>
@@ -439,7 +445,7 @@ export const MeetingPanel = ({
   };
 
   return (
-    <div className="flex flex-col h-[min(560px,calc(100dvh-2rem))] min-h-[420px] bg-card text-foreground rounded-xl overflow-hidden border border-border shadow-2xl">
+    <div className="flex flex-col h-[100dvh] sm:h-[min(560px,calc(100dvh-2rem))] sm:min-h-[420px] bg-card text-foreground rounded-none sm:rounded-xl overflow-hidden border border-border shadow-2xl">
       {/* Call Header */}
       <div className="flex flex-wrap items-center justify-between px-4 py-3 pr-12 bg-muted/40 border-b border-border shrink-0 gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -466,14 +472,14 @@ export const MeetingPanel = ({
           </Badge>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground shrink-0">
+        <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-muted-foreground shrink-0">
           <span>Room: {meeting.room_name || meeting.join_code}</span>
         </div>
       </div>
 
       {/* Main Stage + Outcomes Sidebar */}
       <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3 p-2 sm:p-3 bg-background/60 overflow-y-auto md:overflow-hidden min-h-0">
-        <div className="md:col-span-2 relative rounded-lg bg-card border border-border flex flex-col overflow-hidden min-h-0">
+        <div className="md:col-span-2 relative rounded-lg bg-card border border-border flex flex-col overflow-hidden min-h-[55dvh] md:min-h-0">
           {isConnecting ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />

@@ -92,6 +92,16 @@ const DEFAULT_TENANTS: Tenant[] = [
 
 const TENANT_STORAGE_KEY = "atomic-crm-active-tenant";
 
+/** The numeric tenant id of the persisted company selection (null = group). */
+export function getStoredActiveTenantId(): number | null {
+  try {
+    const selected = localStorage.getItem(TENANT_STORAGE_KEY);
+    return DEFAULT_TENANTS.find((t) => t.id === selected)?.tenant_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 const defaultContextValue: UseTenantContextValue = {
   tenant: DEFAULT_TENANTS[0],
   tenants: DEFAULT_TENANTS,

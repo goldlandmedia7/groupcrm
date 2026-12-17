@@ -62,3 +62,12 @@ Each entry names the decision, why, and how to reverse it.
 8. **Project references are assigned by the database.** Sequential per company and year (`GL-PRJ-2026-001`), unique per company.
 9. **Lead owner is the signed-in user's `sales.id`** (bigint), matching QA. The declarative schema's uuid `owner_id` could never reference `sales.id` and is not used.
 10. **Schema drift is not fully resolved.** `supabase/schemas/*.sql` does not describe QA (it lacks `conversation_participants`, `user_notifications`, the access-control tables), and about 50 repo tables are absent from QA. These fixes are delivered as idempotent migrations; reconciling the declarative schema with QA is a separate task.
+
+## Dynamic permissions and Edge Function auth (2026-12-17)
+
+1. Edge Functions verify sessions with the Auth API (`auth.getUser(token)`), not a local JWKS check: QA publishes only an ES256 key, so locally verified sessions signed otherwise were all rejected (401 on user-access, users, merge_contacts, update_password). The verification client never uses the service-role key.
+2. The frontend resolves every access check from one `crm_my_permissions()` call, which mirrors `crm_has_permission()` exactly (verified on QA: 0 mismatches over 832 tenant x permission checks for an admin and for an employee with a group-scope role and allow/deny/expired overrides). The UI therefore never shows what RLS refuses.
+3. Access checks fail closed: if permissions cannot be loaded, the UI denies. The hard-coded role map (`ROLE_ALLOW_MAP`) is no longer consulted with Supabase; it remains for the FakeRest demo only.
+4. Which company's permissions apply: the company selected in the switcher when the user is an active member of it; in the group overview, or for a company the user does not belong to, the default membership (then any active membership). Data visibility is still decided by RLS per row.
+5. `TenantProvider` is mounted again around the admin. It had been removed by accident in de19ac31, which made the company switcher a no-op.
+6. Role, role-permission and override tables are in the realtime publication; their changes (and membership/profile changes) clear the permission cache and re-run access checks within ~250 ms, without refetching every open view.

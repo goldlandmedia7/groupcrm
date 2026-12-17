@@ -118,4 +118,13 @@ describe("useRealtimeSync", () => {
     await screen.unmount();
     expect(realtime.state.removed).toBe(1);
   });
+
+  it("does not refetch open views for access-control changes", async () => {
+    const screen = await render(<Page showWidget={false} />);
+
+    realtime.state.handlers.get("access_role_permissions")?.();
+    realtime.state.handlers.get("deals")?.();
+
+    await expect.element(screen.getByText("dashboard: 1")).toBeVisible();
+  });
 });

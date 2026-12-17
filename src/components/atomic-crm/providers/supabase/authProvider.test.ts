@@ -4,6 +4,7 @@ import {
   getIsInitialized,
   loadSaleProfile,
 } from "./authProvider";
+import { clearPermissionCache } from "./permissions";
 
 const mockSupabaseClient = vi.hoisted(() => ({
   from: vi.fn(),
@@ -99,102 +100,138 @@ describe("Auth Provider Fixes", () => {
     });
   });
 
-  it("enforces the role resource map instead of allowing every authenticated route", async () => {
-    const authProvider = getAuthProvider();
-    mockSupabaseClient.auth.getSession.mockResolvedValueOnce({
-      data: { session: { user: { id: "user-1" } } },
-      error: null,
-    });
-    mockSupabaseClient.from.mockImplementation((table: string) => {
-      if (table === "sales") {
-        return {
-          select: vi.fn(() => ({
-            eq: vi.fn(() => ({
-              maybeSingle: vi.fn().mockResolvedValue({
-                data: {
-                  id: 17,
-                  first_name: "A",
-                  last_name: "B",
-                  disabled: false,
-                },
-                error: null,
-              }),
+  describe("canAccess", () => {
+    const mockProfile = (
+      sale: Record<string, unknown>,
+      memberships: Array<Record<string, unknown>>,
+    ) => {
+      mockSupabaseClient.auth.getSession.mockResolvedValue({
+        data: { session: { user: { id: "user-1" } } },
+        error: null,
+      });
+      mockSupabaseClient.from.mockImplementation((table: string) => {
+        if (table === "sales") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: {
+                    id: 17,
+                    user_id: "user-1",
+                    first_name: "A",
+                    last_name: "B",
+                    disabled: false,
+                    status: "active",
+                    ...sale,
+                  },
+                  error: null,
+                }),
+              })),
             })),
-          })),
-        };
-      }
-      if (table === "tenant_memberships") {
-        return {
-          select: vi.fn(() => ({
-            eq: vi.fn().mockResolvedValue({
-              data: [{ role_id: 3, status: "active", tenant_id: 1 }],
-              error: null,
-            }),
-          })),
-        };
-      }
-      return {
-        select: vi.fn(() => ({
-          in: vi.fn().mockResolvedValue({
-            data: [{ id: 3, name: "Designer" }],
-            error: null,
-          }),
-        })),
-      };
-    });
-
-    await expect(
-      authProvider.canAccess?.({ resource: "sales", action: "list" }),
-    ).resolves.toBe(false);
-  });
-
-  it("uses the database permission decision for CRM route access", async () => {
-    const authProvider = getAuthProvider();
-    mockSupabaseClient.auth.getSession.mockResolvedValueOnce({
-      data: { session: { user: { id: "user-1" } } },
-      error: null,
-    });
-    mockSupabaseClient.from.mockImplementation((table: string) => {
-      if (table === "sales") {
-        return {
-          select: vi.fn(() => ({
-            eq: vi.fn(() => ({
-              maybeSingle: vi.fn().mockResolvedValue({
-                data: {
-                  id: 17,
-                  user_id: "user-1",
-                  first_name: "A",
-                  last_name: "B",
-                  disabled: false,
-                  status: "active",
-                },
-                error: null,
-              }),
+          };
+        }
+        if (table === "tenant_memberships") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn().mockResolvedValue({ data: memberships, error: null }),
             })),
-          })),
-        };
-      }
-      if (table === "tenant_memberships") {
+          };
+        }
         return {
           select: vi.fn(() => ({
-            eq: vi.fn().mockResolvedValue({
-              data: [{ tenant_id: 2, status: "active", is_default: true }],
-              error: null,
-            }),
+            in: vi.fn().mockResolvedValue({ data: [], error: null }),
           })),
         };
-      }
-      return { select: vi.fn() };
-    });
-    mockSupabaseClient.rpc.mockResolvedValueOnce({ data: true, error: null });
+      });
+    };
 
-    await expect(
-      authProvider.canAccess?.({ resource: "projects", action: "edit" }),
-    ).resolves.toBe(true);
-    expect(mockSupabaseClient.rpc).toHaveBeenCalledWith("crm_has_permission", {
-      _user_id: "user-1",
-      _permission_key: "projects.edit",
-      _tenant_id: 2,
+    const selectCompany = (companyId: string | null) => {
+      vi.mocked(storage.getItem).mockImplementation((key: string) =>
+        key === "atomic-crm-active-tenant" ? companyId : null,
+      );
+    };
+
+    const memberships = [
+      { tenant_id: 1, status: "active", is_default: true },
+      { tenant_id: 2, status: "active", is_default: false },
+    ];
+
+    beforeEach(() => {
+      clearPermissionCache();
+    });
+
+    it("answers from the server permission set of the selected company", async () => {
+      mockProfile({}, memberships);
+      mockSupabaseClient.rpc.mockResolvedValue({
+        data: [
+          { tenant_id: 1, permission_key: "projects.list" },
+          { tenant_id: 2, permission_key: "projects.edit" },
+        ],
+        error: null,
+      });
+      selectCompany("abbadi");
+      const authProvider = getAuthProvider();
+
+      await expect(
+        authProvider.canAccess?.({ resource: "projects", action: "edit" }),
+      ).resolves.toBe(true);
+      await expect(
+        authProvider.canAccess?.({ resource: "projects", action: "list" }),
+      ).resolves.toBe(false);
+      expect(mockSupabaseClient.rpc).toHaveBeenCalledTimes(1);
+      expect(mockSupabaseClient.rpc).toHaveBeenCalledWith("crm_my_permissions");
+    });
+
+    it("uses the default company in the group overview", async () => {
+      mockProfile({}, memberships);
+      mockSupabaseClient.rpc.mockResolvedValue({
+        data: [{ tenant_id: 1, permission_key: "projects.list" }],
+        error: null,
+      });
+      selectCompany("group");
+
+      await expect(
+        getAuthProvider().canAccess?.({ resource: "projects", action: "list" }),
+      ).resolves.toBe(true);
+    });
+
+    it("ignores a selected company the user does not belong to", async () => {
+      mockProfile({}, memberships);
+      mockSupabaseClient.rpc.mockResolvedValue({
+        data: [{ tenant_id: 3, permission_key: "projects.list" }],
+        error: null,
+      });
+      selectCompany("casavera");
+
+      await expect(
+        getAuthProvider().canAccess?.({ resource: "projects", action: "list" }),
+      ).resolves.toBe(false);
+    });
+
+    it("denies instead of falling back to the role map when the permission lookup fails", async () => {
+      mockProfile({ role_name: "Managing Director" }, memberships);
+      mockSupabaseClient.rpc.mockResolvedValue({
+        data: null,
+        error: { message: "network down" },
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(
+        getAuthProvider().canAccess?.({ resource: "deals", action: "list" }),
+      ).resolves.toBe(false);
+    });
+
+    it("denies a profile without a linked sign-in or a disabled profile", async () => {
+      mockProfile({ user_id: null }, memberships);
+      await expect(
+        getAuthProvider().canAccess?.({ resource: "deals", action: "list" }),
+      ).resolves.toBe(false);
+
+      mockProfile({ disabled: true }, memberships);
+      await expect(
+        getAuthProvider().canAccess?.({ resource: "deals", action: "list" }),
+      ).resolves.toBe(false);
+      expect(mockSupabaseClient.rpc).not.toHaveBeenCalled();
     });
   });
 

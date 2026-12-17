@@ -18,6 +18,8 @@ const AUTHENTICATED_EDGE_FUNCTIONS = [
   "meeting-scheduler",
   "whatsapp",
   "users",
+  "user-access",
+  "merge_contacts",
   "update_password",
 ];
 

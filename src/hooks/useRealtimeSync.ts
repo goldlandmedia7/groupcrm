@@ -3,6 +3,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { CURRENT_SALE_CACHE_KEY } from "@/components/atomic-crm/providers/commons/authSession";
 import { isSupabaseBackendAvailable } from "@/components/atomic-crm/meetings/livekitService";
+import { clearPermissionCache } from "@/components/atomic-crm/providers/supabase/permissions";
 
 const REALTIME_EVENTS = [
   "group-crm:mutation",
@@ -27,12 +28,24 @@ export const REALTIME_SYNC_TABLES = [
   "meeting_participants",
 ] as const;
 
+/**
+ * Access-control tables. Their changes only refresh permissions (a role save
+ * touches hundreds of rows, which must not refetch every open view).
+ */
+export const REALTIME_ACCESS_TABLES = [
+  "access_roles",
+  "access_role_permissions",
+  "user_permission_overrides",
+] as const;
+
 /** Changes to these invalidate the cached identity and permissions. */
 const IDENTITY_TABLES = new Set<string>(["sales", "tenant_memberships"]);
+const ACCESS_TABLES = new Set<string>(REALTIME_ACCESS_TABLES);
 
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
+const accessListeners = new Set<Listener>();
 let sharedChannel: RealtimeChannel | null = null;
 
 function clearCachedIdentity() {
@@ -47,6 +60,11 @@ function notifyAll() {
   for (const listener of listeners) listener();
 }
 
+function notifyAccessChanged() {
+  clearPermissionCache();
+  for (const listener of accessListeners) listener();
+}
+
 /**
  * One channel shared by every subscriber. realtime-js returns the existing
  * channel for a repeated topic and throws when postgres_changes bindings are
@@ -58,13 +76,16 @@ function ensureSharedChannel() {
   if (sharedChannel || !isSupabaseBackendAvailable()) return;
   const supabase = getSupabaseClient();
   let channel = supabase.channel("groupcrm-realtime-sync");
-  for (const table of REALTIME_SYNC_TABLES) {
+  for (const table of [...REALTIME_SYNC_TABLES, ...REALTIME_ACCESS_TABLES]) {
     channel = channel.on(
       "postgres_changes",
       { event: "*", schema: "public", table },
       () => {
         if (IDENTITY_TABLES.has(table)) clearCachedIdentity();
-        notifyAll();
+        if (IDENTITY_TABLES.has(table) || ACCESS_TABLES.has(table)) {
+          notifyAccessChanged();
+        }
+        if (!ACCESS_TABLES.has(table)) notifyAll();
       },
     );
   }
@@ -72,7 +93,7 @@ function ensureSharedChannel() {
 }
 
 function releaseSharedChannel() {
-  if (listeners.size > 0 || !sharedChannel) return;
+  if (listeners.size > 0 || accessListeners.size > 0 || !sharedChannel) return;
   const channel = sharedChannel;
   sharedChannel = null;
   void getSupabaseClient().removeChannel(channel);
@@ -106,6 +127,32 @@ export function useRealtimeSync(onSync: () => void) {
       }
       window.removeEventListener("storage", storageHandler);
       listeners.delete(listener);
+      releaseSharedChannel();
+    };
+  }, []);
+}
+
+/**
+ * Calls `onChange` when the user's access may have changed: a role, role
+ * permission, override, membership or profile changed in the database (the
+ * permission cache is already cleared), or this tab saved an access change.
+ */
+export function useAccessSync(onChange: () => void) {
+  const callbackRef = useRef(onChange);
+  callbackRef.current = onChange;
+
+  useEffect(() => {
+    const listener: Listener = () => callbackRef.current();
+    const localListener = () => {
+      clearPermissionCache();
+      listener();
+    };
+    window.addEventListener("group-crm:rbac-update", localListener);
+    accessListeners.add(listener);
+    ensureSharedChannel();
+    return () => {
+      window.removeEventListener("group-crm:rbac-update", localListener);
+      accessListeners.delete(listener);
       releaseSharedChannel();
     };
   }, []);
