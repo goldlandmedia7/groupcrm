@@ -1,125 +1,114 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getCorsHeaders, OptionsMiddleware } from "../_shared/cors.ts";
+// AUTHENTICATED endpoint (gateway verify_jwt = true): the meeting host or a
+// meetings.manage holder admits / declines a WAITING participant, guest or
+// internal attendee. The caller identity comes from the verified JWT.
+import { OptionsMiddleware } from "../_shared/cors.ts";
 import { UserMiddleware } from "../_shared/authentication.ts";
-import { createErrorResponse } from "../_shared/utils.ts";
+import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
+import {
+  decideAdmission,
+  isUuid,
+  parseMeetingId,
+} from "../_shared/meetingAccess.ts";
+import {
+  canModerateMeeting,
+  jsonResponse,
+  loadMeeting,
+  readJson,
+} from "../_shared/meetingDb.ts";
 
-interface AdmitRequestBody {
-  meeting_id: string;
-  ticket: string;
-  action: "admit" | "decline";
-}
-
-serve(async (req: Request) => {
-  return OptionsMiddleware(req, async (req) => {
-    return UserMiddleware(req, async (req, caller) => {
+Deno.serve((req: Request) =>
+  OptionsMiddleware(req, (req) =>
+    UserMiddleware(req, async (req, caller) => {
       if (req.method !== "POST") {
-        return createErrorResponse(405, "Method Not Allowed");
+        return jsonResponse(req, 405, { message: "Method Not Allowed" });
       }
 
-      const supabaseUrl =
-        Deno.env.get("SUPABASE_URL") ?? Deno.env.get("VITE_SUPABASE_URL") ?? "";
-      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-      const supabase = createClient(supabaseUrl, serviceKey);
-
-      let body: AdmitRequestBody;
-      try {
-        body = (await req.json()) as AdmitRequestBody;
-      } catch {
-        return createErrorResponse(400, "Invalid JSON payload");
-      }
-
+      const body = (await readJson(req)) as Record<string, unknown> | null;
+      const meetingId = parseMeetingId(body?.meeting_id);
+      // `ticket` is the legacy name of participant_id; both are accepted.
+      const participantId = body?.participant_id ?? body?.ticket;
+      const action = body?.action;
       if (
-        !body.meeting_id ||
-        !body.ticket ||
-        !["admit", "decline"].includes(body.action)
+        meetingId === null ||
+        !isUuid(participantId) ||
+        (action !== "admit" && action !== "decline")
       ) {
-        return createErrorResponse(
-          400,
-          "Missing or invalid meeting_id, ticket, or action",
-        );
+        return jsonResponse(req, 400, {
+          message: "Missing or invalid meeting_id, participant_id or action",
+        });
       }
 
-      // Validate meeting exists
-      const { data: meeting, error: meError } = await supabase
-        .from("meetings")
-        .select("id, tenant_id, host_id, status, guest_access, max_guests")
-        .eq("id", body.meeting_id)
-        .single();
-
-      if (meError || !meeting) {
-        return createErrorResponse(404, "Meeting not found");
+      const meeting = await loadMeeting(supabaseAdmin, "id", meetingId);
+      if (!meeting) {
+        return jsonResponse(req, 404, { message: "Meeting not found" });
+      }
+      if (!(await canModerateMeeting(supabaseAdmin, caller.id, meeting))) {
+        return jsonResponse(req, 403, {
+          message: "Only the meeting host or a meeting manager may do this",
+        });
       }
 
-      // Authorize caller: must be meeting host OR an active administrator
-      const isHost = meeting.host_id === caller.id;
-      let isAdmin = false;
-      if (!isHost) {
-        const { data: sale } = await supabase
-          .from("sales")
-          .select("administrator")
-          .eq("user_id", caller.id)
-          .maybeSingle();
-        isAdmin = !!sale?.administrator;
-      }
-
-      if (!isHost && !isAdmin) {
-        return createErrorResponse(
-          403,
-          "Forbidden: Only the meeting host or an administrator may admit guests",
-        );
-      }
-
-      if (meeting.guest_access === "off") {
-        return createErrorResponse(403, "Guest access is disabled");
-      }
-
-      // Find waiting guest participant
-      const { data: participant, error: peError } = await supabase
+      const { data: participant, error } = await supabaseAdmin
         .from("meeting_participants")
-        .select("id, invite_status")
-        .eq("meeting_id", body.meeting_id)
-        .eq("id", body.ticket)
-        .eq("role", "guest")
+        .select("id, role, invite_status")
+        .eq("id", participantId)
+        .eq("meeting_id", meeting.id)
+        .in("role", ["guest", "attendee"])
         .maybeSingle();
-
-      if (peError || !participant) {
-        return createErrorResponse(
-          404,
-          "Invalid ticket or guest participant not found",
-        );
+      if (error) {
+        console.error("participant lookup failed", { code: error.code });
+        return jsonResponse(req, 500, {
+          message: "Unable to update participant",
+        });
+      }
+      if (!participant) {
+        return jsonResponse(req, 404, { message: "Participant not found" });
+      }
+      if (
+        participant.role === "guest" &&
+        action === "admit" &&
+        meeting.guest_access === "off"
+      ) {
+        return jsonResponse(req, 403, { message: "Guest access is disabled" });
       }
 
-      const newStatus = body.action === "admit" ? "admitted" : "declined";
+      const nextStatus = decideAdmission(participant.invite_status, action);
+      if (!nextStatus) {
+        return jsonResponse(req, 409, {
+          status: participant.invite_status,
+          message: `Participant is ${participant.invite_status}, not waiting`,
+        });
+      }
 
-      const { error: updateError } = await supabase
+      // Conditional on still-waiting so concurrent decisions cannot both win.
+      const { data: updated, error: updateError } = await supabaseAdmin
         .from("meeting_participants")
         .update({
-          invite_status: newStatus,
+          invite_status: nextStatus,
           admitted_by: caller.id,
           admitted_at: new Date().toISOString(),
         })
-        .eq("id", participant.id);
-
+        .eq("id", participant.id)
+        .eq("invite_status", "waiting")
+        .select("id");
       if (updateError) {
-        return createErrorResponse(500, "Failed to update participant status");
+        console.error("participant update failed", { code: updateError.code });
+        return jsonResponse(req, 500, {
+          message: "Unable to update participant",
+        });
+      }
+      if (!updated?.length) {
+        return jsonResponse(req, 409, {
+          message: "Participant was already handled",
+        });
       }
 
-      return new Response(
-        JSON.stringify({
-          status: newStatus,
-          meeting_id: body.meeting_id,
-          message:
-            body.action === "admit" ? "Guest admitted" : "Guest declined",
-        }),
-        {
-          headers: {
-            "Content-Type": "application/json",
-            ...getCorsHeaders(req),
-          },
-          status: 200,
-        },
-      );
-    });
-  });
-});
+      return jsonResponse(req, 200, {
+        status: nextStatus,
+        participant_id: participant.id,
+        meeting_id: String(meeting.id),
+        message: nextStatus === "admitted" ? "Admitted" : "Declined",
+      });
+    }),
+  ),
+);

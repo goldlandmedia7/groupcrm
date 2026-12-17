@@ -12,6 +12,8 @@ const AUTHENTICATED_EDGE_FUNCTIONS = [
   "meeting-start",
   "meeting-token",
   "meeting-guest-admit",
+  "meeting-invite",
+  "meeting-member-request",
   "meeting-detail",
   "meeting-scheduler",
   "whatsapp",
@@ -44,7 +46,7 @@ describe("Edge Function Authentication & Authorization Security Contracts", () =
     expect(content).toContain("WHATSAPP_APP_SECRET");
   });
 
-  it("meeting-guest-request uses cryptographic randomness and uniform 404 responses", () => {
+  it("meeting-guest-request resolves meetings by join code only and answers with a uniform 404", () => {
     const filePath = path.join(
       FUNCTIONS_DIR,
       "meeting-guest-request",
@@ -52,9 +54,14 @@ describe("Edge Function Authentication & Authorization Security Contracts", () =
     );
     const content = fs.readFileSync(filePath, "utf8");
 
-    expect(content).toContain("crypto.getRandomValues");
+    // The guest capability is the DB-generated participant UUID, never a
+    // client-side random value, and sequential meeting ids are not accepted.
     expect(content).not.toContain("Math.random()");
-    expect(content).toContain("Meeting unavailable or expired");
+    expect(content).toMatch(/loadMeeting\(\s*supabaseAdmin,\s*"join_code"/);
+    expect(content).not.toContain("body.meeting_id");
+    expect(content).toMatch(
+      /jsonResponse\(req, 404, \{ message: UNAVAILABLE \}\)/,
+    );
   });
 
   it("meeting-token signs Jitsi tokens with HS256 JWT instead of Math.random()", () => {

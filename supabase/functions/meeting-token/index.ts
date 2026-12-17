@@ -1,129 +1,119 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { getCorsHeaders, OptionsMiddleware } from "../_shared/cors.ts";
+// AUTHENTICATED endpoint (gateway verify_jwt = true): mints a LiveKit room
+// token for an internal CRM user. Hosts and meetings.manage holders enter
+// directly; every other user needs an invitation the host has ADMITTED.
+// Invited / waiting / declined users get a status answer, never a token.
+import { OptionsMiddleware } from "../_shared/cors.ts";
 import { UserMiddleware } from "../_shared/authentication.ts";
-import { createErrorResponse } from "../_shared/utils.ts";
+import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { mintLiveKitJwt } from "../_shared/livekitToken.ts";
+import { decideMemberToken, parseMeetingId } from "../_shared/meetingAccess.ts";
+import {
+  hasEffectiveMembership,
+  isMeetingManager,
+  jsonResponse,
+  loadMeeting,
+  readJson,
+} from "../_shared/meetingDb.ts";
 
-interface TokenRequest {
-  meeting_id: string;
-}
+const MEMBER_TOKEN_TTL_SECONDS = 1800;
 
-serve(async (req: Request) => {
-  return OptionsMiddleware(req, async (req) => {
-    return UserMiddleware(req, async (req, caller) => {
+const DENIAL_MESSAGES: Record<string, { status: number; message: string }> = {
+  not_member: { status: 404, message: "Meeting not found" },
+  meeting_closed: { status: 409, message: "This meeting has ended" },
+  not_invited: {
+    status: 403,
+    message: "You have not been invited to this meeting",
+  },
+  invited: {
+    status: 403,
+    message: "Ask the host to let you in before joining",
+  },
+  waiting: { status: 403, message: "Waiting for the host to admit you" },
+  declined: { status: 403, message: "The host declined your request" },
+};
+
+Deno.serve((req: Request) =>
+  OptionsMiddleware(req, (req) =>
+    UserMiddleware(req, async (req, caller) => {
       if (req.method !== "POST") {
-        return createErrorResponse(405, "Method Not Allowed");
+        return jsonResponse(req, 405, { message: "Method Not Allowed" });
       }
 
-      const supabaseUrl =
-        Deno.env.get("SUPABASE_URL") ?? Deno.env.get("VITE_SUPABASE_URL") ?? "";
-      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-      const supabase = createClient(supabaseUrl, serviceKey);
-
-      let body: TokenRequest;
-      try {
-        body = (await req.json()) as TokenRequest;
-      } catch {
-        return createErrorResponse(400, "Invalid JSON payload");
+      const body = (await readJson(req)) as Record<string, unknown> | null;
+      const meetingId = parseMeetingId(body?.meeting_id);
+      if (meetingId === null) {
+        return jsonResponse(req, 400, {
+          message: "Missing or invalid meeting_id",
+        });
       }
 
-      if (!body.meeting_id) {
-        return createErrorResponse(400, "Missing meeting_id");
+      const meeting = await loadMeeting(supabaseAdmin, "id", meetingId);
+      if (!meeting) {
+        return jsonResponse(req, 404, { message: "Meeting not found" });
       }
 
-      // Fetch meeting
-      const { data: meeting, error: meError } = await supabase
-        .from("meetings")
-        .select("id, tenant_id, host_id, project_id, room_name, status")
-        .eq("id", body.meeting_id)
-        .single();
-
-      if (meError || !meeting) {
-        return createErrorResponse(404, "Meeting not found");
-      }
-
-      // Verify caller has active membership in the meeting's tenant
-      const { data: membership } = await supabase
-        .from("tenant_memberships")
-        .select("id, status")
-        .eq("tenant_id", meeting.tenant_id)
-        .eq("user_id", caller.id)
-        .eq("status", "active")
-        .maybeSingle();
-
-      if (!membership) {
-        return createErrorResponse(
-          403,
-          "Forbidden: Caller is not an active member of this tenant",
-        );
+      const [isManager, hasMembership, participantResult] = await Promise.all([
+        isMeetingManager(supabaseAdmin, caller.id, meeting.tenant_id),
+        hasEffectiveMembership(supabaseAdmin, caller.id, meeting.tenant_id),
+        supabaseAdmin
+          .from("meeting_participants")
+          .select("invite_status")
+          .eq("meeting_id", meeting.id)
+          .eq("user_id", caller.id)
+          .maybeSingle(),
+      ]);
+      if (participantResult.error) {
+        console.error("participant lookup failed", {
+          code: participantResult.error.code,
+        });
+        return jsonResponse(req, 500, { message: "Unable to check access" });
       }
 
       const isHost = meeting.host_id === caller.id;
-
-      let isProjectMember = false;
-      if (meeting.project_id) {
-        const { data: memberCheck } = await supabase
-          .from("project_members")
-          .select("id")
-          .eq("project_id", meeting.project_id)
-          .eq("user_id", caller.id)
-          .maybeSingle();
-        isProjectMember = !!memberCheck;
-      }
-
-      const { data: participantCheck } = await supabase
-        .from("meeting_participants")
-        .select("id")
-        .eq("meeting_id", meeting.id)
-        .eq("user_id", caller.id)
-        .maybeSingle();
-
-      const hasPermission = isHost || isProjectMember || !!participantCheck;
-      if (!hasPermission) {
-        return createErrorResponse(
-          403,
-          "Insufficient permissions to access this meeting",
-        );
+      const decision = decideMemberToken({
+        meetingStatus: meeting.status,
+        isHost,
+        isManager,
+        hasEffectiveMembership: hasMembership,
+        participantStatus: participantResult.data?.invite_status ?? null,
+      });
+      if (decision !== "issue") {
+        const denial = DENIAL_MESSAGES[decision];
+        return jsonResponse(req, denial.status, {
+          status: decision,
+          message: denial.message,
+        });
       }
 
       const livekitUrl = Deno.env.get("LIVEKIT_URL");
       const apiKey = Deno.env.get("LIVEKIT_API_KEY");
       const apiSecret = Deno.env.get("LIVEKIT_API_SECRET");
       if (!livekitUrl || !apiKey || !apiSecret) {
-        return createErrorResponse(
-          503,
-          "LiveKit server credentials (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET) are not configured",
-        );
+        console.error("LiveKit credentials are not configured");
+        return jsonResponse(req, 503, {
+          message: "Video service is not configured",
+        });
       }
 
+      const canModerate = isHost || isManager;
       const { token, expiresAt } = await mintLiveKitJwt({
         apiKey,
         apiSecret,
         room: meeting.room_name,
         identity: caller.id,
         name: caller.email || caller.id,
-        metadata: JSON.stringify({ role: isHost ? "host" : "member" }),
-        isHost,
-        ttlSeconds: 1800,
+        metadata: JSON.stringify({ role: canModerate ? "host" : "member" }),
+        isHost: canModerate,
+        ttlSeconds: MEMBER_TOKEN_TTL_SECONDS,
       });
 
-      return new Response(
-        JSON.stringify({
-          url: livekitUrl,
-          room: meeting.room_name,
-          token,
-          expires_at: expiresAt,
-          meeting_id: meeting.id,
-        }),
-        {
-          headers: {
-            "Content-Type": "application/json",
-            ...getCorsHeaders(req),
-          },
-          status: 200,
-        },
-      );
-    });
-  });
-});
+      return jsonResponse(req, 200, {
+        url: livekitUrl,
+        room: meeting.room_name,
+        token,
+        expires_at: expiresAt,
+        meeting_id: String(meeting.id),
+      });
+    }),
+  ),
+);
