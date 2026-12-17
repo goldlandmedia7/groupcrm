@@ -172,5 +172,21 @@ verify_jwt = false
 verify_jwt = false
 [functions.user-access]
 verify_jwt = false
+# Meeting admission. Public guest endpoints validate join code / participant
+# UUID themselves; every internal endpoint keeps gateway JWT verification on.
+[functions.meeting-guest-request]
+verify_jwt = false
+[functions.meeting-guest-token]
+verify_jwt = false
+[functions.meeting-guest-admit]
+verify_jwt = true
+[functions.meeting-invite]
+verify_jwt = true
+[functions.meeting-member-request]
+verify_jwt = true
+[functions.meeting-token]
+verify_jwt = true
+[functions.meeting-moderate]
+verify_jwt = true
 [functions.mcp]
 verify_jwt = false
