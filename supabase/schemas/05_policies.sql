@@ -321,6 +321,62 @@ create policy "Enable delete for admin or approved member" on public.conversatio
     public.is_admin_scope('organization') or exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = conversations.tenant_id and ucm.status = 'active')
 );
 
+-- Meetings. Guests never touch these tables directly: public guest flows go
+-- through Edge Functions. Internal self-service requests also go through an
+-- Edge Function, so participants cannot update their own rows here.
+alter table public.meetings enable row level security;
+alter table public.meeting_participants enable row level security;
+create policy "meetings_tenant_read" on public.meetings for select to authenticated using (
+    public.crm_is_admin() or host_id = (select auth.uid())
+    or (public.crm_is_tenant_member(tenant_id) and (
+        public.crm_has_permission((select auth.uid()), 'meetings.list', tenant_id)
+        or public.crm_has_permission((select auth.uid()), 'meetings.view', tenant_id)
+        or public.crm_has_permission((select auth.uid()), 'meetings.show', tenant_id)))
+);
+create policy "meetings_insert" on public.meetings for insert to authenticated with check (
+    public.crm_is_admin()
+    or (public.crm_is_tenant_member(tenant_id) and public.crm_has_permission((select auth.uid()), 'meetings.create', tenant_id))
+);
+create policy "meetings_update" on public.meetings for update to authenticated using (
+    public.crm_is_admin() or host_id = (select auth.uid())
+    or (public.crm_is_tenant_member(tenant_id) and public.crm_has_permission((select auth.uid()), 'meetings.edit', tenant_id))
+) with check (
+    public.crm_is_admin()
+    or (public.crm_is_tenant_member(tenant_id) and (host_id = (select auth.uid()) or public.crm_has_permission((select auth.uid()), 'meetings.edit', tenant_id)))
+);
+create policy "meetings_delete" on public.meetings for delete to authenticated using (
+    public.crm_is_admin()
+    or (public.crm_is_tenant_member(tenant_id) and public.crm_has_permission((select auth.uid()), 'meetings.delete', tenant_id))
+);
+create policy "meeting_participants_read" on public.meeting_participants for select to authenticated using (
+    user_id = (select auth.uid()) or public.crm_is_admin()
+    or exists (select 1 from public.meetings m where m.id = meeting_participants.meeting_id and (
+        m.host_id = (select auth.uid())
+        or (public.crm_is_tenant_member(m.tenant_id) and (
+            public.crm_has_permission((select auth.uid()), 'meetings.list', m.tenant_id)
+            or public.crm_has_permission((select auth.uid()), 'meetings.view', m.tenant_id)
+            or public.crm_has_permission((select auth.uid()), 'meetings.show', m.tenant_id)))))
+);
+create policy "meeting_participants_insert" on public.meeting_participants for insert to authenticated with check (
+    public.crm_is_admin()
+    or exists (select 1 from public.meetings m where m.id = meeting_participants.meeting_id and (
+        m.host_id = (select auth.uid()) or public.crm_has_permission((select auth.uid()), 'meetings.edit', m.tenant_id)))
+);
+create policy "meeting_participants_update" on public.meeting_participants for update to authenticated using (
+    public.crm_is_admin()
+    or exists (select 1 from public.meetings m where m.id = meeting_participants.meeting_id and (
+        m.host_id = (select auth.uid()) or public.crm_has_permission((select auth.uid()), 'meetings.edit', m.tenant_id)))
+) with check (
+    public.crm_is_admin()
+    or exists (select 1 from public.meetings m where m.id = meeting_participants.meeting_id and (
+        m.host_id = (select auth.uid()) or public.crm_has_permission((select auth.uid()), 'meetings.edit', m.tenant_id)))
+);
+create policy "meeting_participants_delete" on public.meeting_participants for delete to authenticated using (
+    public.crm_is_admin()
+    or exists (select 1 from public.meetings m where m.id = meeting_participants.meeting_id and (
+        m.host_id = (select auth.uid()) or public.crm_has_permission((select auth.uid()), 'meetings.edit', m.tenant_id)))
+);
+
 -- Conversation members (admin can manage members; members can read their own membership)
 create policy "Enable read access for conversation members" on public.conversation_members for select to authenticated using (
     exists (select 1 from public.tenant_memberships ucm where ucm.user_id = auth.uid() and ucm.tenant_id = (select tenant_id from public.conversations where id = conversation_id) and ucm.status = 'active')
