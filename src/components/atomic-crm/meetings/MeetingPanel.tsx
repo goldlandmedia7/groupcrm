@@ -12,6 +12,7 @@ import {
 import "@livekit/components-styles";
 import { Track } from "livekit-client";
 import {
+  AlertTriangle,
   Check,
   FileText,
   Loader2,
@@ -30,11 +31,12 @@ import { Badge } from "@/components/ui/badge";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import type { Meeting } from "../types";
 import {
-  admitOrDeclineGuest,
+  admitOrDeclineParticipant,
   fetchMeetingLiveKitToken,
   moderateMeeting,
   type LiveKitConnectionInfo,
 } from "./livekitService";
+import { useMeetingParticipants } from "./useMeetingParticipants";
 
 interface MeetingPanelProps {
   meeting: Meeting;
@@ -42,19 +44,21 @@ interface MeetingPanelProps {
   onEndCall?: () => void;
   externalConnection?: LiveKitConnectionInfo | null;
   isGuest?: boolean;
+  /** Host or meetings.manage holder: sees the waiting room and moderates. */
+  canModerate?: boolean;
 }
 
 const LiveKitStage = ({
   meeting,
   mode,
   onLeave,
-  isGuest,
+  canModerate,
   onModerate,
 }: {
   meeting: Meeting;
   mode: "video" | "audio";
   onLeave: () => void;
-  isGuest?: boolean;
+  canModerate: boolean;
   onModerate: (
     action: "remove_participant" | "end_room",
     identity?: string,
@@ -165,21 +169,19 @@ const LiveKitStage = ({
                   {p.name || p.identity}
                   {p.isLocal ? " (You)" : ""}
                 </span>
-                {String(localParticipant.identity) ===
-                  String(meeting.host_id) &&
-                  !p.isLocal && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      className="h-6 px-2 text-[10px]"
-                      onClick={() =>
-                        void onModerate("remove_participant", p.identity)
-                      }
-                    >
-                      Remove
-                    </Button>
-                  )}
+                {canModerate && !p.isLocal && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    className="h-6 px-2 text-[10px]"
+                    onClick={() =>
+                      void onModerate("remove_participant", p.identity)
+                    }
+                  >
+                    Remove
+                  </Button>
+                )}
                 <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   {p.isMicrophoneEnabled ? (
                     <>
@@ -256,20 +258,19 @@ const LiveKitStage = ({
           className="h-9 px-4 gap-1.5 text-xs font-semibold"
         >
           <PhoneOff className="h-4 w-4" />
-          {isGuest ? "Leave Call" : "End Call"}
+          {canModerate ? "End Call" : "Leave Call"}
         </Button>
-        {!isGuest &&
-          String(localParticipant.identity) === String(meeting.host_id) && (
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              onClick={() => void onModerate("end_room")}
-              className="h-9 px-4 gap-1.5 text-xs font-semibold"
-            >
-              End Room
-            </Button>
-          )}
+        {canModerate && (
+          <Button
+            type="button"
+            size="sm"
+            variant="destructive"
+            onClick={() => void onModerate("end_room")}
+            className="h-9 px-4 gap-1.5 text-xs font-semibold"
+          >
+            End Room
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -281,6 +282,7 @@ export const MeetingPanel = ({
   onEndCall,
   externalConnection = null,
   isGuest = false,
+  canModerate = false,
 }: MeetingPanelProps) => {
   const dataProvider = useDataProvider();
   const notify = useNotify();
@@ -293,10 +295,13 @@ export const MeetingPanel = ({
   );
   const [connectError, setConnectError] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(!externalConnection);
-  const [waitingGuests, setWaitingGuests] = useState(
-    (meeting.participants || []).filter(
-      (p) => p.role === "guest" && (p.inviteStatus as string) === "waiting",
-    ),
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+  const isModerator = canModerate && !isGuest;
+  // Waiting room comes from persisted meeting_participants rows, polled while
+  // the moderator is in the room (meeting tables are not in Realtime).
+  const { waiting, refetch: refetchParticipants } = useMeetingParticipants(
+    meeting.id,
+    { enabled: isModerator, poll: isModerator && connection !== null },
   );
 
   const connectToRoom = useCallback(async () => {
@@ -317,7 +322,7 @@ export const MeetingPanel = ({
     } finally {
       setIsConnecting(false);
     }
-  }, [externalConnection, meeting.id, meeting.room_name, meeting.created_by]);
+  }, [externalConnection, meeting.id]);
 
   useEffect(() => {
     connectToRoom();
@@ -338,59 +343,75 @@ export const MeetingPanel = ({
   };
 
   const handleEndCall = async () => {
-    if (!isGuest) {
+    // Only a moderator ends the meeting for everyone; others just leave.
+    if (isModerator) {
       try {
         await dataProvider.update("meetings", {
           id: meeting.id,
-          data: {
-            ...meeting,
-            status: "ended",
-          },
+          data: { status: "ended" },
           previousData: meeting,
         });
         broadcastCrmMutation("meetings");
         notify("Meeting call ended", { type: "info" });
-      } catch {
-        notify("Left meeting room", { type: "info" });
+      } catch (err) {
+        notify(
+          err instanceof Error
+            ? `Left the room, but the meeting could not be marked ended: ${err.message}`
+            : "Left the room, but the meeting could not be marked ended",
+          { type: "warning" },
+        );
       }
     }
-    if (onEndCall) onEndCall();
+    onEndCall?.();
   };
 
   const handleAddActionItem = async () => {
-    if (!actionInput.trim()) return;
-    const newOutcome = {
-      id: `act-${Date.now()}`,
-      decision: actionInput.trim(),
-      action_item: actionInput.trim(),
-      assignee: "Assigned Engineer",
-    };
-    const updated = [...outcomes, newOutcome];
+    const text = actionInput.trim();
+    if (!text) return;
+    const previous = outcomes;
+    const updated = [
+      ...outcomes,
+      { id: `act-${Date.now()}`, decision: text, action_item: text },
+    ];
     setOutcomes(updated);
     setActionInput("");
-    await dataProvider.update("meetings", {
-      id: meeting.id,
-      data: { ...meeting, outcomes: updated },
-      previousData: meeting,
-    });
-    broadcastCrmMutation("meetings");
-    notify("Action item recorded to meeting log", { type: "success" });
+    try {
+      await dataProvider.update("meetings", {
+        id: meeting.id,
+        data: { outcomes: updated },
+        previousData: meeting,
+      });
+      broadcastCrmMutation("meetings");
+      notify("Action item recorded to meeting log", { type: "success" });
+    } catch (err) {
+      setOutcomes(previous);
+      setActionInput(text);
+      notify(
+        err instanceof Error ? err.message : "Could not save the action item",
+        { type: "error" },
+      );
+    }
   };
 
-  const handleGuestDecision = async (
-    ticket: string,
+  const handleAdmission = async (
+    participantId: string,
     action: "admit" | "decline",
   ) => {
+    setDecidingId(participantId);
     try {
-      await admitOrDeclineGuest(meeting.id, ticket, action);
-      setWaitingGuests((prev) => prev.filter((g) => String(g.id) !== ticket));
-      notify(`Guest ${action === "admit" ? "admitted" : "declined"}`, {
+      await admitOrDeclineParticipant(meeting.id, participantId, action);
+      notify(action === "admit" ? "Participant admitted" : "Request declined", {
         type: "success",
       });
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Failed to update guest", {
-        type: "error",
-      });
+      notify(
+        err instanceof Error ? err.message : "Failed to update participant",
+        { type: "error" },
+      );
+    } finally {
+      setDecidingId(null);
+      // Refresh in every case: a 409 means someone else already decided.
+      void refetchParticipants();
     }
   };
 
@@ -474,52 +495,41 @@ export const MeetingPanel = ({
                 meeting={meeting}
                 mode={mode}
                 onLeave={handleEndCall}
-                isGuest={isGuest}
+                canModerate={canModerate && !isGuest}
                 onModerate={handleModerate}
               />
             </LiveKitRoom>
           ) : (
-            <div className="flex-1 flex flex-col min-h-0">
-              {connectError && (
-                <div
-                  className="flex items-center justify-between gap-3 p-3 bg-amber-500/10 border-b border-amber-500/30 text-xs"
-                  role="status"
-                >
-                  <p className="text-foreground">
-                    LiveKit connection failed: {connectError}
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void connectToRoom()}
-                    className="shrink-0"
-                  >
-                    Retry LiveKit
-                  </Button>
-                </div>
-              )}
-              <iframe
-                title={`Jitsi Meeting: ${meeting.title}`}
-                src={`https://meet.jit.si/${encodeURIComponent(
-                  (
-                    meeting.room_name ||
-                    `GroupCRM-${meeting.join_code || meeting.id}`
-                  ).replace(/[^a-zA-Z0-9_-]/g, "-"),
-                )}#config.startWithVideoMuted=${mode === "audio"}&config.prejoinPageEnabled=false&interfaceConfig.SHOW_JITSI_WATERMARK=false`}
-                allow="camera; microphone; fullscreen; display-capture; autoplay"
-                className="w-full flex-1 border-0 min-h-[380px]"
-              />
-              <div className="flex items-center justify-end gap-2 px-3 py-2 border-t border-border bg-card">
+            <div
+              className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center"
+              role="alert"
+            >
+              <AlertTriangle className="h-9 w-9 text-amber-500" />
+              <h3 className="text-sm font-semibold text-foreground">
+                Unable to join the meeting room
+              </h3>
+              <p className="text-xs text-muted-foreground max-w-md leading-relaxed">
+                {connectError ?? "The video service is unavailable."}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                 <Button
                   type="button"
                   size="sm"
-                  variant="destructive"
-                  onClick={handleEndCall}
+                  variant="outline"
+                  onClick={() => void connectToRoom()}
+                  className="text-xs"
+                >
+                  Retry
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onEndCall?.()}
                   className="text-xs gap-1.5"
                 >
                   <PhoneOff className="h-3.5 w-3.5" />
-                  End Call
+                  Close
                 </Button>
               </div>
             </div>
@@ -528,49 +538,67 @@ export const MeetingPanel = ({
 
         {/* Sidebar: Waiting Room + Action Items */}
         <div className="flex flex-col bg-card rounded-lg border border-border p-3 space-y-3 min-h-0">
-          {!isGuest && waitingGuests.length > 0 && (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-amber-500">
+          {isModerator && waiting.length > 0 && (
+            <section
+              aria-label="Waiting room"
+              className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-2"
+            >
+              <div
+                className="flex items-center justify-between text-[11px] font-semibold text-amber-500"
+                role="status"
+                aria-live="polite"
+              >
                 <span className="flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5" />
-                  Waiting Room ({waitingGuests.length})
+                  Waiting Room ({waiting.length})
                 </span>
               </div>
-              <div className="space-y-1.5 max-h-28 overflow-y-auto">
-                {waitingGuests.map((guest) => (
-                  <div
-                    key={guest.id}
+              <ul className="space-y-1.5 max-h-36 overflow-y-auto">
+                {waiting.map((p) => (
+                  <li
+                    key={p.id}
                     className="flex items-center justify-between gap-2 text-xs bg-background rounded px-2 py-1.5 border border-border/60"
                   >
-                    <span className="truncate text-foreground">
-                      {guest.name || "Guest"}
+                    <span className="min-w-0">
+                      <span className="block truncate text-foreground">
+                        {p.displayName}
+                      </span>
+                      <span className="block truncate text-[10px] text-muted-foreground">
+                        {p.isGuest
+                          ? `Guest${p.guest_email ? ` · ${p.guest_email}` : ""}`
+                          : "Team member"}
+                      </span>
                     </span>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <span className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() =>
-                          handleGuestDecision(String(guest.id), "admit")
-                        }
-                        className="p-1 rounded bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500/30 cursor-pointer"
-                        title="Admit Guest"
+                        disabled={decidingId !== null}
+                        onClick={() => void handleAdmission(p.id, "admit")}
+                        className="p-1.5 rounded bg-emerald-500/20 text-emerald-500 hover:bg-emerald-500/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Admit ${p.displayName}`}
+                        title="Admit"
                       >
-                        <Check className="h-3 w-3" />
+                        {decidingId === p.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Check className="h-3 w-3" />
+                        )}
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          handleGuestDecision(String(guest.id), "decline")
-                        }
-                        className="p-1 rounded bg-destructive/20 text-destructive hover:bg-destructive/30 cursor-pointer"
-                        title="Decline Guest"
+                        disabled={decidingId !== null}
+                        onClick={() => void handleAdmission(p.id, "decline")}
+                        className="p-1.5 rounded bg-destructive/20 text-destructive hover:bg-destructive/30 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Decline ${p.displayName}`}
+                        title="Decline"
                       >
                         <X className="h-3 w-3" />
                       </button>
-                    </div>
-                  </div>
+                    </span>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </section>
           )}
 
           <div className="flex items-center justify-between border-b border-border pb-2">

@@ -284,6 +284,29 @@ export interface MeetingParticipant {
   isMuted?: boolean;
 }
 
+export type MeetingInviteStatus =
+  | "invited"
+  | "waiting"
+  | "admitted"
+  | "declined"
+  | "joined"
+  | "left"
+  | "removed";
+
+/** A row of public.meeting_participants (guest when user_id is null). */
+export type MeetingParticipantRecord = {
+  id: string;
+  meeting_id: Identifier;
+  user_id: string | null;
+  guest_name: string | null;
+  guest_email: string | null;
+  role: "host" | "attendee" | "guest";
+  invite_status: MeetingInviteStatus;
+  requested_at: string | null;
+  admitted_at: string | null;
+  joined_at: string | null;
+};
+
 export type Meeting = {
   title: string;
   tenant_id: number; // 1: Goldland, 2: Abbadi, 3: Casavera

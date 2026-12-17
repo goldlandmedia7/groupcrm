@@ -35,6 +35,7 @@ import {
 import { useActiveTenant } from "@/hooks/useTenant";
 import { getAuthUserId } from "../providers/commons/canAccess";
 import type { Meeting } from "../types";
+import { generateJoinCode, generateRoomName } from "./meetingCodes";
 
 export const MeetingsPage = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
@@ -175,7 +176,7 @@ export const MeetingsPage = () => {
     setIsSubmitting(true);
     try {
       const prefix = newTenantId === 1 ? "GL" : newTenantId === 2 ? "AT" : "CV";
-      const code = `${prefix}-${Math.floor(Math.random() * 90000 + 10000)}`;
+      const code = generateJoinCode(prefix);
 
       const start = new Date(newDate);
       const end = new Date(start.getTime() + Number(newDuration) * 60 * 1000);
@@ -190,7 +191,7 @@ export const MeetingsPage = () => {
         scheduled_end: end.toISOString(),
         timezone: "Asia/Dubai",
         status: newKind === "instant" ? "live" : "scheduled",
-        room_name: `${prefix}-ROOM-${code}`,
+        room_name: generateRoomName(prefix),
         join_code: code,
         guest_access: "waiting_room",
         max_guests: 20,
@@ -426,8 +427,11 @@ export const MeetingsPage = () => {
                     </span>
                     <span className="flex items-center gap-1">
                       <Users className="h-3 w-3 shrink-0" />
-                      {m.participants?.length || 1} attendee
-                      {m.participants?.length === 1 ? "" : "s"}
+                      {m.guest_access === "off"
+                        ? "Internal only"
+                        : m.guest_access === "open"
+                          ? "Open to guests"
+                          : "Guest waiting room"}
                     </span>
                   </div>
 

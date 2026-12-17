@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router";
-import { useGetOne, useNotify } from "ra-core";
+import { useCanAccess, useGetIdentity, useGetOne, useNotify } from "ra-core";
 import {
   Card,
   CardContent,
@@ -21,11 +21,14 @@ import {
   Shield,
   CheckCircle2,
   User,
-  Users,
-  Video,
 } from "lucide-react";
+import { getAuthUserId } from "../providers/commons/canAccess";
 import type { Meeting } from "../types";
+import { InviteMembersDialog } from "./InviteMembersDialog";
+import { MeetingJoinAction } from "./MeetingJoinAction";
 import { MeetingPanel } from "./MeetingPanel";
+import { MeetingParticipantsCard } from "./MeetingParticipantsCard";
+import { useMeetingParticipants } from "./useMeetingParticipants";
 
 export const MeetingDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -41,6 +44,35 @@ export const MeetingDetail = () => {
   });
 
   const [isCallOpen, setIsCallOpen] = useState(false);
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
+
+  const { data: identity } = useGetIdentity();
+  const authUserId = getAuthUserId(identity);
+  const { canAccess: canManageMeetings = false } = useCanAccess({
+    resource: "meetings",
+    action: "manage",
+  });
+  const isHost = Boolean(authUserId && meeting?.host_id === authUserId);
+  const canModerate = isHost || canManageMeetings;
+  const isLive = meeting?.status === "live";
+
+  const [myWaitingPoll, setMyWaitingPoll] = useState(false);
+  const {
+    participants,
+    isPending: isParticipantsPending,
+    error: participantsError,
+    refetch: refetchParticipants,
+  } = useMeetingParticipants(id, {
+    enabled: Boolean(meeting),
+    // Host sees new requests without reloading; an invitee whose request is
+    // pending sees the admission without reloading.
+    poll: (canModerate && isLive && !isCallOpen) || myWaitingPoll,
+  });
+  const myStatus =
+    participants.find((p) => authUserId && p.user_id === authUserId)
+      ?.invite_status ?? null;
+  const isWaitingForHost = myStatus === "waiting";
+  if (isWaitingForHost !== myWaitingPoll) setMyWaitingPoll(isWaitingForHost);
 
   if (isPending) {
     return (
@@ -182,15 +214,13 @@ export const MeetingDetail = () => {
 
             {/* Quick Action Buttons */}
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                onClick={() => setIsCallOpen(true)}
-                className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
-              >
-                <Video className="h-4 w-4" />
-                {meeting.status === "live"
-                  ? "Join Live Call"
-                  : "Start Meeting Call"}
-              </Button>
+              <MeetingJoinAction
+                meeting={meeting}
+                canModerate={canModerate}
+                myStatus={myStatus}
+                onJoin={() => setIsCallOpen(true)}
+                onRequested={() => void refetchParticipants()}
+              />
               <Button
                 variant="outline"
                 size="sm"
@@ -258,69 +288,17 @@ export const MeetingDetail = () => {
 
       {/* Participants & Outcomes Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Attendees List */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-primary" />
-                Attendees & Guests
-              </span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {meeting.participants?.length || 0} participants
-              </span>
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Internal employees and admitted external client guests.
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="space-y-2.5">
-            {meeting.participants && meeting.participants.length > 0 ? (
-              meeting.participants.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between p-2.5 rounded-lg border border-border/60 bg-muted/20 text-xs"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="h-8 w-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-xs">
-                      {p.name.substring(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-foreground">{p.name}</p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {p.role === "host"
-                          ? "Meeting Host"
-                          : p.role === "guest"
-                            ? `Guest · ${p.guestEmail || "Client"}`
-                            : "Internal Attendee"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] capitalize ${
-                        p.inviteStatus === "joined"
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                          : p.inviteStatus === "admitted"
-                            ? "bg-blue-500/10 text-blue-400 border-blue-500/30"
-                            : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {p.inviteStatus}
-                    </Badge>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="text-xs text-muted-foreground italic text-center py-4">
-                No participants invited yet.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+        <MeetingParticipantsCard
+          participants={participants}
+          isPending={isParticipantsPending}
+          error={participantsError}
+          canInvite={
+            canModerate &&
+            meeting.status !== "ended" &&
+            meeting.status !== "cancelled"
+          }
+          onInvite={() => setIsInviteOpen(true)}
+        />
 
         {/* Action Items / Outcomes */}
         <div className="space-y-6">
@@ -394,15 +372,32 @@ export const MeetingDetail = () => {
       {/* In-Call Modal */}
       <Dialog open={isCallOpen} onOpenChange={setIsCallOpen}>
         <DialogContent className="sm:max-w-5xl w-[95vw] p-0 border-0 bg-transparent shadow-none overflow-hidden">
-          <MeetingPanel
-            meeting={meeting}
-            onEndCall={() => {
-              setIsCallOpen(false);
-              refetch();
-            }}
-          />
+          {isCallOpen && (
+            <MeetingPanel
+              meeting={meeting}
+              canModerate={canModerate}
+              onEndCall={() => {
+                setIsCallOpen(false);
+                refetch();
+                void refetchParticipants();
+              }}
+            />
+          )}
         </DialogContent>
       </Dialog>
+
+      {canModerate && (
+        <InviteMembersDialog
+          meeting={meeting}
+          open={isInviteOpen}
+          onOpenChange={setIsInviteOpen}
+          excludedUserIds={[
+            ...participants.flatMap((p) => (p.user_id ? [p.user_id] : [])),
+            ...(meeting.host_id ? [String(meeting.host_id)] : []),
+          ]}
+          onInvited={() => void refetchParticipants()}
+        />
+      )}
     </div>
   );
 };
