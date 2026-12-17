@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router";
-import { useCanAccess, useGetIdentity, useGetOne, useNotify } from "ra-core";
+import {
+  useCanAccess,
+  useDataProvider,
+  useGetIdentity,
+  useGetOne,
+  useNotify,
+} from "ra-core";
+import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import {
   Card,
   CardContent,
@@ -45,6 +52,7 @@ export const MeetingDetail = () => {
 
   const [isCallOpen, setIsCallOpen] = useState(false);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const dataProvider = useDataProvider();
 
   const { data: identity } = useGetIdentity();
   const authUserId = getAuthUserId(identity);
@@ -98,6 +106,29 @@ export const MeetingDetail = () => {
       </Card>
     );
   }
+
+  const handleJoin = async () => {
+    // Starting a scheduled meeting makes it live so it appears under "Live".
+    if (canModerate && meeting.status === "scheduled") {
+      try {
+        await dataProvider.update("meetings", {
+          id: meeting.id,
+          data: { status: "live" },
+          previousData: meeting,
+        });
+        broadcastCrmMutation("meetings");
+        refetch();
+      } catch (err) {
+        notify(
+          err instanceof Error
+            ? `Could not mark the meeting live: ${err.message}`
+            : "Could not mark the meeting live",
+          { type: "warning" },
+        );
+      }
+    }
+    setIsCallOpen(true);
+  };
 
   const getCompanyLabel = (tenantId: number) => {
     switch (tenantId) {
@@ -218,7 +249,7 @@ export const MeetingDetail = () => {
                 meeting={meeting}
                 canModerate={canModerate}
                 myStatus={myStatus}
-                onJoin={() => setIsCallOpen(true)}
+                onJoin={() => void handleJoin()}
                 onRequested={() => void refetchParticipants()}
               />
               <Button

@@ -3,6 +3,7 @@ import { render } from "vitest-browser-react";
 
 import { buildSale, StoryWrapper } from "@/test/StoryWrapper";
 import type { Meeting, MeetingParticipantRecord } from "../types";
+import type * as LivekitServiceModule from "./livekitService";
 
 const service = vi.hoisted(() => ({
   fetchMeetingLiveKitToken: vi.fn(),
@@ -12,7 +13,7 @@ const service = vi.hoisted(() => ({
 }));
 
 vi.mock("./livekitService", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./livekitService")>()),
+  ...(await importOriginal<typeof LivekitServiceModule>()),
   ...service,
 }));
 
