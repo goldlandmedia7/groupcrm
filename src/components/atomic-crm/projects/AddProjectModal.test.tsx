@@ -1,0 +1,70 @@
+import { describe, expect, it, vi } from "vitest";
+import { render } from "vitest-browser-react";
+
+import { StoryWrapper } from "@/test/StoryWrapper";
+import type { Project } from "../types";
+import { AddProjectModal } from "./AddProjectModal";
+
+const year = new Date().getFullYear();
+
+const existingProject = {
+  id: 1,
+  tenant_id: 1,
+  name: "Existing tower",
+  reference_no: `GL-PRJ-${year}-004`,
+} as unknown as Project;
+
+const fillRequiredFields = async (
+  screen: Awaited<ReturnType<typeof render>>,
+) => {
+  await screen
+    .getByPlaceholder("e.g. Business Bay Office Fit-Out & DEWA Approval")
+    .fill("Marina villa fit-out");
+  await screen.getByPlaceholder("150000").fill("250000");
+};
+
+describe("AddProjectModal", () => {
+  it("creates the project with the next reference number for the company", async () => {
+    const onCreated = vi.fn();
+    const onClose = vi.fn();
+    const screen = await render(
+      <StoryWrapper data={{ projects: [existingProject] }}>
+        <AddProjectModal isOpen onClose={onClose} onCreated={onCreated} />
+      </StoryWrapper>,
+    );
+
+    await fillRequiredFields(screen);
+    await screen.getByRole("button", { name: "Create Project" }).click();
+
+    await expect
+      .element(screen.getByText(`Project GL-PRJ-${year}-005 created`))
+      .toBeVisible();
+    expect(onCreated).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the user when the project could not be saved and keeps the form open", async () => {
+    const onClose = vi.fn();
+    const screen = await render(
+      <StoryWrapper
+        dataProvider={{
+          create: () => Promise.reject(new Error("You do not have permission")),
+        }}
+      >
+        <AddProjectModal isOpen onClose={onClose} />
+      </StoryWrapper>,
+    );
+
+    await fillRequiredFields(screen);
+    await screen.getByRole("button", { name: "Create Project" }).click();
+
+    await expect
+      .element(
+        screen.getByText(
+          "Failed to create project: You do not have permission",
+        ),
+      )
+      .toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
