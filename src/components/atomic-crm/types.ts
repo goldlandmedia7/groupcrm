@@ -396,7 +396,8 @@ export type Tenant = {
 
 export type TenantMembership = {
   id: number;
-  sales_id: number; // references public.sales(id)
+  user_id: string; // references auth.users(id)
+  access_role_id?: number;
   tenant_id: number; // references public.tenants(id)
   role_id?: number; // references public.roles(id)
   department?: string;
@@ -629,10 +630,12 @@ export type Conversation = {
   type: "dm" | "channel" | "project" | "issue";
   name?: string;
   description?: string;
-  posting_policy: "everyone" | "managers_only";
+  /** UI-only; not stored. */
+  posting_policy?: "everyone" | "managers_only";
   archived_at?: string;
   created_at: string;
   last_activity?: string;
+  last_message_at?: string;
   unread_count: number;
   project_name?: string;
   project_id?: Identifier;
@@ -648,6 +651,13 @@ export type ConversationMember = {
   role?: "admin" | "member";
   muted?: boolean;
   last_read_at?: string;
+};
+
+/** users holds the auth user ids of everyone who reacted. */
+export type MessageReaction = {
+  emoji: string;
+  count: number;
+  users: Identifier[];
 };
 
 export type Message = {
@@ -670,7 +680,7 @@ export type Message = {
     file_type: string;
     file_size?: string;
   }>;
-  reactions?: Array<{ emoji: string; count: number; users: Identifier[] }>;
+  reactions?: MessageReaction[];
   project_ref?: string;
   project_id?: Identifier;
   created_at: string;

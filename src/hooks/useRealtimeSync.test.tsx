@@ -11,12 +11,20 @@ const realtime = vi.hoisted(() => {
     handlers: new Map<string, ChangeHandler>(),
     subscribed: false,
   };
-  const channel = {
+  interface FakeChannel {
+    on: (
+      type: string,
+      filter: { table: string },
+      handler: ChangeHandler,
+    ) => FakeChannel;
+    subscribe: () => FakeChannel;
+  }
+  const channel: FakeChannel = {
     on(
       _type: string,
       filter: { table: string },
       handler: ChangeHandler,
-    ): typeof channel {
+    ): FakeChannel {
       // Mirrors realtime-js: bindings cannot be added once subscribed.
       if (state.subscribed) {
         throw new Error(
@@ -26,7 +34,7 @@ const realtime = vi.hoisted(() => {
       state.handlers.set(filter.table, handler);
       return channel;
     },
-    subscribe(): typeof channel {
+    subscribe(): FakeChannel {
       state.subscribed = true;
       return channel;
     },
