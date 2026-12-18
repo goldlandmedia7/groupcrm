@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useGetList, useCreate, useUpdate, useNotify } from "ra-core";
+import { useGetList, useCreate, useNotify } from "ra-core";
 import { useRealtimeSync, broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import {
   Receipt,
@@ -15,7 +15,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CreateInvoiceModal } from "./CreateInvoiceModal";
+import { CreateInvoiceModal, type NewInvoice } from "./CreateInvoiceModal";
 import { InvoiceViewModal } from "./InvoiceViewModal";
 import { RecordPaymentModal } from "./RecordPaymentModal";
 import type { Invoice } from "../types";
@@ -23,7 +23,6 @@ import type { Invoice } from "../types";
 export const InvoicesPage = () => {
   const notify = useNotify();
   const [create] = useCreate();
-  const [update] = useUpdate();
 
   const [entityFilter, setEntityFilter] = useState<number | "all">("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -94,18 +93,15 @@ export const InvoicesPage = () => {
     return { totalBilled, totalCollected, totalRetention, overdueReceivables };
   }, [invoices]);
 
-  const handleCreateInvoice = async (data: Omit<Invoice, "id">) => {
-    await create("invoices", { data });
+  const handleCreateInvoice = async (data: NewInvoice) => {
+    // returnPromise makes a failed save reject so the form can show it.
+    await create("invoices", { data }, { returnPromise: true });
     broadcastCrmMutation("invoices");
     refetch();
   };
 
-  const handlePaymentRecorded = async (updated: Invoice) => {
-    await update("invoices", {
-      id: updated.id,
-      data: updated,
-      previousData: updated,
-    });
+  // The payment is already saved by RecordPaymentModal; refresh the views.
+  const handlePaymentRecorded = (updated: Invoice) => {
     broadcastCrmMutation("invoices");
     refetch();
     if (selectedInvoice && selectedInvoice.id === updated.id) {
