@@ -1,8 +1,10 @@
 -- Behaviour checks for the user lifecycle (migration 20261218160000):
 -- dated access, expiry, temporary windows, offboarding with handover, access
 -- requests and access reviews. Creates throwaway users and rolls everything
--- back. Run against a migrated database: supabase db query -f <this file>.
+-- back. pgTAP output; runs under `supabase test db` (pg_prove).
 BEGIN;
+
+select * from no_plan();
 
 -- ===================== TEST FIXTURES (rolled back) =====================
 create temp table _ids(label text primary key, uid uuid, sid bigint) on commit drop;
@@ -233,6 +235,9 @@ end $$;
 do $$
 declare rv bigint; rv2 bigint; item record; total int;
 begin
+  -- Real reviews may be open on the database under test; start from a clean
+  -- slate inside this (rolled back) transaction.
+  update public.access_reviews set completed_at = now() where tenant_id = 1 and completed_at is null;
   perform pg_temp.act('H');
   perform pg_temp.rec('staff cannot start a review', 'blocked', split_part(pg_temp.try('select public.crm_start_access_review(1)'), ':', 1));
   perform pg_temp.rec('staff cannot read reviews', '0', (select count(*) from public.access_reviews)::text);
@@ -277,18 +282,12 @@ begin
   perform pg_temp.rec('my_permissions agrees with has_permission', '0', mism::text);
 end $$;
 
-select n, check_name, expected, actual,
-       case when actual = expected or (expected = 'blocked' and actual like 'blocked%') then 'PASS' else 'FAIL' end as result
+-- One TAP line per recorded check.
+select ok(
+  actual = expected or (expected = 'blocked' and actual like 'blocked%'),
+  format('%s (expected %s, got %s)', check_name, expected, actual)
+)
 from _out order by n;
 
-do $$
-declare failed text;
-begin
-  select string_agg(check_name, '; ') into failed from _out
-   where not (actual = expected or (expected = 'blocked' and actual like 'blocked%'));
-  if failed is not null then
-    raise exception 'User lifecycle checks failed: %', failed;
-  end if;
-end $$;
-
+select * from finish();
 ROLLBACK;

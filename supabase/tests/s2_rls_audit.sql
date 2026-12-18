@@ -59,7 +59,9 @@ select ok(
   exists (
     select 1 from pg_policy policy
     where policy.polrelid = 'public.messages'::regclass
-      and policy.polname = 'Enable insert for admin or approved member'
+      -- Replaced the older "Enable insert for admin or approved member" policy
+      -- in migration 20261214090000_fix_message_insert_rls.sql.
+      and policy.polname = 'messages_insert_authorized_tenant_member'
       and pg_get_expr(policy.polwithcheck, policy.polrelid) like '%tenant_memberships%'
   ),
   'message insert policy requires active tenant membership or admin'
