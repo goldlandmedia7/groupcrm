@@ -274,8 +274,8 @@ Please reply to this WhatsApp message to confirm approval or request any revisio
           </div>
 
           {/* Line Items BOQ Table */}
-          <div className="border border-border rounded-xl overflow-hidden">
-            <table className="w-full text-left text-xs">
+          <div className="border border-border rounded-xl overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[560px] text-left text-xs print:min-w-0">
               <thead className="bg-muted/60 border-b border-border text-muted-foreground uppercase text-[10px]">
                 <tr>
                   <th className="py-2.5 px-3 font-bold w-12 text-center">#</th>

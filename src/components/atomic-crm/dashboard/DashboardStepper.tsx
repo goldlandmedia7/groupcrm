@@ -58,7 +58,7 @@ export const DashboardStepper = ({
                 </h3>
                 <DataImportButton />
               </div>
-              <div className="w-[150px]">
+              <div className="w-24 shrink-0 sm:w-[150px]">
                 <Progress value={(step / 3) * 100} className="mb-2" />
                 <div className="text-right text-sm">
                   {translate("crm.dashboard.stepper.progress", {

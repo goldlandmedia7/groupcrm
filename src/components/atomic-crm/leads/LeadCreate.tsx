@@ -28,8 +28,15 @@ interface LeadFormData {
   company_id?: string;
 }
 
+/** No filter in the group view: row security limits rows to member companies. */
+const companyMatch = (tenantNumber: number | null): Record<string, number> =>
+  tenantNumber != null ? { tenant_id: tenantNumber } : {};
+
 export const LeadCreate = () => {
   const { tenant, activeTenantId } = useTenantContext();
+  // Leads belong to one company: the numeric id of the selected company, or
+  // null in the group view, where a company must be picked before saving.
+  const tenantNumber = tenant?.tenant_id ?? null;
   const translate = useTranslate();
   const notify = useNotify();
   const { identity } = useGetIdentity();
@@ -75,7 +82,7 @@ export const LeadCreate = () => {
           .select(
             "id, normalized_phone, normalized_email, source, company_id, stage",
           )
-          .eq("tenant_id", activeTenantId);
+          .match(companyMatch(tenantNumber));
 
         if (error) throw error;
 
@@ -94,7 +101,7 @@ export const LeadCreate = () => {
     return () => {
       mounted = false;
     };
-  }, [activeTenantId]);
+  }, [activeTenantId, tenantNumber]);
 
   // Check for duplicates based on phone or email
   useEffect(() => {
@@ -114,7 +121,7 @@ export const LeadCreate = () => {
           const { data: phoneMatches } = await supabase
             .from("leads")
             .select("*")
-            .eq("tenant_id", activeTenantId)
+            .match(companyMatch(tenantNumber))
             .eq("normalized_phone", form.normalized_phone.toLowerCase());
 
           if (phoneMatches && phoneMatches.length > 0) {
@@ -126,7 +133,7 @@ export const LeadCreate = () => {
           const { data: emailMatches } = await supabase
             .from("leads")
             .select("*")
-            .eq("tenant_id", activeTenantId)
+            .match(companyMatch(tenantNumber))
             .eq("normalized_email", form.normalized_email.toLowerCase());
 
           if (emailMatches && emailMatches.length > 0) {
@@ -150,11 +157,17 @@ export const LeadCreate = () => {
     };
 
     checkDuplicates();
-  }, [activeTenantId, form.normalized_phone, form.normalized_email, form.id]);
+  }, [
+    activeTenantId,
+    tenantNumber,
+    form.normalized_phone,
+    form.normalized_email,
+    form.id,
+  ]);
 
   // Create lead
   const handleCreate = async (values: LeadFormData) => {
-    const tenantId = tenant?.id ?? activeTenantId;
+    const tenantId = tenantNumber;
     if (!tenantId) {
       notify("Select a company before creating a lead", { type: "error" });
       return { success: false };
