@@ -777,7 +777,7 @@ export type Invoice = {
   net_payable: number;
   amount_paid: number;
   balance_due: number;
-  payment_method?: "bank_transfer" | "cheque" | "card";
+  payment_method?: "bank_transfer" | "cheque" | "card" | "cash";
   payment_reference?: string;
   payment_date?: string;
   bank_name?: string;

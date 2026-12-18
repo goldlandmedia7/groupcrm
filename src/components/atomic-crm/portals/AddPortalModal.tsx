@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { optionalPhone, optionalUrl } from "../misc/validation/fields";
 import { PlusCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
@@ -41,6 +42,23 @@ export const AddPortalModal = ({
     e.preventDefault();
     if (!name.trim() || !url.trim() || !acronym.trim()) {
       setError("Please fill in Portal Name, Acronym, and URL.");
+      return;
+    }
+
+    if (!optionalUrl.safeParse(url).success) {
+      setError(
+        "Enter the portal link as a full address starting with https://",
+      );
+      return;
+    }
+    if (name.trim().length > 120 || acronym.trim().length > 12) {
+      setError(
+        "Keep the portal name under 120 and the acronym under 12 characters.",
+      );
+      return;
+    }
+    if (hotline.trim() && !optionalPhone.safeParse(hotline).success) {
+      setError("Enter a valid hotline number, e.g. 800 900.");
       return;
     }
 

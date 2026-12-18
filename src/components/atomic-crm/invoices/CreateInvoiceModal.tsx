@@ -1,148 +1,193 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X, Receipt, Calculator, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useGetList, useNotify } from "ra-core";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
+import { useActiveTenant } from "@/hooks/useTenant";
 import type { Invoice, Project, Quotation } from "../types";
+import { FieldError } from "../misc/validation/FieldError";
+import {
+  errorMessage,
+  fieldA11y,
+  focusFirstError,
+  validateForm,
+  type FieldErrors,
+} from "../misc/validation/formErrors";
+import { addDaysInput, todayInput } from "../misc/validation/fields";
+import { isSupabaseBackendAvailable } from "../meetings/livekitService";
+import { lastIssuerDetails } from "./financeApi";
+import {
+  invoiceSchema,
+  invoiceTotals,
+  type InvoiceFormInput,
+} from "./invoiceSchemas";
+
+export type NewInvoice = Omit<
+  Invoice,
+  | "id"
+  | "invoice_number"
+  | "operating_company"
+  | "company_name"
+  | "status"
+  | "amount_paid"
+>;
 
 interface CreateInvoiceModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreateInvoice: (newInvoice: Omit<Invoice, "id">) => void;
+  /** Saves the invoice; rejects with a readable error when the save fails. */
+  onCreateInvoice: (newInvoice: NewInvoice) => Promise<void>;
 }
 
-export const CreateInvoiceModal = ({
-  isOpen,
-  onClose,
-  onCreateInvoice,
-}: CreateInvoiceModalProps) => {
-  const notify = useNotify();
-  const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
+const FORM_ID = "create-invoice";
 
-  const [tenantId, setTenantId] = useState<number>(1);
-  const [projectId, setProjectId] = useState<string>("");
-  const [quotationRef, setQuotationRef] = useState<string>("");
-  const [clientName, setClientName] = useState<string>("");
-  const [clientCompany, setClientCompany] = useState<string>("");
-  const [clientPhone, setClientPhone] = useState<string>("+971 50 ");
-  const [clientEmail, setClientEmail] = useState<string>("");
-  const [grossAmount, setGrossAmount] = useState<number>(85000);
-  const [dueDate, setDueDate] = useState<string>("2026-12-15");
-  const [notes, setNotes] = useState<string>(
-    "Milestone progress payment. 10% DLP retention held for 12 months.",
+const formatAED = (value: number) =>
+  new Intl.NumberFormat("en-AE", {
+    style: "currency",
+    currency: "AED",
+    maximumFractionDigits: 2,
+  }).format(value);
+
+const inputClass = (errors: FieldErrors, field: string, extra = "") =>
+  `w-full bg-muted/40 border rounded-xl px-3 py-2.5 text-foreground ${errors[field] ? "border-destructive" : "border-border"} ${extra}`;
+
+export const CreateInvoiceModal = (props: CreateInvoiceModalProps) =>
+  props.isOpen ? <InvoiceForm {...props} /> : null;
+
+const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
+  const notify = useNotify();
+  const { handleBackdropClick } = useModalShortcuts({ isOpen: true, onClose });
+  const { tenant, tenants } = useActiveTenant();
+  const companies = useMemo(
+    () => tenants.filter((t) => t.tenant_id != null),
+    [tenants],
   );
 
+  const [values, setValues] = useState<InvoiceFormInput>({
+    tenantId: tenant?.tenant_id ?? companies[0]?.tenant_id ?? 1,
+    projectId: "",
+    quotationRef: "",
+    clientName: "",
+    clientCompany: "",
+    clientPhone: "",
+    clientEmail: "",
+    grossAmount: "",
+    vatPercent: "5",
+    retentionPercent: "0",
+    issueDate: todayInput(),
+    dueDate: addDaysInput(30),
+    trnNumber: "",
+    bankName: "",
+    bankIban: "",
+    notes: "",
+  });
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
   const { data: projects } = useGetList<Project>("projects", {
-    pagination: { page: 1, perPage: 20 },
+    pagination: { page: 1, perPage: 100 },
+    filter: { tenant_id: values.tenantId },
   });
-
   const { data: quotes } = useGetList<Quotation>("quotations", {
-    pagination: { page: 1, perPage: 20 },
+    pagination: { page: 1, perPage: 100 },
+    filter: { tenant_id: values.tenantId },
   });
 
-  const entityConfig = useMemo(() => {
-    switch (tenantId) {
-      case 1:
-        return {
-          company_name: "Goldland Contracting LLC",
-          operating_company: "goldland" as const,
-          trn_number: "100234567800003",
-          bank_name: "Emirates NBD - Dubai Branch",
-          bank_iban: "AE450260001002345678001",
-          prefix: "GL",
-        };
-      case 2:
-        return {
-          company_name: "Abbadi Tech Technical Services LLC",
-          operating_company: "abbadi" as const,
-          trn_number: "100876543200003",
-          bank_name: "Abu Dhabi Commercial Bank (ADCB)",
-          bank_iban: "AE120030002008765432001",
-          prefix: "AT",
-        };
-      case 3:
-      default:
-        return {
-          company_name: "Casavera Interiors LLC",
-          operating_company: "casavera" as const,
-          trn_number: "100456789000003",
-          bank_name: "Dubai Islamic Bank (DIB)",
-          bank_iban: "AE880240003004567890001",
-          prefix: "CV",
-        };
-    }
-  }, [tenantId]);
+  // Prefill the company's TRN and bank from its last invoice.
+  useEffect(() => {
+    if (!isSupabaseBackendAvailable()) return;
+    let cancelled = false;
+    lastIssuerDetails(Number(values.tenantId))
+      .then((details) => {
+        if (cancelled) return;
+        setValues((current) => ({
+          ...current,
+          trnNumber: details.trn_number,
+          bankName: details.bank_name,
+          bankIban: details.bank_iban,
+        }));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [values.tenantId]);
 
-  if (!isOpen) return null;
-
-  const vatAmount = Math.round(grossAmount * 0.05);
-  const retentionAmount = Math.round(grossAmount * 0.1);
-  const netPayable = grossAmount + vatAmount - retentionAmount;
-
-  const formatAED = (value: number) => {
-    return new Intl.NumberFormat("en-AE", {
-      style: "currency",
-      currency: "AED",
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
-
-  const handleProjectSelect = (pId: string) => {
-    setProjectId(pId);
-    const foundProj = projects?.find((p) => p.id === Number(pId));
-    if (foundProj) {
-      setTenantId(foundProj.tenant_id);
+  const update = (field: keyof InvoiceFormInput, value: string | number) => {
+    setValues((current) => ({ ...current, [field]: value }));
+    if (errors[field]) {
+      setErrors((current) => {
+        const rest = { ...current };
+        delete rest[field];
+        return rest;
+      });
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const bind = (field: keyof InvoiceFormInput) => ({
+    value: String(values[field] ?? ""),
+    onChange: (
+      event: React.ChangeEvent<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >,
+    ) => update(field, event.target.value),
+    ...fieldA11y(FORM_ID, field, errors),
+  });
+
+  const totals = invoiceTotals(
+    Number(values.grossAmount),
+    Number(values.vatPercent),
+    Number(values.retentionPercent),
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientName.trim() || !clientCompany.trim()) {
-      notify("Please provide client details", { type: "warning" });
+    if (saving) return;
+    const result = validateForm(invoiceSchema(), values);
+    setErrors(result.errors);
+    setSaveError("");
+    if (!result.success) {
+      focusFirstError(FORM_ID, result.errors);
       return;
     }
-
-    const selectedProj = projects?.find((p) => p.id === Number(projectId));
-    const randomSeq = Math.floor(100 + Math.random() * 900);
-    const invoiceNum = `${entityConfig.prefix}-INV-2026-${randomSeq}`;
-
-    const newInvoice: Omit<Invoice, "id"> = {
-      invoice_number: invoiceNum,
-      tenant_id: tenantId,
-      operating_company: entityConfig.operating_company,
-      company_name: entityConfig.company_name,
-      trn_number: entityConfig.trn_number,
-      quotation_ref: quotationRef || undefined,
-      project_id: projectId ? Number(projectId) : undefined,
-      project_name: selectedProj
-        ? selectedProj.name
-        : "Commercial Fitout Contract",
-      client_name: clientName,
-      client_company: clientCompany,
-      client_phone: clientPhone,
-      client_email: clientEmail,
-      issue_date: new Date().toISOString().split("T")[0],
-      due_date: dueDate,
-      currency: "AED",
-      status: "pending",
-      gross_amount: grossAmount,
-      vat_rate: 0.05,
-      vat_amount: vatAmount,
-      retention_rate: 0.1,
-      retention_amount: retentionAmount,
-      net_payable: netPayable,
-      amount_paid: 0,
-      balance_due: netPayable,
-      bank_name: entityConfig.bank_name,
-      bank_iban: entityConfig.bank_iban,
-      notes: notes,
-    };
-
-    onCreateInvoice(newInvoice);
-    notify(`Created Tax Invoice ${invoiceNum} for ${formatAED(netPayable)}`, {
-      type: "success",
-    });
-    onClose();
+    const data = result.data;
+    const project = projects?.find((p) => String(p.id) === data.projectId);
+    setSaving(true);
+    try {
+      await onCreateInvoice({
+        tenant_id: data.tenantId,
+        trn_number: data.trnNumber,
+        quotation_ref: data.quotationRef || undefined,
+        project_id: project ? Number(project.id) : undefined,
+        project_name: project?.name,
+        client_name: data.clientName,
+        client_company: data.clientCompany || data.clientName,
+        client_phone: data.clientPhone || undefined,
+        client_email: data.clientEmail || undefined,
+        issue_date: data.issueDate,
+        due_date: data.dueDate,
+        currency: "AED",
+        gross_amount: data.grossAmount,
+        vat_rate: data.vatPercent / 100,
+        vat_amount: totals.vat,
+        retention_rate: data.retentionPercent / 100,
+        retention_amount: totals.retention,
+        net_payable: totals.net,
+        balance_due: totals.net,
+        bank_name: data.bankName || undefined,
+        bank_iban: data.bankIban || undefined,
+        notes: data.notes || undefined,
+      });
+      notify(`Invoice created for ${formatAED(totals.net)}`, {
+        type: "success",
+      });
+      onClose();
+    } catch (cause) {
+      setSaveError(errorMessage(cause, "Could not create the invoice."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -150,226 +195,386 @@ export const CreateInvoiceModal = ({
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl bg-card text-card-foreground border border-border rounded-2xl shadow-2xl overflow-hidden my-8 animate-in zoom-in-95 duration-150">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${FORM_ID}-title`}
+        className="relative w-full max-w-2xl bg-card text-card-foreground border border-border rounded-2xl shadow-2xl overflow-hidden my-8 animate-in zoom-in-95 duration-150"
+      >
         <div className="flex items-center justify-between p-5 border-b border-border/80 bg-muted/20">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-foreground">
-                Create Progressive Tax Invoice
+              <h3
+                id={`${FORM_ID}-title`}
+                className="text-base font-bold text-foreground"
+              >
+                Create tax invoice
               </h3>
               <p className="text-xs text-muted-foreground">
-                Automatic 5% UAE Federal VAT and 10% DLP Retention calculations
+                The invoice number is assigned when you save.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground bg-muted border border-border rounded">
-              ESC
-            </kbd>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              title="Close (Esc)"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Entity & Project Row */}
+        <form
+          id={FORM_ID}
+          noValidate
+          onSubmit={handleSubmit}
+          className="p-6 space-y-4"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1.5">
-              <label className="text-foreground font-semibold flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-primary" /> Issuing UAE
-                Entity *
+              <label
+                htmlFor={`${FORM_ID}-tenantId`}
+                className="text-foreground font-semibold flex items-center gap-1"
+              >
+                <Building2 className="w-3.5 h-3.5 text-primary" /> Issuing
+                company *
               </label>
               <select
-                value={tenantId}
-                onChange={(e) => setTenantId(Number(e.target.value))}
-                className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
+                {...bind("tenantId")}
+                onChange={(e) => {
+                  update("tenantId", Number(e.target.value));
+                  update("projectId", "");
+                  update("quotationRef", "");
+                }}
+                className={inputClass(errors, "tenantId")}
               >
-                <option value={1}>
-                  Goldland Contracting LLC (TRN: 100234567800003)
-                </option>
-                <option value={2}>
-                  Abbadi Tech Technical Services (TRN: 100876543200003)
-                </option>
-                <option value={3}>
-                  Casavera Interiors LLC (TRN: 100456789000003)
-                </option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.tenant_id ?? ""}>
+                    {company.legal_name || company.name}
+                  </option>
+                ))}
               </select>
+              <FieldError formId={FORM_ID} field="tenantId" errors={errors} />
             </div>
-
             <div className="space-y-1.5">
-              <label className="text-muted-foreground font-medium">
-                Link Active Project
+              <label
+                htmlFor={`${FORM_ID}-projectId`}
+                className="text-muted-foreground font-medium"
+              >
+                Project
               </label>
               <select
-                value={projectId}
-                onChange={(e) => handleProjectSelect(e.target.value)}
-                className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
+                {...bind("projectId")}
+                className={inputClass(errors, "projectId")}
               >
-                <option value="">-- Standalone Commercial Invoice --</option>
+                <option value="">No project</option>
                 {projects?.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.reference_no})
+                  <option key={p.id} value={String(p.id)}>
+                    {p.name}
+                    {p.reference_no ? ` (${p.reference_no})` : ""}
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          {/* Quotation link & Due Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div className="space-y-1.5">
-              <label className="text-muted-foreground font-medium">
-                Quotation Reference
+              <label
+                htmlFor={`${FORM_ID}-quotationRef`}
+                className="text-muted-foreground font-medium"
+              >
+                Quotation
               </label>
               <select
-                value={quotationRef}
-                onChange={(e) => setQuotationRef(e.target.value)}
-                className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
+                {...bind("quotationRef")}
+                className={inputClass(errors, "quotationRef")}
               >
-                <option value="">-- Select Quotation (Optional) --</option>
+                <option value="">None</option>
                 {quotes?.map((q) => (
                   <option key={q.id} value={q.quote_number}>
-                    {q.quote_number} • {q.client_name} (
-                    {formatAED(q.total_amount)})
+                    {q.quote_number} • {q.client_name}
                   </option>
                 ))}
               </select>
             </div>
-
             <div className="space-y-1.5">
-              <label className="text-foreground font-semibold">
-                Payment Due Date *
+              <label
+                htmlFor={`${FORM_ID}-issueDate`}
+                className="text-foreground font-semibold"
+              >
+                Issue date *
               </label>
               <input
                 type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                required
-                className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
+                max={todayInput()}
+                {...bind("issueDate")}
+                className={inputClass(errors, "issueDate")}
               />
-            </div>
-          </div>
-
-          {/* Client Details */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="space-y-1.5">
-              <label className="text-foreground font-semibold">
-                Client Contact Name *
-              </label>
-              <input
-                type="text"
-                placeholder="e.g., Eng. Tariq Al-Falasi"
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
-                required
-                className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
-              />
+              <FieldError formId={FORM_ID} field="issueDate" errors={errors} />
             </div>
             <div className="space-y-1.5">
-              <label className="text-foreground font-semibold">
-                Client Company / Entity *
+              <label
+                htmlFor={`${FORM_ID}-dueDate`}
+                className="text-foreground font-semibold"
+              >
+                Due date *
               </label>
               <input
-                type="text"
-                placeholder="e.g., Al Falasi Properties LLC"
-                value={clientCompany}
-                onChange={(e) => setClientCompany(e.target.value)}
-                required
-                className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
+                type="date"
+                min={String(values.issueDate)}
+                {...bind("dueDate")}
+                className={inputClass(errors, "dueDate")}
               />
+              <FieldError formId={FORM_ID} field="dueDate" errors={errors} />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1.5">
-              <label className="text-muted-foreground font-medium">
-                WhatsApp / Phone *
+              <label
+                htmlFor={`${FORM_ID}-clientName`}
+                className="text-foreground font-semibold"
+              >
+                Client contact name *
               </label>
               <input
                 type="text"
-                value={clientPhone}
-                onChange={(e) => setClientPhone(e.target.value)}
-                required
-                className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
+                maxLength={200}
+                placeholder="e.g. Eng. Tariq Al-Falasi"
+                {...bind("clientName")}
+                className={inputClass(errors, "clientName")}
+              />
+              <FieldError formId={FORM_ID} field="clientName" errors={errors} />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${FORM_ID}-clientCompany`}
+                className="text-muted-foreground font-medium"
+              >
+                Client company
+              </label>
+              <input
+                type="text"
+                maxLength={200}
+                placeholder="e.g. Al Falasi Properties LLC"
+                {...bind("clientCompany")}
+                className={inputClass(errors, "clientCompany")}
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="clientCompany"
+                errors={errors}
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-muted-foreground font-medium">
-                Client Email
+              <label
+                htmlFor={`${FORM_ID}-clientPhone`}
+                className="text-muted-foreground font-medium"
+              >
+                WhatsApp / phone
+              </label>
+              <input
+                type="tel"
+                inputMode="tel"
+                placeholder="+971 50 123 4567"
+                {...bind("clientPhone")}
+                className={inputClass(errors, "clientPhone")}
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="clientPhone"
+                errors={errors}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${FORM_ID}-clientEmail`}
+                className="text-muted-foreground font-medium"
+              >
+                Client email
               </label>
               <input
                 type="email"
                 placeholder="client@domain.ae"
-                value={clientEmail}
-                onChange={(e) => setClientEmail(e.target.value)}
-                className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
+                {...bind("clientEmail")}
+                className={inputClass(errors, "clientEmail")}
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="clientEmail"
+                errors={errors}
               />
             </div>
           </div>
 
-          {/* Gross Milestone Amount */}
-          <div className="space-y-1.5 text-xs">
-            <label className="text-foreground font-bold">
-              Gross Milestone Billing Amount (AED net of tax) *
-            </label>
-            <input
-              type="number"
-              min={1000}
-              step={1000}
-              value={grossAmount}
-              onChange={(e) => setGrossAmount(Number(e.target.value))}
-              required
-              className="w-full text-base font-bold bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="space-y-1.5 sm:col-span-1">
+              <label
+                htmlFor={`${FORM_ID}-grossAmount`}
+                className="text-foreground font-bold"
+              >
+                Amount before VAT (AED) *
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0.01}
+                step="0.01"
+                {...bind("grossAmount")}
+                className={inputClass(errors, "grossAmount", "font-bold")}
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="grossAmount"
+                errors={errors}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${FORM_ID}-vatPercent`}
+                className="text-muted-foreground font-medium"
+              >
+                VAT %
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={100}
+                step="0.01"
+                {...bind("vatPercent")}
+                className={inputClass(errors, "vatPercent")}
+              />
+              <FieldError formId={FORM_ID} field="vatPercent" errors={errors} />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${FORM_ID}-retentionPercent`}
+                className="text-muted-foreground font-medium"
+              >
+                Retention %
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={50}
+                step="0.01"
+                {...bind("retentionPercent")}
+                className={inputClass(errors, "retentionPercent")}
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="retentionPercent"
+                errors={errors}
+              />
+            </div>
           </div>
 
-          {/* Live Calculation Box */}
           <div className="p-4 bg-muted/30 border border-border/60 rounded-xl space-y-2 text-xs">
             <div className="flex justify-between text-muted-foreground">
-              <span>Gross Milestone Subtotal:</span>
-              <span className="font-mono">{formatAED(grossAmount)}</span>
-            </div>
-            <div className="flex justify-between text-amber-500">
-              <span>UAE Federal VAT (5%):</span>
-              <span className="font-mono">+{formatAED(vatAmount)}</span>
-            </div>
-            <div className="flex justify-between text-blue-400">
-              <span>
-                Less: 10% Defect Liability Retention (Held in Escrow):
+              <span>Amount before VAT</span>
+              <span className="font-mono">
+                {formatAED(Number(values.grossAmount) || 0)}
               </span>
-              <span className="font-mono">-{formatAED(retentionAmount)}</span>
+            </div>
+            <div className="flex justify-between text-amber-600">
+              <span>VAT ({Number(values.vatPercent) || 0}%)</span>
+              <span className="font-mono">+{formatAED(totals.vat)}</span>
+            </div>
+            <div className="flex justify-between text-blue-500">
+              <span>Retention ({Number(values.retentionPercent) || 0}%)</span>
+              <span className="font-mono">-{formatAED(totals.retention)}</span>
             </div>
             <div className="border-t border-border/80 pt-2 flex justify-between text-base font-bold text-foreground">
-              <span>Net Invoiced Payable:</span>
+              <span>Net payable</span>
               <span className="font-mono text-primary">
-                {formatAED(netPayable)}
+                {formatAED(totals.net)}
               </span>
             </div>
           </div>
 
-          {/* Notes */}
-          <div className="space-y-1.5 text-xs">
-            <label className="text-muted-foreground font-medium">
-              Terms & Commercial Notes
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2 text-foreground"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${FORM_ID}-trnNumber`}
+                className="text-foreground font-semibold"
+              >
+                Company TRN *
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={20}
+                placeholder="15 digits"
+                {...bind("trnNumber")}
+                className={inputClass(errors, "trnNumber", "font-mono")}
+              />
+              <FieldError formId={FORM_ID} field="trnNumber" errors={errors} />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${FORM_ID}-bankName`}
+                className="text-muted-foreground font-medium"
+              >
+                Bank name
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                {...bind("bankName")}
+                className={inputClass(errors, "bankName")}
+              />
+              <FieldError formId={FORM_ID} field="bankName" errors={errors} />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`${FORM_ID}-bankIban`}
+                className="text-muted-foreground font-medium"
+              >
+                IBAN
+              </label>
+              <input
+                type="text"
+                maxLength={34}
+                placeholder="AE00 0000 0000 0000 0000 000"
+                {...bind("bankIban")}
+                className={inputClass(errors, "bankIban", "font-mono")}
+              />
+              <FieldError formId={FORM_ID} field="bankIban" errors={errors} />
+            </div>
           </div>
 
-          {/* Actions */}
+          <div className="space-y-1.5 text-xs">
+            <label
+              htmlFor={`${FORM_ID}-notes`}
+              className="text-muted-foreground font-medium"
+            >
+              Terms and notes
+            </label>
+            <textarea
+              rows={2}
+              maxLength={2000}
+              {...bind("notes")}
+              className={inputClass(errors, "notes")}
+            />
+            <FieldError formId={FORM_ID} field="notes" errors={errors} />
+          </div>
+
+          {saveError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive"
+            >
+              {saveError}
+            </p>
+          )}
+
           <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
             <Button
               type="button"
@@ -381,9 +586,11 @@ export const CreateInvoiceModal = ({
             </Button>
             <Button
               type="submit"
+              disabled={saving}
               className="bg-primary text-primary-foreground text-xs font-semibold gap-1.5"
             >
-              <Calculator className="w-4 h-4" /> Issue Tax Invoice
+              <Calculator className="w-4 h-4" />
+              {saving ? "Creating…" : "Create invoice"}
             </Button>
           </div>
         </form>

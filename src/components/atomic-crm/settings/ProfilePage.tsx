@@ -38,6 +38,8 @@ import ImageEditorField from "../misc/ImageEditorField";
 import type { CrmDataProvider } from "../providers/types";
 import { getSalesErrorNotification } from "../sales/salesErrorNotification";
 import type { Sale, SalesFormData } from "../types";
+import type { Validator } from "ra-core";
+import { PERSON_NAME } from "../misc/validation/raValidators";
 
 export const ProfilePage = () => {
   const [isEditMode, setEditMode] = useState(false);
@@ -194,8 +196,16 @@ const ProfileForm = ({
               linkPosition="right"
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <TextRender source="first_name" isEditMode={isEditMode} />
-              <TextRender source="last_name" isEditMode={isEditMode} />
+              <TextRender
+                source="first_name"
+                isEditMode={isEditMode}
+                validate={PERSON_NAME}
+              />
+              <TextRender
+                source="last_name"
+                isEditMode={isEditMode}
+                validate={PERSON_NAME}
+              />
             </div>
             <TextRender source="email" isEditMode={isEditMode} />
             <SecondaryEmailsRender isEditMode={isEditMode} />
@@ -320,10 +330,12 @@ const TextRender = ({
   source,
   isEditMode,
   className,
+  validate,
 }: {
   source: string;
   isEditMode: boolean;
   className?: string;
+  validate?: Validator | Validator[];
 }) => {
   const label = `resources.sales.fields.${source}`;
   if (isEditMode) {
@@ -331,6 +343,7 @@ const TextRender = ({
       <TextInput
         source={source}
         label={label}
+        validate={validate}
         helperText={false}
         className={className}
       />

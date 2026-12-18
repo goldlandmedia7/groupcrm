@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useDataProvider, useNotify, useRedirect } from "ra-core";
 import {
   Dialog,
@@ -14,6 +13,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { CheckCircle2, Building2 } from "lucide-react";
 import type { Deal, Project } from "../types";
+import { FieldError } from "../misc/validation/FieldError";
+import { SaveError } from "../misc/validation/FormField";
+import { fieldA11y } from "../misc/validation/formErrors";
+import { addDaysInput, todayInput } from "../misc/validation/fields";
+import { useValidatedForm } from "../misc/validation/useValidatedForm";
+import { useTenantMembers } from "../misc/useTenantMembers";
+import { convertLeadSchema } from "./convertLeadSchema";
 import {
   GOLDLAND_STAGES,
   ABBADI_STAGES,
@@ -27,109 +33,96 @@ interface ConvertLeadToProjectModalProps {
   onSuccess?: () => void;
 }
 
-export const ConvertLeadToProjectModal = ({
+const FORM_ID = "convert-lead";
+
+const getStagesForTenant = (tenantId: number): string[] => {
+  switch (tenantId) {
+    case 1:
+      return GOLDLAND_STAGES;
+    case 2:
+      return ABBADI_STAGES;
+    default:
+      return CASAVERA_STAGES;
+  }
+};
+
+export const ConvertLeadToProjectModal = (
+  props: ConvertLeadToProjectModalProps,
+) => (props.deal ? <ConvertLeadForm {...props} deal={props.deal} /> : null);
+
+const ConvertLeadForm = ({
   deal,
   open,
   onClose,
   onSuccess,
-}: ConvertLeadToProjectModalProps) => {
+}: ConvertLeadToProjectModalProps & { deal: Deal }) => {
   const dataProvider = useDataProvider();
   const notify = useNotify();
   const redirect = useRedirect();
 
-  const tenantId = deal?.tenant_id || 1;
-  const prefix = tenantId === 1 ? "GL" : tenantId === 2 ? "AT" : "CV";
-  const defaultRef = `${prefix}-PRJ-2026-${String(Math.floor(Math.random() * 900) + 100)}`;
+  const tenantId = deal.tenant_id || 1;
+  const { members: engineers } = useTenantMembers(tenantId, {
+    enabled: open,
+  });
 
-  const defaultDate = new Date();
-  defaultDate.setMonth(defaultDate.getMonth() + 3);
-  const defaultTargetDate = defaultDate.toISOString().split("T")[0];
-
-  const [refNo, setRefNo] = useState(defaultRef);
-  const [contractValue, setContractValue] = useState(deal?.amount || 0);
-  const [targetDate, setTargetDate] = useState(defaultTargetDate);
-  const [siteLocation, setSiteLocation] = useState(
-    "Dubai, United Arab Emirates",
+  const form = useValidatedForm(
+    FORM_ID,
+    convertLeadSchema(),
+    {
+      contractValue: String(deal.amount ?? 0),
+      targetDate: addDaysInput(90),
+      engineerId: "",
+      siteLocation: "",
+      scope: deal.description ?? "",
+    },
+    "Could not convert the lead to a project.",
   );
-  const [engineerId, setEngineerId] = useState<number>(
-    tenantId === 1 ? 4 : tenantId === 2 ? 2 : 1,
-  );
-  const [scope, setScope] = useState(deal?.description || "");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { errors, bind } = form;
 
-  if (!deal) return null;
+  const handleConvert = form.handleSubmit(async (data) => {
+    const stages = getStagesForTenant(tenantId);
+    const today = todayInput();
+    const milestones = stages.map((title, idx) => ({
+      id: `m-${idx + 1}`,
+      title,
+      completed: idx === 0,
+      completed_at: idx === 0 ? today : undefined,
+      due_date: data.targetDate,
+    }));
 
-  const getStagesForTenant = (tId: number) => {
-    switch (tId) {
-      case 1:
-        return GOLDLAND_STAGES;
-      case 2:
-        return ABBADI_STAGES;
-      case 3:
-      default:
-        return CASAVERA_STAGES;
-    }
-  };
+    // reference_no is assigned by the database (GL-PRJ-2026-001 ...).
+    const newProjectData: Partial<Project> = {
+      name: deal.name,
+      tenant_id: tenantId,
+      deal_id: deal.id,
+      company_id: deal.company_id,
+      engineer_id: data.engineerId ? Number(data.engineerId) : undefined,
+      status: "in_progress",
+      current_stage: stages[1] || stages[0],
+      progress_percent: 15,
+      contract_value: data.contractValue,
+      start_date: today,
+      target_completion_date: data.targetDate,
+      site_location: data.siteLocation,
+      scope_summary: data.scope,
+      milestones,
+    };
 
-  const handleConvert = async () => {
-    setIsSubmitting(true);
-    try {
-      const stages = getStagesForTenant(tenantId);
-      const milestones = stages.map((title, idx) => ({
-        id: `m-${idx + 1}`,
-        title,
-        completed: idx === 0, // First milestone initiated
-        completed_at:
-          idx === 0 ? new Date().toISOString().split("T")[0] : undefined,
-        due_date: targetDate,
-      }));
+    const res = await dataProvider.create("projects", {
+      data: newProjectData,
+    });
+    // The project keeps the link (projects.deal_id); only the stage changes.
+    await dataProvider.update("deals", {
+      id: deal.id,
+      data: { stage: "won" },
+      previousData: deal,
+    });
 
-      const newProjectData: Partial<Project> = {
-        name: deal.name,
-        reference_no: refNo,
-        tenant_id: tenantId,
-        deal_id: deal.id,
-        company_id: deal.company_id,
-        engineer_id: engineerId,
-        status: "in_progress",
-        current_stage: stages[1] || stages[0],
-        progress_percent: 15,
-        contract_value: Number(contractValue),
-        start_date: new Date().toISOString().split("T")[0],
-        target_completion_date: targetDate,
-        site_location: siteLocation,
-        scope_summary: scope,
-        milestones,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      const res = await dataProvider.create("projects", {
-        data: newProjectData,
-      });
-
-      // Update deal stage to won
-      await dataProvider.update("deals", {
-        id: deal.id,
-        data: {
-          ...deal,
-          stage: "won",
-          project_id: res.data.id,
-        },
-        previousData: deal,
-      });
-
-      notify("Lead converted to Project successfully!", { type: "success" });
-      onClose();
-      if (onSuccess) onSuccess();
-      redirect(`/projects/${res.data.id}/show`);
-    } catch (_err) {
-      void _err;
-      notify("Failed to convert lead to project", { type: "error" });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    notify("Lead converted to a project", { type: "success" });
+    onClose();
+    onSuccess?.();
+    redirect(`/projects/${res.data.id}/show`);
+  });
 
   return (
     <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
@@ -164,85 +157,116 @@ export const ConvertLeadToProjectModal = ({
             </div>
           </div>
 
-          {/* Form fields */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">
-                Project Ref No.
-              </Label>
-              <Input
-                value={refNo}
-                onChange={(e) => setRefNo(e.target.value)}
-                className="h-8 text-xs font-mono"
-              />
+          <form
+            id={FORM_ID}
+            noValidate
+            onSubmit={handleConvert}
+            className="space-y-3"
+          >
+            <p className="text-[11px] text-muted-foreground">
+              The project reference number is assigned when you confirm.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label
+                  htmlFor={`${FORM_ID}-contractValue`}
+                  className="text-[11px] font-semibold"
+                >
+                  Contract value (AED)
+                </Label>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  {...bind("contractValue")}
+                  className="h-8 text-xs font-semibold"
+                />
+                <FieldError
+                  formId={FORM_ID}
+                  field="contractValue"
+                  errors={errors}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label
+                  htmlFor={`${FORM_ID}-targetDate`}
+                  className="text-[11px] font-semibold"
+                >
+                  Target completion *
+                </Label>
+                <Input
+                  type="date"
+                  min={todayInput()}
+                  {...bind("targetDate")}
+                  className="h-8 text-xs"
+                />
+                <FieldError
+                  formId={FORM_ID}
+                  field="targetDate"
+                  errors={errors}
+                />
+              </div>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">
-                Contract Value (AED)
-              </Label>
-              <Input
-                type="number"
-                value={contractValue}
-                onChange={(e) => setContractValue(Number(e.target.value))}
-                className="h-8 text-xs font-semibold"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">
-                Target Completion
-              </Label>
-              <Input
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-                className="h-8 text-xs"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-[11px] font-semibold">
-                Site Engineer Lead
+              <Label
+                htmlFor={`${FORM_ID}-engineerId`}
+                className="text-[11px] font-semibold"
+              >
+                Site engineer lead
               </Label>
               <select
-                value={engineerId}
-                onChange={(e) => setEngineerId(Number(e.target.value))}
+                {...bind("engineerId")}
                 className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
               >
-                <option value={0}>Navas (Operations / MD / Consultant)</option>
-                <option value={1}>Abrar (Operations / MD)</option>
-                <option value={2}>Junaid (Site Engineer)</option>
-                <option value={4}>Arshad (Site Inspection Engineer)</option>
+                <option value="">Assign later</option>
+                {engineers.map((sale) => (
+                  <option key={sale.id} value={String(sale.id)}>
+                    {sale.first_name} {sale.last_name}
+                  </option>
+                ))}
               </select>
             </div>
-          </div>
 
-          <div className="space-y-1">
-            <Label className="text-[11px] font-semibold">
-              Site Location in UAE
-            </Label>
-            <Input
-              value={siteLocation}
-              onChange={(e) => setSiteLocation(e.target.value)}
-              placeholder="e.g. Downtown Dubai / Dubai Hills / JAFZA"
-              className="h-8 text-xs"
-            />
-          </div>
+            <div className="space-y-1">
+              <Label
+                htmlFor={`${FORM_ID}-siteLocation`}
+                className="text-[11px] font-semibold"
+              >
+                Site location *
+              </Label>
+              <Input
+                maxLength={200}
+                {...bind("siteLocation")}
+                placeholder="e.g. Downtown Dubai / Dubai Hills / JAFZA"
+                className="h-8 text-xs"
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="siteLocation"
+                errors={errors}
+              />
+            </div>
 
-          <div className="space-y-1">
-            <Label className="text-[11px] font-semibold">
-              Scope of Work Summary
-            </Label>
-            <Textarea
-              value={scope}
-              onChange={(e) => setScope(e.target.value)}
-              rows={2}
-              className="text-xs resize-none"
-            />
-          </div>
+            <div className="space-y-1">
+              <Label
+                htmlFor={`${FORM_ID}-scope`}
+                className="text-[11px] font-semibold"
+              >
+                Scope of work
+              </Label>
+              <Textarea
+                rows={2}
+                maxLength={4000}
+                {...bind("scope")}
+                {...fieldA11y(FORM_ID, "scope", errors)}
+                className="text-xs resize-none"
+              />
+              <FieldError formId={FORM_ID} field="scope" errors={errors} />
+            </div>
+            <SaveError message={form.saveError} />
+          </form>
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
@@ -250,18 +274,19 @@ export const ConvertLeadToProjectModal = ({
             variant="outline"
             size="sm"
             onClick={onClose}
-            disabled={isSubmitting}
+            disabled={form.saving}
           >
             Cancel
           </Button>
           <Button
             size="sm"
-            onClick={handleConvert}
-            disabled={isSubmitting}
+            type="submit"
+            form={FORM_ID}
+            disabled={form.saving}
             className="gap-1.5"
           >
             <CheckCircle2 className="h-4 w-4" />
-            {isSubmitting ? "Converting..." : "Confirm & Launch Project"}
+            {form.saving ? "Converting…" : "Convert to project"}
           </Button>
         </DialogFooter>
       </DialogContent>

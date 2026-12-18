@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import {
   X,
   Award,
@@ -10,61 +10,78 @@ import {
 import { Button } from "@/components/ui/button";
 import { useNotify } from "ra-core";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
+import { useActiveTenant } from "@/hooks/useTenant";
 import type { FeedPost } from "../types";
+import { useTenantMembers } from "../misc/useTenantMembers";
+import { FieldError } from "../misc/validation/FieldError";
+import { SaveError } from "../misc/validation/FormField";
+import { useValidatedForm } from "../misc/validation/useValidatedForm";
+import { postSchema } from "./feedSchema";
+
+/** Author, counters and comments are set by the database. */
+export type NewFeedPost = Pick<
+  FeedPost,
+  "tenant_id" | "type" | "title" | "content" | "badge" | "recipient_name"
+>;
+
+const FORM_ID = "create-post";
 
 interface CreatePostModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreatePost: (newPost: Omit<FeedPost, "id">) => void;
+  /** Saves the post; a rejection keeps the form open with the reason. */
+  onCreatePost: (newPost: NewFeedPost) => Promise<void>;
 }
 
-export const CreatePostModal = ({
-  isOpen,
-  onClose,
-  onCreatePost,
-}: CreatePostModalProps) => {
+export const CreatePostModal = (props: CreatePostModalProps) =>
+  props.isOpen ? <PostForm {...props} /> : null;
+
+const PostForm = ({ onClose, onCreatePost }: CreatePostModalProps) => {
   const notify = useNotify();
-  const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
+  const { handleBackdropClick } = useModalShortcuts({ isOpen: true, onClose });
+  const { tenant, tenants } = useActiveTenant();
+  const companies = useMemo(
+    () => tenants.filter((t) => t.tenant_id != null),
+    [tenants],
+  );
+  const form = useValidatedForm(
+    FORM_ID,
+    postSchema,
+    {
+      tenantId: tenant?.tenant_id ?? companies[0]?.tenant_id ?? 1,
+      type: "announcement",
+      title: "",
+      content: "",
+      badge: "star_performer",
+      recipientName: "",
+    },
+    "Could not publish the post.",
+  );
+  const { errors, bind, values } = form;
+  const type = values.type as FeedPost["type"];
+  const setType = (next: FeedPost["type"]) => form.setField("type", next);
+  const { members } = useTenantMembers(Number(values.tenantId), {
+    enabled: type === "appreciation",
+  });
 
-  const [type, setType] = useState<FeedPost["type"]>("announcement");
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [badge, setBadge] = useState<FeedPost["badge"]>("star_performer");
-  const [recipientName, setRecipientName] = useState("Sadiq (Senior MEP)");
-
-  if (!isOpen) return null;
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !content.trim()) {
-      notify("Please provide both title and content", { type: "warning" });
-      return;
-    }
-
-    const newPost: Omit<FeedPost, "id"> = {
-      author_name: "Navas",
-      author_role: "Managing Director",
-      tenant_id: 1,
-      type,
-      title,
-      content,
-      badge: type === "appreciation" ? badge : undefined,
-      recipient_name: type === "appreciation" ? recipientName : undefined,
-      likes_count: 1,
-      comments_count: 0,
-      created_at: new Date().toISOString(),
-      comments: [],
-    };
-
-    onCreatePost(newPost);
+  const handleSubmit = form.handleSubmit(async (data) => {
+    await onCreatePost({
+      tenant_id: data.tenantId,
+      type: data.type,
+      title: data.title,
+      content: data.content,
+      badge: data.type === "appreciation" ? data.badge : undefined,
+      recipient_name:
+        data.type === "appreciation" ? data.recipientName : undefined,
+    });
     notify(
-      type === "appreciation"
-        ? `Awarded recognition badge to ${recipientName}!`
-        : "Published update to company stream",
+      data.type === "appreciation"
+        ? `Recognition posted for ${data.recipientName}`
+        : "Post published",
       { type: "success" },
     );
     onClose();
-  };
+  });
 
   return (
     <div
@@ -104,7 +121,12 @@ export const CreatePostModal = ({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form
+          id={FORM_ID}
+          noValidate
+          onSubmit={handleSubmit}
+          className="p-6 space-y-4"
+        >
           {/* Post Type Selector */}
           <div className="grid grid-cols-4 gap-2 text-xs">
             <button
@@ -161,12 +183,14 @@ export const CreatePostModal = ({
           {type === "appreciation" && (
             <div className="p-3.5 bg-amber-500/5 border border-amber-500/20 rounded-xl space-y-3 animate-in fade-in">
               <div className="space-y-1.5 text-xs">
-                <label className="text-amber-400 font-semibold flex items-center gap-1">
-                  <Award className="w-3.5 h-3.5" /> Select Recognition Badge
+                <label
+                  htmlFor={`${FORM_ID}-badge`}
+                  className="text-amber-400 font-semibold flex items-center gap-1"
+                >
+                  <Award className="w-3.5 h-3.5" /> Badge
                 </label>
                 <select
-                  value={badge}
-                  onChange={(e) => setBadge(e.target.value as any)}
+                  {...bind("badge")}
                   className="w-full bg-muted/40 border border-border rounded-lg px-2.5 py-2 text-foreground text-xs"
                 >
                   <option value="star_performer">
@@ -186,38 +210,42 @@ export const CreatePostModal = ({
               </div>
 
               <div className="space-y-1.5 text-xs">
-                <label className="text-muted-foreground font-medium">
-                  Award To Colleague
+                <label
+                  htmlFor={`${FORM_ID}-recipientName`}
+                  className="text-muted-foreground font-medium"
+                >
+                  Colleague *
                 </label>
                 <select
-                  value={recipientName}
-                  onChange={(e) => setRecipientName(e.target.value)}
+                  {...bind("recipientName")}
                   className="w-full bg-muted/40 border border-border rounded-lg px-2.5 py-2 text-foreground text-xs"
                 >
-                  <option value="Sadiq (Senior MEP)">
-                    Sadiq (Senior MEP Engineer)
-                  </option>
-                  <option value="Faseela (Permits Specialist)">
-                    Faseela (Permits & Authority Specialist)
-                  </option>
-                  <option value="Asma (Interior Designer)">
-                    Asma (Lead Interior Designer)
-                  </option>
-                  <option value="Arshad (Site Inspection)">
-                    Arshad (Site Inspection Engineer)
-                  </option>
-                  <option value="Abrar (Operations Director)">
-                    Abrar (Operations Director)
-                  </option>
+                  <option value="">Choose a colleague</option>
+                  {members.map((sale) => {
+                    const name = `${sale.first_name} ${sale.last_name}`.trim();
+                    return (
+                      <option key={sale.id} value={name}>
+                        {name}
+                      </option>
+                    );
+                  })}
                 </select>
+                <FieldError
+                  formId={FORM_ID}
+                  field="recipientName"
+                  errors={errors}
+                />
               </div>
             </div>
           )}
 
           {/* Title */}
           <div className="space-y-1.5 text-xs">
-            <label className="text-foreground font-semibold">
-              Post Title *
+            <label
+              htmlFor={`${FORM_ID}-title`}
+              className="text-foreground font-semibold"
+            >
+              Title
             </label>
             <input
               type="text"
@@ -226,27 +254,52 @@ export const CreatePostModal = ({
                   ? "e.g., Outstanding speed on DEWA transformer energization"
                   : "e.g., New Authority Circular from Dubai Municipality"
               }
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
+              maxLength={200}
+              {...bind("title")}
               className="w-full bg-muted/40 border border-border rounded-xl px-3 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
 
           {/* Content */}
           <div className="space-y-1.5 text-xs">
-            <label className="text-foreground font-semibold">
-              Message & Details *
+            <label
+              htmlFor={`${FORM_ID}-content`}
+              className="text-foreground font-semibold"
+            >
+              Message *
             </label>
             <textarea
               rows={4}
               placeholder="Write your update or recognition note..."
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              required
+              maxLength={5000}
+              {...bind("content")}
               className="w-full bg-muted/40 border border-border rounded-xl p-3 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             />
+            <FieldError formId={FORM_ID} field="content" errors={errors} />
           </div>
+
+          {companies.length > 1 && (
+            <div className="space-y-1.5 text-xs">
+              <label
+                htmlFor={`${FORM_ID}-tenantId`}
+                className="text-muted-foreground font-medium"
+              >
+                Post to
+              </label>
+              <select
+                {...bind("tenantId")}
+                className="w-full bg-muted/40 border border-border rounded-lg px-2.5 py-2 text-foreground"
+              >
+                {companies.map((company) => (
+                  <option key={company.id} value={company.tenant_id ?? ""}>
+                    {company.legal_name || company.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <SaveError message={form.saveError} />
 
           {/* Actions */}
           <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
@@ -260,9 +313,11 @@ export const CreatePostModal = ({
             </Button>
             <Button
               type="submit"
+              disabled={form.saving}
               className="bg-primary text-primary-foreground text-xs font-semibold gap-1.5"
             >
-              <CheckCircle2 className="w-4 h-4" /> Share on Stream
+              <CheckCircle2 className="w-4 h-4" />
+              {form.saving ? "Publishing…" : "Publish"}
             </Button>
           </div>
         </form>

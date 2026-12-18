@@ -16,7 +16,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CreateQuoteModal } from "./CreateQuoteModal";
+import { CreateQuoteModal, type NewQuotation } from "./CreateQuoteModal";
 import { QuoteViewModal } from "./QuoteViewModal";
 import type { Quotation, Project } from "../types";
 
@@ -52,30 +52,12 @@ export const QuotesPage = () => {
     refetchProjects();
   });
 
-  const handleCreateQuote = async (
-    newQuoteData: Omit<Quotation, "id" | "created_at" | "updated_at">,
-  ) => {
-    try {
-      await create(
-        "quotations",
-        {
-          data: {
-            ...newQuoteData,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          },
-        },
-        {
-          onSuccess: () => {
-            notify("Quotation generated successfully", { type: "success" });
-            broadcastCrmMutation("quotations");
-            refetch();
-          },
-        },
-      );
-    } catch {
-      notify("Failed to create quotation", { type: "error" });
-    }
+  // Rejects on failure so the quotation form can show the reason.
+  const handleCreateQuote = async (newQuoteData: NewQuotation) => {
+    await create("quotations", { data: newQuoteData }, { returnPromise: true });
+    notify("Quotation created", { type: "success" });
+    broadcastCrmMutation("quotations");
+    refetch();
   };
 
   const handleStatusChange = async (

@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { inviteUserAccessSchema } from "./accessSchemas";
 import { invokeAccess, type AccessRole, type AccessTenant } from "./accessApi";
 import { Modal, ModalActions } from "./AccessModal";
+import { errorMessage } from "../misc/validation/formErrors";
 
 export function InviteDialog({
   roles,
@@ -66,9 +67,7 @@ export function InviteDialog({
           : "Account created. Password setup email failed; resend it after checking the email configuration.",
       );
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Could not invite user.",
-      );
+      setError(errorMessage(cause, "Could not invite user."));
     } finally {
       setBusy(false);
     }
