@@ -2,12 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { userAccessOverrideSchema } from "./accessSchemas";
-import {
-  invokeAccess,
-  scopeValues,
-  type AccessTenant,
-  type UserRow,
-} from "./accessApi";
+import { invokeAccess, type AccessTenant, type UserRow } from "./accessApi";
+import { SCOPE_LABELS, scopeOptionsFor, type DataScope } from "./scopes";
 import { Modal, ModalActions } from "./AccessModal";
 
 export function OverrideDialog({
@@ -35,7 +31,12 @@ export function OverrideDialog({
     permissions[0]?.permission_key || "",
   );
   const [effect, setEffect] = useState<"allow" | "deny">("deny");
-  const [dataScope, setDataScope] = useState("tenant");
+  const [dataScope, setDataScope] = useState<DataScope>("tenant");
+  const scopeOptions = scopeOptionsFor(permissionKey);
+  // A scope picked for another permission may not apply to this one.
+  const effectiveScope = scopeOptions.includes(dataScope)
+    ? dataScope
+    : "tenant";
   const [reason, setReason] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,7 +51,7 @@ export function OverrideDialog({
         tenant_id: Number(tenantId),
         permission_key: permissionKey,
         effect,
-        data_scope: dataScope,
+        data_scope: effectiveScope,
         reason,
         expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
       });
@@ -121,12 +122,17 @@ export function OverrideDialog({
           <div>
             <Label>Data scope</Label>
             <select
+              aria-label="Data scope"
               className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
-              value={dataScope}
-              onChange={(event) => setDataScope(event.target.value)}
+              value={effectiveScope}
+              onChange={(event) =>
+                setDataScope(event.target.value as DataScope)
+              }
             >
-              {scopeValues.map((scope) => (
-                <option key={scope}>{scope}</option>
+              {scopeOptions.map((scope) => (
+                <option key={scope} value={scope}>
+                  {SCOPE_LABELS[scope]}
+                </option>
               ))}
             </select>
           </div>

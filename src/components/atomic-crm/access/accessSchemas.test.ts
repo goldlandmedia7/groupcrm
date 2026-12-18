@@ -80,6 +80,18 @@ describe("user access input contracts", () => {
           { permission_key: "projects.list", allowed: true, data_scope: "own" },
         ],
       }).success,
+    ).toBe(true);
+    expect(
+      accessRoleSchema.safeParse({
+        ...role,
+        permissions: [
+          {
+            permission_key: "quotations.list",
+            allowed: true,
+            data_scope: "team",
+          },
+        ],
+      }).success,
     ).toBe(false);
   });
 

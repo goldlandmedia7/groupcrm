@@ -1,4 +1,15 @@
 import { z } from "zod";
+import { dataScopeSchema, isRecordScopedPermission } from "./scopes";
+
+const NARROW_SCOPES = new Set(["own", "team", "department"]);
+const NARROW_SCOPE_MESSAGE =
+  "Own, team and department scopes apply only to contacts, deals, leads, projects, tasks, daily reports and their notes";
+const scopeFitsPermission = (value: {
+  permission_key: string;
+  data_scope: string;
+}): boolean =>
+  !NARROW_SCOPES.has(value.data_scope) ||
+  isRecordScopedPermission(value.permission_key);
 
 const tenantIdSchema = z.coerce.number().int().min(1).max(3);
 const permissionKeySchema = z
@@ -7,11 +18,16 @@ const permissionKeySchema = z
     /^[a-z][a-z0-9_-]*\.(list|show|view|create|edit|delete|export|manage)$/,
   );
 
-export const accessRolePermissionSchema = z.object({
-  permission_key: permissionKeySchema,
-  allowed: z.boolean(),
-  data_scope: z.enum(["tenant", "group"]),
-});
+export const accessRolePermissionSchema = z
+  .object({
+    permission_key: permissionKeySchema,
+    allowed: z.boolean(),
+    data_scope: dataScopeSchema,
+  })
+  .refine(scopeFitsPermission, {
+    message: NARROW_SCOPE_MESSAGE,
+    path: ["data_scope"],
+  });
 
 export const accessRoleSchema = z.object({
   role_id: z.coerce.number().int().positive().optional(),
@@ -64,19 +80,24 @@ export const inviteUserAccessSchema = z.object({
     }),
 });
 
-export const userAccessOverrideSchema = z.object({
-  user_id: z.string().uuid(),
-  tenant_id: tenantIdSchema.nullable().optional(),
-  permission_key: permissionKeySchema,
-  effect: z.enum(["allow", "deny"]),
-  data_scope: z.enum(["tenant", "group"]),
-  reason: z
-    .string()
-    .trim()
-    .min(5, "Enter a reason (at least 5 characters)")
-    .max(500),
-  expires_at: z.string().datetime().nullable().optional(),
-});
+export const userAccessOverrideSchema = z
+  .object({
+    user_id: z.string().uuid(),
+    tenant_id: tenantIdSchema.nullable().optional(),
+    permission_key: permissionKeySchema,
+    effect: z.enum(["allow", "deny"]),
+    data_scope: dataScopeSchema,
+    reason: z
+      .string()
+      .trim()
+      .min(5, "Enter a reason (at least 5 characters)")
+      .max(500),
+    expires_at: z.string().datetime().nullable().optional(),
+  })
+  .refine(scopeFitsPermission, {
+    message: NARROW_SCOPE_MESSAGE,
+    path: ["data_scope"],
+  });
 
 export type InviteUserAccessInput = z.infer<typeof inviteUserAccessSchema>;
 export type UserAccessOverrideInput = z.infer<typeof userAccessOverrideSchema>;

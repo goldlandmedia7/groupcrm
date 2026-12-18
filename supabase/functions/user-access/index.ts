@@ -6,7 +6,9 @@ import { createErrorResponse } from "../_shared/utils.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
 
-const scopeSchema = z.enum(["tenant", "group"]);
+// own / team / department are accepted for record-scoped modules; the database
+// (crm_save_access_role, crm_save_user_permission_override) enforces which.
+const scopeSchema = z.enum(["own", "team", "department", "tenant", "group"]);
 const permissionSchema = z.object({
   permission_key: z
     .string()

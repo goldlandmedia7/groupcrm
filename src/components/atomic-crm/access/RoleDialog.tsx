@@ -4,6 +4,8 @@ import { Label } from "@/components/ui/label";
 import { accessRoleSchema } from "./accessSchemas";
 import { invokeAccess, type AccessRole, type AccessTenant } from "./accessApi";
 import { Modal, ModalActions } from "./AccessModal";
+import { ModulePermissionRow } from "./ModulePermissionRow";
+import { applyGrantUpdates, groupByModule } from "./roleGrants";
 
 export function RoleDialog({
   role,
@@ -105,48 +107,20 @@ export function RoleDialog({
           />
         </div>
         <div className="max-h-[45vh] overflow-auto rounded-md border">
-          {permissions.map((permission) => {
-            const value = granted.get(permission.permission_key);
-            return (
-              <label
-                key={permission.permission_key}
-                className="flex min-h-11 cursor-pointer items-center justify-between gap-4 border-b px-3 py-2 text-sm last:border-0 hover:bg-muted/50"
-              >
-                <span className="min-w-0">
-                  <span className="font-medium">{permission.module}</span>
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {permission.action}
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 accent-primary"
-                  checked={value?.allowed || false}
-                  aria-label={`Allow ${permission.permission_key}`}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      permissions: value
-                        ? draft.permissions.map((item) =>
-                            item.permission_key === permission.permission_key
-                              ? { ...item, allowed: event.target.checked }
-                              : item,
-                          )
-                        : [
-                            ...draft.permissions,
-                            {
-                              permission_key: permission.permission_key,
-                              allowed: event.target.checked,
-                              data_scope: "tenant",
-                            },
-                          ],
-                    })
-                  }
-                />
-              </label>
-            );
-          })}
+          {groupByModule(permissions).map(([module, modulePermissions]) => (
+            <ModulePermissionRow
+              key={module}
+              module={module}
+              permissions={modulePermissions}
+              granted={granted}
+              onChange={(updates) =>
+                setDraft({
+                  ...draft,
+                  permissions: applyGrantUpdates(draft.permissions, updates),
+                })
+              }
+            />
+          ))}
         </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">

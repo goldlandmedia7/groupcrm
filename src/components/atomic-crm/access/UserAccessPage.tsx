@@ -5,6 +5,7 @@ import {
   LoaderCircle,
   Plus,
   RefreshCw,
+  Network,
   Search,
   Shield,
   Users,
@@ -22,8 +23,9 @@ import { InviteDialog } from "./InviteDialog";
 import { RoleDialog } from "./RoleDialog";
 import { AssignmentDialog } from "./AssignmentDialog";
 import { OverrideDialog } from "./OverrideDialog";
+import { OrganisationTab } from "./OrganisationTab";
 
-type AccessTab = "users" | "roles" | "audit";
+type AccessTab = "users" | "roles" | "organisation" | "audit";
 export function UserAccessPage() {
   const [tab, setTab] = useState<AccessTab>("users");
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -108,7 +110,7 @@ export function UserAccessPage() {
         }>("list_roles");
         setRoles(result.roles || []);
         setPermissions(result.permissions || []);
-      } else {
+      } else if (tab === "audit") {
         const result = await invokeAccess<{ data: typeof audit }>("list_audit");
         setAudit(result.data || []);
       }
@@ -152,6 +154,7 @@ export function UserAccessPage() {
     () => [
       { id: "users" as const, label: "Users", icon: Users },
       { id: "roles" as const, label: "Roles & permissions", icon: Shield },
+      { id: "organisation" as const, label: "Organisation", icon: Network },
       { id: "audit" as const, label: "Audit log", icon: KeyRound },
     ],
     [],
@@ -400,6 +403,12 @@ export function UserAccessPage() {
             </div>
           )}
         </section>
+      )}
+      {tab === "organisation" && (
+        <OrganisationTab
+          companies={operatingCompanies}
+          defaultTenantId={defaultTenantId}
+        />
       )}
       {tab === "audit" && (
         <section className="space-y-3">

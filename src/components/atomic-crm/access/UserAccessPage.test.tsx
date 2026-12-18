@@ -143,4 +143,32 @@ describe("UserAccessPage", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
   });
+  it("saves an Own + team record scope chosen for a module", async () => {
+    mockServer({ save_role: () => Promise.resolve({ ok: true }) });
+    const screen = await render(<UserAccessPage />);
+
+    await screen.getByRole("button", { name: "Roles & permissions" }).click();
+    await screen.getByRole("button", { name: "Edit permissions" }).click();
+    const dialog = screen.getByRole("dialog");
+    const scope = dialog.getByRole("combobox", {
+      name: "projects records visible",
+    });
+    await expect.element(scope).toHaveValue("tenant");
+
+    await scope.selectOptions("Own + team");
+    await dialog.getByRole("button", { name: "Save role" }).click();
+
+    await expect
+      .poll(() =>
+        edge.invoke.mock.calls.some(([action]) => action === "save_role"),
+      )
+      .toBe(true);
+    const [, body] = edge.invoke.mock.calls.find(
+      ([action]) => action === "save_role",
+    )!;
+    expect(body.permissions).toEqual([
+      { permission_key: "projects.list", allowed: true, data_scope: "team" },
+      { permission_key: "projects.create", allowed: false, data_scope: "team" },
+    ]);
+  });
 });

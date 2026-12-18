@@ -37,9 +37,6 @@ export const tenants = [
   { id: 3, name: "Casavera" },
 ];
 
-/** Data scopes the UI offers; group scope is reserved for system roles. */
-export const scopeValues = ["tenant"];
-
 export async function invokeAccess<T>(
   action: string,
   payload: Record<string, unknown> = {},
