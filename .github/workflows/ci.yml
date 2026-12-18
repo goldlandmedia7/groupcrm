@@ -20,6 +20,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The browser unit tests launch Chromium through `playwright`, but
+      # `npx playwright install` comes from `@playwright/test`. If their versions
+      # differ, the installed browser build is not the one the tests look for.
+      - name: Check Playwright versions match
+        run: |
+          node -e "
+            const a = require('playwright/package.json').version;
+            const b = require('@playwright/test/package.json').version;
+            if (a !== b) { console.error('playwright ' + a + ' != @playwright/test ' + b + '; pin both to the same version'); process.exit(1); }
+            console.log('playwright ' + a);
+          "
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run typecheck
       - run: npm test

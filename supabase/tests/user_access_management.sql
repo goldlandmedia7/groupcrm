@@ -2,6 +2,8 @@
 -- Run against a migrated local Supabase database.
 BEGIN;
 
+SELECT plan(1);
+
 DO $$
 DECLARE
   required_tables text[] := ARRAY[
@@ -81,5 +83,7 @@ BEGIN
 END
 $$;
 
-SELECT 'User access structural checks passed' AS result;
+-- Each DO block above raises on a broken invariant, which fails this file.
+SELECT pass('User access structural checks passed');
+SELECT * FROM finish();
 ROLLBACK;
