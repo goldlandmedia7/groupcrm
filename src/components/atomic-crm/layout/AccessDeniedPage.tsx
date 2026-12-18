@@ -16,21 +16,33 @@ export const AccessDeniedPage = () => {
               Access Restricted
             </h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Your current role does not have permission to view this module.
-              Contact your Group Administrator if you need access.
+              Your current role does not have permission to view this module. If
+              you need it for your work, send an access request.
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={
-              <Link to="/my-day" className="inline-flex items-center gap-1.5" />
-            }
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Return to My Day
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              size="sm"
+              nativeButton={false}
+              render={<Link to="/request-access" />}
+            >
+              Request access
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={
+                <Link
+                  to="/my-day"
+                  className="inline-flex items-center gap-1.5"
+                />
+              }
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Return to My Day
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

@@ -98,3 +98,18 @@ Each entry names the decision, why, and how to reverse it.
 7. Staff roles (sales, lead generation, marketing, site engineer, designer) gained team-scoped task and daily-report permissions so they can use My Day and see their reports' work.
 8. Alerts are in-app (`user_notifications`, live bell, browser notification when the tab is hidden and the person allowed it). Email alerts wait for `POSTMARK_SERVER_TOKEN` on QA; WhatsApp alerts are a later phase.
 9. My Day and project tasks need the Supabase backend; in the FakeRest demo mode they show a notice instead of demo data. The demo persona list (`TEAM_MEMBERS`) is no longer used outside the FakeRest data generator.
+
+## User lifecycle (feat/user-lifecycle, migrations 20261218160000 and 20261218161000)
+
+1. Temporary access: a company membership can end on a date (at most 180 days ahead), chosen in "Manage access". Access stops at the end of that day (Gulf time) because the permission functions check the dates on every request. No scheduled job is needed for that. `crm_expire_memberships()` then marks expired memberships as ended, audits them and notifies the person and their manager. It runs whenever someone opens Users & access, and a scheduler can call it later. Seven days before the end, the person and their manager get a reminder (once).
+2. Membership statuses stay `provisional / active / suspended / ended`. Expired and offboarded memberships become `ended`; the screens tell them apart from the dates and the audit log.
+3. Offboarding (Users & access, "Offboard") needs `users.manage` in every company of the leaver, a reason and the leaver's name typed to confirm. The handover person must be active in all of those companies. In one transaction it:
+   - deactivates the account, applying the same last-administrator guards as Suspend;
+   - moves open leads and deals (not archived), contacts, client organisations, open tasks, active recurring tasks, open projects (site engineer and project members), direct reports and department head roles to the handover person;
+   - ends every membership and expires permission exceptions;
+   - audits the counts and notifies the handover person.
+   Closed records keep their original owner for history. The edge function then bans the login and removes every session, refresh token and two-step login factor, so no device stays signed in.
+4. Suspending an account also removes its sessions and refresh tokens (before, only new sign-ins were blocked; existing tokens already lost data access because the permission functions check the account status).
+5. Access requests: any active person can ask for one permission in a company they belong to, with a reason and an optional end date (at most 10 requests a day, one pending request per permission). The company's user managers are notified. Approving creates a permission exception through the existing checks: no self-approval, no scope wider than the approver's own, no changes to group administrators. Record-scoped modules are granted with "own" scope, so a wider scope needs an explicit exception from Users & access. Declining needs a reason.
+6. Access reviews: a company is "Review due" when it has never been reviewed or the last review is over 90 days old. A review snapshots the people with live access. Each person is kept or revoked (revoking needs a note and ends that company membership). Reviewers cannot revoke themselves or a Super Admin there; those changes go through the Users tab. The review completes when every person is decided.
+7. Database checks for all of this live in `supabase/tests/user_lifecycle.sql` (80 checks, rolled back).

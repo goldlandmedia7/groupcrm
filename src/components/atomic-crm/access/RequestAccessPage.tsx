@@ -1,0 +1,254 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useGetIdentity } from "ra-core";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { useActiveTenant } from "@/hooks/useTenant";
+import { getSupabaseClient } from "../providers/supabase/supabase";
+import { isSupabaseBackendAvailable } from "../meetings/livekitService";
+import { getAuthUserId } from "../providers/commons/canAccess";
+import {
+  cancelAccessRequest,
+  listAccessRequests,
+  permissionLabel,
+  requestAccess,
+  type AccessRequest,
+} from "./lifecycleApi";
+import { accessRequestSchema, MAX_TEMPORARY_DAYS } from "./lifecycleSchemas";
+import { errorMessage } from "./errorMessage";
+import { FieldMessage } from "./OffboardDialog";
+
+type Field = "tenantId" | "permissionKey" | "reason" | "until";
+type Errors = Partial<Record<Field, string>>;
+
+const STATUS_LABEL: Record<AccessRequest["status"], string> = {
+  pending: "Waiting for a decision",
+  approved: "Approved",
+  rejected: "Declined",
+  cancelled: "Cancelled",
+};
+
+/** Staff ask for a permission they lack; company admins decide in Users & access. */
+export function RequestAccessPage() {
+  const { identity } = useGetIdentity();
+  const userId = getAuthUserId(identity);
+  const { tenant, tenants } = useActiveTenant();
+  const companies = tenants.filter((t) => t.tenant_id != null);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [mine, setMine] = useState<AccessRequest[]>([]);
+  const [tenantId, setTenantId] = useState(
+    String(tenant?.tenant_id ?? companies[0]?.tenant_id ?? ""),
+  );
+  const [permissionKey, setPermissionKey] = useState("");
+  const [reason, setReason] = useState("");
+  const [until, setUntil] = useState("");
+  const [errors, setErrors] = useState<Errors>({});
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const isLive = isSupabaseBackendAvailable();
+
+  const loadMine = useCallback(async () => {
+    if (!userId) return;
+    const all = await listAccessRequests();
+    setMine(all.filter((r) => r.requester_user_id === userId));
+  }, [userId]);
+
+  useEffect(() => {
+    if (!isLive) return;
+    getSupabaseClient()
+      .from("access_permissions")
+      .select("permission_key")
+      .order("permission_key")
+      .then(({ data, error: loadError }) => {
+        if (loadError) setError(loadError.message);
+        else setPermissions((data ?? []).map((row) => row.permission_key));
+      });
+    loadMine().catch((cause) =>
+      setError(errorMessage(cause, "Could not load your requests.")),
+    );
+  }, [isLive, loadMine]);
+
+  if (!isLive) {
+    return (
+      <main className="mx-auto max-w-2xl p-6 text-sm text-muted-foreground">
+        Access requests need the live CRM backend.
+      </main>
+    );
+  }
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const parsed = accessRequestSchema().safeParse({
+      tenantId,
+      permissionKey,
+      reason,
+      until,
+    });
+    if (!parsed.success) {
+      const next: Errors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as Field;
+        next[key] ??= issue.message;
+      }
+      setErrors(next);
+      document.getElementById(`request-${Object.keys(next)[0]}`)?.focus();
+      return;
+    }
+    setErrors({});
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await requestAccess(parsed.data);
+      setNotice("Request sent. Your company administrator has been notified.");
+      setPermissionKey("");
+      setReason("");
+      setUntil("");
+      await loadMine();
+    } catch (cause) {
+      setError(errorMessage(cause, "Could not send the request."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancel = async (requestId: number) => {
+    try {
+      await cancelAccessRequest(requestId);
+      await loadMine();
+    } catch (cause) {
+      setError(errorMessage(cause, "Could not cancel the request."));
+    }
+  };
+
+  const field = (name: Field) => ({
+    id: `request-${name}`,
+    "aria-invalid": errors[name] ? true : undefined,
+    "aria-describedby": errors[name] ? `request-${name}-error` : undefined,
+  });
+
+  return (
+    <main className="mx-auto w-full max-w-2xl space-y-6 p-4 sm:p-6">
+      <header>
+        <h1 className="text-2xl font-semibold">Request access</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Ask for a permission you need for your work. An administrator of that
+          company approves or declines it.
+        </p>
+      </header>
+      <form
+        onSubmit={submit}
+        noValidate
+        className="space-y-4 rounded-lg border p-4"
+      >
+        <div>
+          <Label htmlFor="request-tenantId">Company *</Label>
+          <select
+            {...field("tenantId")}
+            className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+            value={tenantId}
+            onChange={(event) => setTenantId(event.target.value)}
+          >
+            <option value="">Choose a company</option>
+            {companies.map((company) => (
+              <option key={company.id} value={company.tenant_id ?? ""}>
+                {company.legal_name || company.name}
+              </option>
+            ))}
+          </select>
+          <FieldMessage id="request-tenantId-error" message={errors.tenantId} />
+        </div>
+        <div>
+          <Label htmlFor="request-permissionKey">Access needed *</Label>
+          <select
+            {...field("permissionKey")}
+            className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+            value={permissionKey}
+            onChange={(event) => setPermissionKey(event.target.value)}
+          >
+            <option value="">Choose the access</option>
+            {permissions.map((key) => (
+              <option key={key} value={key}>
+                {permissionLabel(key)}
+              </option>
+            ))}
+          </select>
+          <FieldMessage
+            id="request-permissionKey-error"
+            message={errors.permissionKey}
+          />
+        </div>
+        <div>
+          <Label htmlFor="request-reason">Why do you need it? *</Label>
+          <textarea
+            {...field("reason")}
+            className="mt-1 min-h-24 w-full rounded-md border bg-background p-3 text-sm"
+            maxLength={500}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <FieldMessage id="request-reason-error" message={errors.reason} />
+        </div>
+        <div>
+          <Label htmlFor="request-until">Needed until (optional)</Label>
+          <input
+            {...field("until")}
+            type="date"
+            className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+            value={until}
+            onChange={(event) => setUntil(event.target.value)}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            For a one-off task, pick an end date (at most {MAX_TEMPORARY_DAYS}{" "}
+            days).
+          </p>
+          <FieldMessage id="request-until-error" message={errors.until} />
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="text-sm">
+            {notice}
+          </p>
+        )}
+        <Button type="submit" disabled={busy}>
+          {busy ? "Sending…" : "Send request"}
+        </Button>
+      </form>
+      {mine.length > 0 && (
+        <section aria-label="My requests" className="space-y-2">
+          <h2 className="text-sm font-medium">My requests</h2>
+          <ul className="divide-y rounded-lg border text-sm">
+            {mine.map((request) => (
+              <li
+                key={request.id}
+                className="flex flex-wrap items-center justify-between gap-2 p-3"
+              >
+                <span>
+                  {permissionLabel(request.permission_key)}
+                  {request.decision_note ? ` · ${request.decision_note}` : ""}
+                </span>
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  {STATUS_LABEL[request.status]}
+                  {request.status === "pending" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void cancel(request.id)}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
+  );
+}
