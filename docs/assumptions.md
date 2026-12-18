@@ -81,3 +81,20 @@ Each entry names the decision, why, and how to reverse it.
 5. Seeded defaults: sales, lead generation, marketing, site engineer and designer roles use "Own + team" on record modules; company manager uses "Department"; admins and finance/HR/viewer roles keep company scope. Admins can change any of this per role in Users & access.
 6. Departments previously pointed at customer organisations and were empty; they now belong to an operating company (`tenant_id`).
 7. Schema drift: `supabase/schemas/*.sql` is not in sync with QA, so this migration was hand-written and applied with `supabase db query --linked -f`; it is not mirrored into the schema files yet. Fixing the drift is a separate task.
+
+## Task management (feat/task-management, migration 20261218130000)
+
+1. `tasks` stays one table so Atomic's contact follow-ups keep working. `contact_id` is now optional. `sales_id` follows `assignee_user_id`, and `done_date` follows `status` (ticking the Atomic checkbox marks the task done). Both are kept in sync by the `crm_tasks_10_sync` trigger.
+2. The workflow is enforced in the database (`crm_tasks_20_workflow`), not only in the UI:
+   - putting a task on hold needs a reason;
+   - when the person who has to do a task marks it done and it needs review, it moves to `awaiting_review`;
+   - only someone other than that person can approve it or send it back, and sending it back needs a comment;
+   - only the person who assigned the task (or someone in scope) can cancel it.
+   People who assign tasks to themselves can close them directly.
+3. People can assign tasks only to colleagues inside their record scope (own, team, department or company). Reading a task also allows the person who assigned it.
+4. `task_activity` is insert-only and written by triggers and `crm_add_task_comment`. Nobody can insert, edit or delete history directly.
+5. Recurring tasks are weekday sets (ISO 1 = Monday). There is no pg_cron on QA, so today's occurrences are created idempotently (Gulf time) whenever anyone opens My Day, by `crm_generate_recurring_tasks`. A scheduled job can call the same function later.
+6. End-of-day reports: one per person per company per day; submitting again replaces it and clears the acknowledgement. The submitter's reporting manager is notified. Reports can be acknowledged only by someone other than the author whose daily-report scope covers the author.
+7. Staff roles (sales, lead generation, marketing, site engineer, designer) gained team-scoped task and daily-report permissions so they can use My Day and see their reports' work.
+8. Alerts are in-app (`user_notifications`, live bell, browser notification when the tab is hidden and the person allowed it). Email alerts wait for `POSTMARK_SERVER_TOKEN` on QA; WhatsApp alerts are a later phase.
+9. My Day and project tasks need the Supabase backend; in the FakeRest demo mode they show a notice instead of demo data. The demo persona list (`TEAM_MEMBERS`) is no longer used outside the FakeRest data generator.
