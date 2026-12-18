@@ -4,6 +4,14 @@
 
 Atomic CRM is a full-featured CRM built with React, shadcn-admin-kit, and Supabase. It provides contact management, task tracking, notes, email capture, and deal management with a Kanban board.
 
+**GroupCRM** extends this base into one CRM for three UAE operating companies
+(Goldland, Abbadi Tech, Casavera): `tenants` are the operating companies, Atomic's
+companies are renamed `organizations` (client organisations), and access is
+company memberships x roles x record scope, enforced in PostgreSQL. It adds leads,
+projects, quotations and invoices, tasks with review and recurrence, My Day, daily
+reports, LiveKit meetings, a messenger, a company feed and Users & access. See the
+`crm-architecture` skill for the map; the sections below describe the Atomic base.
+
 ## Development Commands
 
 ### Setup
