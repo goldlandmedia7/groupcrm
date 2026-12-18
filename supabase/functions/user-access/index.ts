@@ -3,6 +3,7 @@ import { z } from "npm:zod@^3.23.8";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { OptionsMiddleware, getCorsHeaders } from "../_shared/cors.ts";
 import { createErrorResponse } from "../_shared/utils.ts";
+import { withErrorBoundary } from "../_shared/errorBoundary.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
 
@@ -774,20 +775,22 @@ async function handleRequest(req: Request, actor: Actor) {
 }
 
 Deno.serve((req: Request) =>
-  OptionsMiddleware(req, async (request) =>
-    AuthMiddleware(request, async (authenticatedRequest) =>
-      UserMiddleware(authenticatedRequest, async (user) => {
-        const actor = await getUserSale(user);
-        if (
-          !actor ||
-          actor.disabled ||
-          actor.status === "suspended" ||
-          actor.status === "deactivated"
-        ) {
-          return createErrorResponse(403, "Active CRM account required.");
-        }
-        return handleRequest(authenticatedRequest, user);
-      }),
+  withErrorBoundary(req, (guarded) =>
+    OptionsMiddleware(guarded, async (request) =>
+      AuthMiddleware(request, async (authenticatedRequest) =>
+        UserMiddleware(authenticatedRequest, async (user) => {
+          const actor = await getUserSale(user);
+          if (
+            !actor ||
+            actor.disabled ||
+            actor.status === "suspended" ||
+            actor.status === "deactivated"
+          ) {
+            return createErrorResponse(403, "Active CRM account required.");
+          }
+          return handleRequest(authenticatedRequest, user);
+        }),
+      ),
     ),
   ),
 );
