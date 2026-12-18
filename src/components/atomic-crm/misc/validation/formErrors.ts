@@ -1,4 +1,5 @@
-import type { z } from "zod";
+import { cn } from "@/lib/utils";
+import { z } from "zod";
 
 /** Field path ("line_items.0.quantity") -> first message for that field. */
 export type FieldErrors = Record<string, string>;
@@ -41,6 +42,10 @@ export const focusFirstError = (formId: string, errors: FieldErrors): void => {
 
 /** Readable message from anything a save can throw (PostgREST, Error, string). */
 export const errorMessage = (cause: unknown, fallback: string): string => {
+  // A ZodError's message is a JSON dump; show the first readable issue.
+  if (cause instanceof z.ZodError) {
+    return cause.issues[0]?.message ?? fallback;
+  }
   if (cause instanceof Error && cause.message) return cause.message;
   if (typeof cause === "string" && cause) return cause;
   if (cause && typeof cause === "object" && "message" in cause) {
@@ -62,3 +67,15 @@ export const fieldA11y = (
     ? `${fieldId(formId, field)}-error`
     : undefined,
 });
+
+/** Input classes that turn red when the field has an error. */
+export const controlClass = (
+  errors: FieldErrors,
+  name: string,
+  extra?: string,
+): string =>
+  cn(
+    "w-full rounded-lg border bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary",
+    errors[name] ? "border-destructive" : "border-border",
+    extra,
+  );

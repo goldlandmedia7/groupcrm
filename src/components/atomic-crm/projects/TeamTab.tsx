@@ -44,24 +44,19 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
 
     const updatedMembers = [...members, newMember];
 
-    try {
-      await update(
-        "projects",
-        {
-          id: project.id,
-          data: {
-            ...project,
-            team_members: updatedMembers,
-          },
-          previousData: project,
-        },
-        { mutationMode: "optimistic" },
-      );
-      notify("Team member added to project", { type: "success" });
-      onRefresh();
-    } catch {
-      notify("Failed to add team member", { type: "error" });
-    }
+    // Pessimistic + returnPromise: a refused save rejects, and the modal
+    // shows the reason instead of closing as if it had worked.
+    await update(
+      "projects",
+      {
+        id: project.id,
+        data: { team_members: updatedMembers },
+        previousData: project,
+      },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify("Team member added", { type: "success" });
+    onRefresh();
   };
 
   const getCleanPhone = (phone?: string) => {

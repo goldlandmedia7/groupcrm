@@ -28,6 +28,11 @@ import {
   translateContactGenderLabel,
   translatePersonalInfoTypeLabel,
 } from "./contactModel.ts";
+import {
+  PERSON_NAME,
+  SHORT_TEXT,
+  phoneNumber,
+} from "../misc/validation/raValidators";
 
 export const ContactInputs = () => {
   const isMobile = useIsMobile();
@@ -72,8 +77,12 @@ const ContactIdentityInputs = () => {
         optionValue="value"
         defaultValue={contactGender[0].value}
       />
-      <TextInput source="first_name" validate={required()} helperText={false} />
-      <TextInput source="last_name" validate={required()} helperText={false} />
+      <TextInput
+        source="first_name"
+        validate={PERSON_NAME}
+        helperText={false}
+      />
+      <TextInput source="last_name" validate={PERSON_NAME} helperText={false} />
     </div>
   );
 };
@@ -85,7 +94,7 @@ const ContactPositionInputs = () => {
       <h6 className="text-lg font-semibold">
         {translate("resources.contacts.field_categories.position")}
       </h6>
-      <TextInput source="title" helperText={false} />
+      <TextInput source="title" validate={SHORT_TEXT} helperText={false} />
       <ReferenceInput source="company_id" reference="companies" perPage={10}>
         <AutocompleteCompanyInput label="resources.contacts.fields.company_id" />
       </ReferenceInput>
@@ -179,6 +188,7 @@ const ContactPersonalInformationInputs = () => {
         >
           <TextInput
             source="number"
+            validate={phoneNumber}
             className="w-full"
             helperText={false}
             label={false}

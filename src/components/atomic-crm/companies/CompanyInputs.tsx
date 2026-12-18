@@ -13,6 +13,7 @@ import { useConfigurationContext } from "../root/ConfigurationContext";
 import type { Company, Sale } from "../types";
 import { getTranslatedCompanySizeLabel } from "./getTranslatedCompanySizeLabel";
 import { sizes } from "./sizes";
+import { phoneNumber } from "../misc/validation/raValidators";
 
 const isUrl = (url: string) => {
   if (!url) return;
@@ -89,7 +90,11 @@ const CompanyContactInputs = () => {
         helperText={false}
         validate={isLinkedinUrl}
       />
-      <TextInput source="phone_number" helperText={false} />
+      <TextInput
+        source="phone_number"
+        validate={phoneNumber}
+        helperText={false}
+      />
     </div>
   );
 };

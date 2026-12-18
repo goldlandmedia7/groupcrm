@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { meetingSchema } from "./meetingSchema";
 import {
   CanAccess,
   useGetIdentity,
@@ -186,8 +187,15 @@ export const MeetingsPage = () => {
   };
 
   const handleCreateMeeting = async () => {
-    if (!newTitle.trim()) {
-      notify("Please provide a meeting title", { type: "warning" });
+    const parsed = meetingSchema().safeParse({
+      title: newTitle,
+      kind: newKind,
+      start: newDate,
+      duration: newDuration,
+      agenda: newAgenda,
+    });
+    if (!parsed.success) {
+      notify(parsed.error.issues[0].message, { type: "warning" });
       return;
     }
 
@@ -200,10 +208,10 @@ export const MeetingsPage = () => {
       const end = new Date(start.getTime() + Number(newDuration) * 60 * 1000);
 
       const newMeeting: Partial<Meeting> = {
-        title: newTitle.trim(),
+        title: parsed.data.title,
         tenant_id: newTenantId,
         kind: newKind,
-        agenda: newAgenda.trim() || undefined,
+        agenda: parsed.data.agenda || undefined,
         host_id: getAuthUserId(identity),
         scheduled_start: start.toISOString(),
         scheduled_end: end.toISOString(),

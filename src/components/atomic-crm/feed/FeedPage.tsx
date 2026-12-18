@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   useGetIdentity,
   useGetList,
@@ -23,7 +23,12 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CreatePostModal } from "./CreatePostModal";
+import { CreatePostModal, type NewFeedPost } from "./CreatePostModal";
+import { isSupabaseBackendAvailable } from "../meetings/livekitService";
+import { getAuthUserId } from "../providers/commons/canAccess";
+import { errorMessage } from "../misc/validation/formErrors";
+import { addFeedComment, listMyFeedLikes, toggleFeedLike } from "./feedApi";
+import { commentSchema } from "./feedSchema";
 import type { FeedPost } from "../types";
 
 export const FeedPage = () => {
@@ -56,60 +61,111 @@ export const FeedPage = () => {
     return posts.filter((p) => p.type === typeFilter);
   }, [posts, typeFilter]);
 
-  const handleCreatePost = async (newPost: Omit<FeedPost, "id">) => {
-    await create("feed_posts", { data: newPost });
+  const isLive = isSupabaseBackendAvailable();
+  const userId = getAuthUserId(identity);
+
+  // Which posts I already liked, so the heart shows the right state.
+  useEffect(() => {
+    if (!isLive || !userId) return;
+    let cancelled = false;
+    listMyFeedLikes(userId)
+      .then((ids) => {
+        if (!cancelled)
+          setLikedPosts(Object.fromEntries(ids.map((id) => [id, true])));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isLive, userId]);
+
+  const handleCreatePost = async (newPost: NewFeedPost) => {
+    await create(
+      "feed_posts",
+      {
+        data: {
+          ...newPost,
+          // Placeholders for demo mode; the database sets the real author.
+          author_name: identity?.fullName ?? "Team member",
+          likes_count: 0,
+          comments_count: 0,
+          comments: [],
+        },
+      },
+      { returnPromise: true },
+    );
     broadcastCrmMutation("feed_posts");
     refetch();
   };
 
   const handleLike = async (post: FeedPost) => {
-    const isCurrentlyLiked = Boolean(likedPosts[post.id]);
-    const nextCount = isCurrentlyLiked
-      ? post.likes_count - 1
-      : post.likes_count + 1;
-
-    setLikedPosts((prev) => ({ ...prev, [post.id]: !isCurrentlyLiked }));
-
-    const updated = {
-      ...post,
-      likes_count: nextCount,
-    };
-
-    await update("feed_posts", {
-      id: post.id,
-      data: updated,
-      previousData: post,
-    });
-    broadcastCrmMutation("feed_posts");
-    refetch();
+    const wasLiked = Boolean(likedPosts[post.id]);
+    setLikedPosts((prev) => ({ ...prev, [post.id]: !wasLiked }));
+    try {
+      if (isLive) {
+        const result = await toggleFeedLike(post.id);
+        setLikedPosts((prev) => ({ ...prev, [post.id]: result.liked }));
+      } else {
+        await update(
+          "feed_posts",
+          {
+            id: post.id,
+            data: { likes_count: post.likes_count + (wasLiked ? -1 : 1) },
+            previousData: post,
+          },
+          { returnPromise: true },
+        );
+      }
+      broadcastCrmMutation("feed_posts");
+      refetch();
+    } catch (cause) {
+      setLikedPosts((prev) => ({ ...prev, [post.id]: wasLiked }));
+      notify(errorMessage(cause, "Could not update the like."), {
+        type: "error",
+      });
+    }
   };
 
   const handleAddComment = async (post: FeedPost) => {
-    if (!commentText.trim()) return;
-
-    const newComment = {
-      id: `c_${Date.now()}`,
-      author: identity?.fullName || "Team Member",
-      text: commentText.trim(),
-      created_at: new Date().toISOString(),
-    };
-
-    const updated = {
-      ...post,
-      comments_count: (post.comments_count || 0) + 1,
-      comments: [...(post.comments || []), newComment],
-    };
-
-    await update("feed_posts", {
-      id: post.id,
-      data: updated,
-      previousData: post,
-    });
-    broadcastCrmMutation("feed_posts");
-
-    setCommentText("");
-    notify("Comment posted", { type: "info" });
-    refetch();
+    const parsed = commentSchema.safeParse(commentText);
+    if (!parsed.success) {
+      notify(parsed.error.issues[0].message, { type: "warning" });
+      return;
+    }
+    try {
+      if (isLive) {
+        await addFeedComment(post.id, parsed.data);
+      } else {
+        await update(
+          "feed_posts",
+          {
+            id: post.id,
+            data: {
+              comments_count: (post.comments_count || 0) + 1,
+              comments: [
+                ...(post.comments || []),
+                {
+                  id: `c_${Date.now()}`,
+                  author: identity?.fullName || "Team member",
+                  text: parsed.data,
+                  created_at: new Date().toISOString(),
+                },
+              ],
+            },
+            previousData: post,
+          },
+          { returnPromise: true },
+        );
+      }
+      broadcastCrmMutation("feed_posts");
+      setCommentText("");
+      notify("Comment posted", { type: "info" });
+      refetch();
+    } catch (cause) {
+      notify(errorMessage(cause, "Could not post the comment."), {
+        type: "error",
+      });
+    }
   };
 
   const getBadgeDetails = (badge?: FeedPost["badge"]) => {

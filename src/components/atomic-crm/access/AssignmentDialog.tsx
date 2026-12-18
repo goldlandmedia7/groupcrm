@@ -8,6 +8,7 @@ import {
   type UserRow,
 } from "./accessApi";
 import { Modal, ModalActions } from "./AccessModal";
+import { errorMessage } from "../misc/validation/formErrors";
 
 export function AssignmentDialog({
   user,
@@ -68,11 +69,7 @@ export function AssignmentDialog({
       await invokeAccess("assign_user", payload);
       onSaved();
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not update user access.",
-      );
+      setError(errorMessage(cause, "Could not update user access."));
     } finally {
       setBusy(false);
     }

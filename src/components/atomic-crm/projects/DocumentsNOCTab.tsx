@@ -52,24 +52,19 @@ export const DocumentsNOCTab = ({
 
     const updatedDocs = [...docs, newDoc];
 
-    try {
-      await update(
-        "projects",
-        {
-          id: project.id,
-          data: {
-            ...project,
-            noc_documents: updatedDocs,
-          },
-          previousData: project,
-        },
-        { mutationMode: "optimistic" },
-      );
-      notify("Permit / NOC registered successfully", { type: "success" });
-      onRefresh();
-    } catch {
-      notify("Failed to save document", { type: "error" });
-    }
+    // Pessimistic + returnPromise: a refused save rejects, and the modal
+    // shows the reason instead of closing as if it had worked.
+    await update(
+      "projects",
+      {
+        id: project.id,
+        data: { noc_documents: updatedDocs },
+        previousData: project,
+      },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify("Document registered", { type: "success" });
+    onRefresh();
   };
 
   const filteredDocs = docs.filter((doc) => {
