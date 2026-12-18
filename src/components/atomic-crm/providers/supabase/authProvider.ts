@@ -9,6 +9,7 @@ import {
   IS_INITIALIZED_CACHE_KEY,
 } from "../commons/authSession";
 import { getSupabaseClient } from "./supabase";
+import { loadMfaStatus } from "../../mfa/mfaApi";
 import {
   clearPermissionCache,
   hasPermission,
@@ -396,6 +397,9 @@ export const getAuthProvider = (): AuthProvider => {
         return false;
       }
     },
+    // Two-step login state; MfaGate only runs when the provider offers it
+    // (the FakeRest demo provider does not).
+    getMfaStatus: loadMfaStatus,
     getAuthorizationDetails(authorizationId: string) {
       return getSupabaseClient().auth.oauth.getAuthorizationDetails(
         authorizationId,

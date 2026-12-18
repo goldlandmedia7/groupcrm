@@ -5,6 +5,12 @@ import { OptionsMiddleware, getCorsHeaders } from "../_shared/cors.ts";
 import { createErrorResponse } from "../_shared/utils.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
+import { readBearerToken } from "../_shared/authToken.ts";
+import {
+  MFA_REQUIRED_MESSAGE,
+  isMfaSatisfied,
+  readTokenAal,
+} from "../_shared/mfaPolicy.ts";
 
 // own / team / department are accepted for record-scoped modules; the database
 // (crm_save_access_role, crm_save_user_permission_override) enforces which.
@@ -104,6 +110,8 @@ const statusSchema = z.object({
   status: z.enum(["active", "suspended", "deactivated"]),
 });
 
+const resetMfaSchema = z.object({ user_id: z.string().uuid() });
+
 type Actor = { id: string; email?: string };
 
 async function can(
@@ -118,6 +126,20 @@ async function can(
   });
   if (error) throw error;
   return data === true;
+}
+
+/**
+ * Admins (anyone who can manage users or roles, or read the access audit)
+ * must have passed the second sign-in step before any privileged action.
+ */
+async function requireStrongAuth(actor: Actor, aal: string | null) {
+  const { data, error } = await supabaseAdmin.rpc("crm_requires_mfa", {
+    _user_id: actor.id,
+  });
+  if (error) throw error;
+  if (!isMfaSatisfied(data === true, aal)) {
+    throw Object.assign(new Error(MFA_REQUIRED_MESSAGE), { status: 403 });
+  }
 }
 
 async function requirePermission(
@@ -580,6 +602,23 @@ async function saveOverride(actor: Actor, raw: unknown) {
   return { success: true, id: data };
 }
 
+/** The actor needs users.manage in every company the target belongs to. */
+async function requireUsersManageFor(actor: Actor, userId: string) {
+  const { data: memberships, error: membershipsError } = await supabaseAdmin
+    .from("tenant_memberships")
+    .select("tenant_id")
+    .eq("user_id", userId)
+    .eq("status", "active");
+  if (membershipsError) throw membershipsError;
+  if (memberships?.length) {
+    for (const membership of memberships) {
+      await requirePermission(actor, "users.manage", membership.tenant_id);
+    }
+  } else {
+    await requirePermission(actor, "users.manage", null);
+  }
+}
+
 async function setUserStatus(actor: Actor, raw: unknown) {
   const input = statusSchema.parse(raw);
   if (input.user_id === actor.id) {
@@ -596,19 +635,7 @@ async function setUserStatus(actor: Actor, raw: unknown) {
   if (targetError) throw targetError;
   if (!target)
     throw Object.assign(new Error("User not found."), { status: 404 });
-  const { data: memberships, error: membershipsError } = await supabaseAdmin
-    .from("tenant_memberships")
-    .select("tenant_id")
-    .eq("user_id", input.user_id)
-    .eq("status", "active");
-  if (membershipsError) throw membershipsError;
-  if (memberships?.length) {
-    for (const membership of memberships) {
-      await requirePermission(actor, "users.manage", membership.tenant_id);
-    }
-  } else {
-    await requirePermission(actor, "users.manage", null);
-  }
+  await requireUsersManageFor(actor, input.user_id);
   const wasDisabled =
     target.disabled ||
     target.status === "suspended" ||
@@ -634,12 +661,42 @@ async function setUserStatus(actor: Actor, raw: unknown) {
   return { success: true };
 }
 
-async function handleRequest(req: Request, actor: Actor) {
+/**
+ * Removes a person's authenticator and signs them out everywhere, so they
+ * can enrol again at their next sign-in (lost or replaced phone).
+ */
+async function resetMfa(actor: Actor, raw: unknown) {
+  const input = resetMfaSchema.parse(raw);
+  if (input.user_id === actor.id) {
+    throw Object.assign(
+      new Error(
+        "You cannot reset your own two-step login here. Use Profile, Security instead.",
+      ),
+      { status: 403 },
+    );
+  }
+  await requireUsersManageFor(actor, input.user_id);
+  await revokeSessions(input.user_id, true);
+  const { error } = await supabaseAdmin
+    .from("user_access_audit_events")
+    .insert({
+      actor_user_id: actor.id,
+      target_user_id: input.user_id,
+      tenant_id: null,
+      action: "mfa_reset",
+      details: {},
+    });
+  if (error) throw error;
+  return { success: true };
+}
+
+async function handleRequest(req: Request, actor: Actor, aal: string | null) {
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object" || typeof body.action !== "string") {
     return createErrorResponse(400, "Invalid access management request.");
   }
   try {
+    if (body.action !== "context") await requireStrongAuth(actor, aal);
     switch (body.action) {
       case "context":
         return Response.json(await accessContext(actor), {
@@ -697,6 +754,10 @@ async function handleRequest(req: Request, actor: Actor) {
         });
       case "decide_access_request":
         return Response.json(await decideAccessRequest(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "reset_mfa":
+        return Response.json(await resetMfa(actor, body), {
           headers: getCorsHeaders(req),
         });
       case "save_override":
@@ -786,7 +847,12 @@ Deno.serve((req: Request) =>
         ) {
           return createErrorResponse(403, "Active CRM account required.");
         }
-        return handleRequest(authenticatedRequest, user);
+        // AuthMiddleware has verified this token with the Auth API.
+        const bearer = readBearerToken(
+          authenticatedRequest.headers.get("Authorization"),
+        );
+        const aal = bearer.ok ? readTokenAal(bearer.token) : null;
+        return handleRequest(authenticatedRequest, user, aal);
       }),
     ),
   ),
