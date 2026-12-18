@@ -1,297 +1,433 @@
 import { supabaseDataProvider } from "ra-supabase-core";
+import {
+  HttpError,
+  withLifecycleCallbacks,
+  type DataProvider,
+  type GetListParams,
+  type Identifier,
+  type ResourceCallbacks,
+} from "ra-core";
+import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
+import type { ConfigurationContextValue } from "../../root/ConfigurationContext";
 import type {
+  ContactNote,
+  Deal,
+  DealNote,
   RAFile,
   Sale,
   SalesFormData,
   SearchResourceName,
   SearchResult,
+  SignUpData,
 } from "../../types";
-import { ATTACHMENTS_BUCKET } from "../commons/attachments";
+import { markSystemInitialized } from "../commons/authSession";
+import type { CrmDataProvider } from "../types";
+import { getIsInitialized } from "./authProvider";
+import { searchDealCategories } from "./searchDealCategories";
+import { uploadAll, uploadIfNew } from "./storage";
 import { getSupabaseClient } from "./supabase";
 
-const getBaseDataProvider = () => {
-  const baseProvider = supabaseDataProvider({
+/**
+ * Atomic CRM's "companies" are stored in the "organizations" table; the
+ * "companies" table holds the three group entities. List and detail reads go
+ * through the security_invoker summary views, which add the computed columns
+ * (nb_tasks, nb_contacts, email_fts...) the screens filter and display on.
+ */
+const WRITE_TABLE: Record<string, string> = { companies: "organizations" };
+const READ_VIEW: Record<string, string> = {
+  companies: "companies_summary",
+  contacts: "contacts_summary",
+};
+
+const writeTable = (resource: string): string =>
+  WRITE_TABLE[resource] ?? resource;
+const readView = (resource: string): string =>
+  READ_VIEW[resource] ?? writeTable(resource);
+
+type SupabaseProviderOptions = Parameters<typeof supabaseDataProvider>[0];
+
+const getBaseDataProvider = (): DataProvider =>
+  supabaseDataProvider({
     instanceUrl: import.meta.env.VITE_SUPABASE_URL,
     apiKey: import.meta.env.VITE_SB_PUBLISHABLE_KEY,
     supabaseClient: getSupabaseClient(),
-    sortOrder: "asc,desc.nullslast" as any,
+    // PostgRestSortOrder is a const enum that is not exported to us.
+    sortOrder:
+      "asc,desc.nullslast" as unknown as SupabaseProviderOptions["sortOrder"],
   });
 
-  return {
-    ...baseProvider,
-    getList: (resource: string, params: any) =>
-      baseProvider.getList(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    getOne: (resource: string, params: any) =>
-      baseProvider.getOne(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    getMany: (resource: string, params: any) =>
-      baseProvider.getMany(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    getManyReference: (resource: string, params: any) =>
-      baseProvider.getManyReference(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    create: (resource: string, params: any) =>
-      baseProvider.create(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    update: (resource: string, params: any) =>
-      baseProvider.update(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    updateMany: (resource: string, params: any) =>
-      baseProvider.updateMany(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    delete: (resource: string, params: any) =>
-      baseProvider.delete(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    deleteMany: (resource: string, params: any) =>
-      baseProvider.deleteMany(
-        resource === "companies" ? "organizations" : resource,
-        params,
-      ),
-    globalSearch: async (
-      query: string,
-      resources: readonly SearchResourceName[],
-      limit: number,
-    ): Promise<SearchResult[]> => {
-      const { data, error, status } = await getSupabaseClient().rpc(
-        "global_search",
-        { query, resources, max_results: limit },
-      );
-      if (error) throw Object.assign(new Error(error.message), { status });
-      return data;
-    },
-    salesCreate: async (data: SalesFormData) => {
-      const { data: result, error } =
-        await getSupabaseClient().functions.invoke<{
-          data: Sale;
-        }>("users", {
-          method: "POST",
-          body: {
-            ...data,
-            role_key: data.role_key || "sales",
-            tenant_id: data.tenant_id || 1,
-          },
-        });
+/** Reads the `{ message }` body an Edge Function sends with an error status. */
+const readFunctionError = async (
+  error: unknown,
+  fallback: string,
+): Promise<Error> => {
+  const context =
+    typeof error === "object" && error !== null && "context" in error
+      ? (error as { context: unknown }).context
+      : undefined;
+  if (context instanceof Response) {
+    const payload: unknown = await context
+      .clone()
+      .json()
+      .catch(() => null);
+    if (
+      payload !== null &&
+      typeof payload === "object" &&
+      "message" in payload &&
+      typeof payload.message === "string"
+    ) {
+      return Object.assign(new Error(payload.message), {
+        status: context.status,
+      });
+    }
+  }
+  return new Error(fallback);
+};
 
-      if (error) {
-        const errorContext = "context" in error ? error.context : undefined;
-        if (errorContext instanceof Response) {
-          const payload: unknown = await errorContext
-            .clone()
-            .json()
-            .catch(() => null);
-          if (
-            payload !== null &&
-            typeof payload === "object" &&
-            "message" in payload &&
-            typeof payload.message === "string"
-          ) {
-            throw new Error(payload.message);
-          }
-        }
-        throw error;
+const invokeFunction = async <T>(
+  name: string,
+  method: "POST" | "PATCH",
+  body: Record<string, unknown>,
+  fallbackMessage: string,
+): Promise<T> => {
+  const { data, error } = await getSupabaseClient().functions.invoke<T>(name, {
+    method,
+    body,
+  });
+  if (error || data == null) {
+    console.error(`${name}.error`, error);
+    throw await readFunctionError(error, fallbackMessage);
+  }
+  return data;
+};
+
+type ActivityRow = Record<string, unknown> & {
+  contact_note?: unknown;
+  deal_note?: unknown;
+};
+
+const getDataProviderWithCustomMethods = (): CrmDataProvider => {
+  const base = getBaseDataProvider();
+
+  const afterMutation = async <R>(resource: string, result: R): Promise<R> => {
+    broadcastCrmMutation(resource);
+    return result;
+  };
+
+  return {
+    ...base,
+    getList: async (resource, params) => {
+      const result = await base.getList(readView(resource), params);
+      if (resource !== "activity_log") return result;
+      // Rename the view's snake_case note columns to the Activity type.
+      return {
+        ...result,
+        data: result.data.map(
+          ({ contact_note, deal_note, ...row }: ActivityRow) => ({
+            ...row,
+            contactNote: contact_note ?? undefined,
+            dealNote: deal_note ?? undefined,
+          }),
+        ),
+      };
+    },
+    getOne: (resource, params) => base.getOne(readView(resource), params),
+    getMany: (resource, params) => base.getMany(writeTable(resource), params),
+    getManyReference: (resource, params) =>
+      base.getManyReference(writeTable(resource), params),
+    create: async (resource, params) =>
+      afterMutation(resource, await base.create(writeTable(resource), params)),
+    update: async (resource, params) =>
+      afterMutation(resource, await base.update(writeTable(resource), params)),
+    updateMany: async (resource, params) =>
+      afterMutation(
+        resource,
+        await base.updateMany(writeTable(resource), params),
+      ),
+    delete: async (resource, params) =>
+      afterMutation(resource, await base.delete(writeTable(resource), params)),
+    deleteMany: async (resource, params) =>
+      afterMutation(
+        resource,
+        await base.deleteMany(writeTable(resource), params),
+      ),
+
+    async signUp({ email, password, first_name, last_name }: SignUpData) {
+      const response = await getSupabaseClient().auth.signUp({
+        email,
+        password,
+        options: { data: { first_name, last_name } },
+      });
+      if (!response.data?.user || response.error) {
+        console.error("signUp.error", response.error);
+        throw new Error(response.error?.message || "Failed to create account");
       }
-      if (!result?.data) {
+      markSystemInitialized();
+      return { id: response.data.user.id, email, password };
+    },
+
+    async salesCreate(data: SalesFormData): Promise<Sale> {
+      const result = await invokeFunction<{ data?: Sale }>(
+        "users",
+        "POST",
+        {
+          ...data,
+          role_key: data.role_key || "sales",
+          tenant_id: data.tenant_id || 1,
+        },
+        "Failed to create the user",
+      );
+      if (!result.data) {
         throw new Error("User invitation completed without a user record");
       }
       return result.data;
     },
-  };
-};
 
-const processCompanyLogo = async (params: any) => {
-  const logo = params.data.logo;
-
-  if (logo?.rawFile instanceof File) {
-    await uploadToBucket(logo);
-  }
-
-  return {
-    ...params,
-    data: {
-      ...params.data,
-      logo,
+    async salesUpdate(
+      id: Identifier,
+      data: Partial<Omit<SalesFormData, "password">>,
+    ): Promise<Sale> {
+      const {
+        email,
+        secondary_emails,
+        first_name,
+        last_name,
+        administrator,
+        avatar,
+        disabled,
+      } = data;
+      const result = await invokeFunction<{ data?: Sale }>(
+        "users",
+        "PATCH",
+        {
+          sales_id: id,
+          email,
+          secondary_emails,
+          first_name,
+          last_name,
+          administrator,
+          disabled,
+          avatar,
+        },
+        "Failed to update the user",
+      );
+      if (!result.data) throw new Error("Failed to update the user");
+      return result.data;
     },
-  };
-};
 
-const processDealLogo = async (params: any) => {
-  const logo = params.data.logo;
-
-  if (logo?.rawFile instanceof File) {
-    await uploadToBucket(logo);
-  }
-
-  return {
-    ...params,
-    data: {
-      ...params.data,
-      logo,
+    async updatePassword(id: Identifier): Promise<true> {
+      await invokeFunction<boolean>(
+        "update_password",
+        "PATCH",
+        { sales_id: id },
+        "Failed to update password",
+      );
+      return true;
     },
-  };
-};
 
-const processDealImages = async (params: any) => {
-  const logos = params.data.attachments;
-
-  if (logos instanceof Array) {
-    await Promise.all(logos.map((fi) => uploadToBucket(fi)));
-  }
-
-  return {
-    ...params,
-    data: {
-      ...params.data,
-      attachments: logos,
+    async unarchiveDeal(deal: Deal) {
+      const { data: deals } = await base.getList<Deal>("deals", {
+        filter: { stage: deal.stage },
+        pagination: { page: 1, perPage: 1000 },
+        sort: { field: "index", order: "ASC" },
+      });
+      // Put the restored deal first in its column and renumber the others.
+      const updatedDeals = deals.map((d, index) => ({
+        ...d,
+        index: d.id === deal.id ? 0 : index + 1,
+        archived_at: d.id === deal.id ? null : d.archived_at,
+      }));
+      const results = await Promise.all(
+        updatedDeals.map((updatedDeal) =>
+          base.update("deals", {
+            id: updatedDeal.id,
+            data: updatedDeal,
+            previousData: deals.find((d) => d.id === updatedDeal.id),
+          }),
+        ),
+      );
+      broadcastCrmMutation("deals");
+      return results;
     },
-  };
-};
 
-const processUserAvatar = async (params: any) => {
-  const avatar = params.data.avatar;
+    isInitialized: () => getIsInitialized(),
 
-  if (avatar?.rawFile instanceof File) {
-    await uploadToBucket(avatar);
-  }
-
-  return {
-    ...params,
-    data: {
-      ...params.data,
-      avatar,
-    },
-  };
-};
-
-const getBaseFilters = (
-  _resource: string,
-  params: { q?: string; resource?: string },
-) => {
-  const filters: Record<string, string> = {};
-
-  if (params.q) {
-    const column = params.resource === "contacts" ? "first_name" : "name";
-    filters[`${column}@contains`] = params.q;
-  }
-
-  return filters;
-};
-
-const getBaseSort = (params: { sortBy?: string; sortOrder?: string }) => {
-  const sort: Record<string, string> = {};
-
-  if (params.sortBy) {
-    sort[params.sortBy] = params.sortOrder ?? "ASC";
-  }
-
-  return sort;
-};
-
-const uploadToBucket = async (fi: RAFile) => {
-  const tenantId = localStorage.getItem("atomic-crm-active-tenant") || "group";
-  const pathPrefix = tenantId !== "group" ? `${tenantId}/` : "";
-
-  if (!fi.src.startsWith("blob:") && !fi.src.startsWith("data:")) {
-    // Sign URL check if path exists in the bucket
-    if (fi.path) {
-      const { error } = await getSupabaseClient()
-        .storage.from(ATTACHMENTS_BUCKET)
-        .createSignedUrl(`${pathPrefix}${fi.path}`, 60);
-
-      if (!error) {
-        return fi;
+    async globalSearch(
+      query: string,
+      resources: readonly SearchResourceName[],
+      limit: number,
+    ): Promise<SearchResult[]> {
+      const { data, error, status } = await getSupabaseClient().rpc(
+        "global_search",
+        { query, resources, max_results: limit },
+      );
+      if (error) {
+        console.error("global_search.error", error);
+        // The status lets authProvider.checkError log out an expired session.
+        throw new HttpError("Failed to search", status, error);
       }
-    }
-  }
+      return data ?? [];
+    },
 
-  const dataContent = fi.src
-    ? await fetch(fi.src)
-        .then((res) => {
-          if (res.status !== 200) {
-            return null;
-          }
-          return res.blob();
-        })
-        .catch(() => null)
-    : fi.rawFile;
+    async mergeContacts(sourceId: Identifier, targetId: Identifier) {
+      const result = await invokeFunction<unknown>(
+        "merge_contacts",
+        "POST",
+        { loserId: sourceId, winnerId: targetId },
+        "Failed to merge contacts",
+      );
+      broadcastCrmMutation("contacts");
+      return result;
+    },
 
-  if (dataContent == null) {
-    // We weren't able to download the file from its src (e.g. user must be signed in on another website to access it)
-    // or the file has no content (not probable)
-    // In that case, just return it as is: when trying to download it, users should be redirected to the other website
-    // and see they need to be uploaded the file back to the note.
-    // It will then be their responsibility to upload the file back to the note.
-    return fi;
-  }
+    async getConfiguration(): Promise<ConfigurationContextValue> {
+      const { data } = await base.getOne("configuration", { id: 1 });
+      return (data?.config as ConfigurationContextValue) ?? {};
+    },
 
-  const file = fi.rawFile;
-  const fileParts = file.name.split(".");
-  const fileExt = fileParts.length > 1 ? `.${file.name.split(".").pop()}` : "";
-  const fileName = `${Math.random()}${fileExt}`;
-  const filePath = `${pathPrefix}${fileName}`;
-  const { error: uploadError } = await getSupabaseClient()
-    .storage.from(ATTACHMENTS_BUCKET)
-    .upload(filePath, dataContent);
-
-  if (uploadError) {
-    console.error("uploadError", uploadError);
-    throw new Error("Failed to upload attachment");
-  }
-
-  const { data } = getSupabaseClient()
-    .storage.from(ATTACHMENTS_BUCKET)
-    .getPublicUrl(filePath);
-
-  fi.path = filePath;
-  fi.src = data.publicUrl;
-
-  // save MIME type
-  const mimeType = file.type;
-  fi.type = mimeType;
-
-  return fi;
-};
-
-const processFormFile = async (params: any) => {
-  const file = params.data.attachments;
-
-  if (file?.rawFile instanceof File) {
-    await uploadToBucket(file);
-  }
-
-  return {
-    ...params,
-    data: {
-      ...params.data,
-      attachments: file,
+    async updateConfiguration(
+      config: ConfigurationContextValue,
+    ): Promise<ConfigurationContextValue> {
+      const { data } = await base.update("configuration", {
+        id: 1,
+        data: { config },
+        previousData: { id: 1 },
+      });
+      return data.config as ConfigurationContextValue;
     },
   };
 };
 
-export {
-  getBaseDataProvider,
-  getBaseFilters,
-  getBaseSort,
-  processCompanyLogo,
-  processDealLogo,
-  processDealImages,
-  processUserAvatar,
-  processFormFile,
+/** Turns a `q` search into an OR of ilike filters PostgREST understands. */
+export const applyFullTextSearch =
+  (columns: string[]) =>
+  (params: GetListParams): GetListParams => {
+    if (!params.filter?.q) return params;
+    const { q, ...filter } = params.filter;
+    const searchColumn = (column: string) =>
+      column === "email" || column === "phone" ? `${column}_fts` : column;
+    return {
+      ...params,
+      filter: {
+        ...filter,
+        "@or": Object.fromEntries(
+          columns.map((column) => [`${searchColumn(column)}@ilike`, q]),
+        ),
+      },
+    };
+  };
+
+const processConfigLogo = async (logo: unknown): Promise<string> => {
+  if (typeof logo === "string") return logo;
+  const uploaded = await uploadIfNew(logo as Partial<RAFile> | undefined);
+  return uploaded?.src ?? "";
 };
-export const getDataProvider = getBaseDataProvider;
+
+const withUploadedAttachments = async <T extends { attachments?: RAFile[] }>(
+  data: T,
+): Promise<T> =>
+  data.attachments
+    ? { ...data, attachments: await uploadAll(data.attachments) }
+    : data;
+
+const lifecycleCallbacks: ResourceCallbacks[] = [
+  {
+    resource: "configuration",
+    beforeUpdate: async (params) => {
+      const config = params.data.config;
+      if (!config) return params;
+      return {
+        ...params,
+        data: {
+          ...params.data,
+          config: {
+            ...config,
+            lightModeLogo: await processConfigLogo(config.lightModeLogo),
+            darkModeLogo: await processConfigLogo(config.darkModeLogo),
+          },
+        },
+      };
+    },
+  },
+  {
+    resource: "contact_notes",
+    beforeSave: (data: ContactNote) => withUploadedAttachments(data),
+  },
+  {
+    resource: "deal_notes",
+    beforeSave: (data: DealNote) => withUploadedAttachments(data),
+  },
+  {
+    resource: "sales",
+    beforeGetList: async (params) =>
+      applyFullTextSearch(["first_name", "last_name"])(params),
+    beforeSave: async (data: Sale) =>
+      data.avatar ? { ...data, avatar: await uploadIfNew(data.avatar) } : data,
+  },
+  {
+    resource: "contacts",
+    beforeGetList: async (params) =>
+      applyFullTextSearch([
+        "first_name",
+        "last_name",
+        "company_name",
+        "title",
+        "email",
+        "phone",
+        "background",
+      ])(params),
+  },
+  {
+    resource: "contacts_summary",
+    beforeGetList: async (params) =>
+      applyFullTextSearch(["first_name", "last_name"])(params),
+  },
+  {
+    resource: "companies",
+    beforeGetList: async (params) =>
+      applyFullTextSearch([
+        "name",
+        "phone_number",
+        "website",
+        "zipcode",
+        "city",
+        "state_abbr",
+      ])(params),
+    beforeCreate: async (params) => ({
+      ...params,
+      data: {
+        created_at: new Date().toISOString(),
+        ...params.data,
+        logo: await uploadIfNew(params.data.logo),
+      },
+    }),
+    beforeUpdate: async (params) => ({
+      ...params,
+      data: { ...params.data, logo: await uploadIfNew(params.data.logo) },
+    }),
+  },
+  {
+    resource: "deals",
+    beforeGetList: async (params, dataProvider) =>
+      searchDealCategories(
+        applyFullTextSearch(["name", "description"])(params),
+        params.filter?.q,
+        dataProvider,
+      ),
+  },
+];
+
+export const getDataProvider = (): CrmDataProvider => {
+  if (import.meta.env.VITE_SUPABASE_URL === undefined) {
+    throw new Error("Please set the VITE_SUPABASE_URL environment variable");
+  }
+  if (import.meta.env.VITE_SB_PUBLISHABLE_KEY === undefined) {
+    throw new Error(
+      "Please set the VITE_SB_PUBLISHABLE_KEY environment variable",
+    );
+  }
+  return withLifecycleCallbacks(
+    getDataProviderWithCustomMethods(),
+    lifecycleCallbacks,
+  ) as CrmDataProvider;
+};
