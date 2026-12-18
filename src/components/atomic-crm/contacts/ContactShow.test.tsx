@@ -99,6 +99,11 @@ describe("ContactShow", () => {
       </StoryWrapper>,
     );
 
+    // Wait for the record to load: the form resets to it, which would
+    // otherwise wipe text typed before the fetch resolved.
+    await expect
+      .element(screen.getByLabelText(/first name/i))
+      .toHaveValue("Ada");
     await screen.getByLabelText(/first name/i).fill("Grace");
     await screen.getByRole("button", { name: /^save$/i }).click();
 
