@@ -8,23 +8,26 @@ import { ScrollRestoration } from "react-router";
 import { DataImportProvider } from "../dataImport/DataImportProvider";
 import { useConfigurationLoader } from "../root/useConfigurationLoader";
 import { AccessSync } from "../root/AccessSync";
+import { MfaGate } from "../mfa/MfaGate";
 import { MobileNavigation } from "./MobileNavigation";
 import { PullToRefresh } from "./PullToRefresh";
 
 export const MobileLayout = ({ children }: { children: ReactNode }) => {
   useConfigurationLoader();
   return (
-    <DataImportProvider>
-      <ScrollRestoration />
-      <AccessSync />
-      <PullToRefresh />
-      <ErrorBoundary FallbackComponent={Error}>
-        <Suspense fallback={<Skeleton className="h-12 w-12 rounded-full" />}>
-          {children}
-        </Suspense>
-      </ErrorBoundary>
-      <MobileNavigation />
-      <Notification mobileOffset={{ bottom: "72px" }} />
-    </DataImportProvider>
+    <MfaGate>
+      <DataImportProvider>
+        <ScrollRestoration />
+        <AccessSync />
+        <PullToRefresh />
+        <ErrorBoundary FallbackComponent={Error}>
+          <Suspense fallback={<Skeleton className="h-12 w-12 rounded-full" />}>
+            {children}
+          </Suspense>
+        </ErrorBoundary>
+        <MobileNavigation />
+        <Notification mobileOffset={{ bottom: "72px" }} />
+      </DataImportProvider>
+    </MfaGate>
   );
 };

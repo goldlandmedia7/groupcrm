@@ -160,6 +160,28 @@ export function UserAccessPage() {
       setStatusSavingUserId("");
     }
   };
+  const resetTwoStep = async (user: UserRow) => {
+    if (
+      !window.confirm(
+        "Remove this person's authenticator app and sign them out everywhere? They will set up a new one at their next sign-in.",
+      )
+    )
+      return;
+    setStatusSavingUserId(user.user_id);
+    setError("");
+    try {
+      await invokeAccess("reset_mfa", { user_id: user.user_id });
+      setNotice("Two-step login reset. The person has been signed out.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not reset two-step login.",
+      );
+    } finally {
+      setStatusSavingUserId("");
+    }
+  };
   useEffect(() => {
     void load();
   }, [load]);
@@ -330,6 +352,16 @@ export function UserAccessPage() {
                           <LoaderCircle className="mr-2 size-4 animate-spin" />
                         )}
                         {user.status === "active" ? "Suspend" : "Reactivate"}
+                      </Button>
+                    )}
+                    {user.user_id !== actorUserId && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={statusSavingUserId === user.user_id}
+                        onClick={() => void resetTwoStep(user)}
+                      >
+                        Reset 2-step
                       </Button>
                     )}
                     {user.user_id !== actorUserId &&

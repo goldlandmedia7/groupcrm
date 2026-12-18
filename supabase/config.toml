@@ -84,6 +84,15 @@ enable_signup = true
 # Development signing keys
 signing_keys_path = "./signing_keys.json"
 
+# Authenticator-app (TOTP) two-step login, required for admins by
+# crm_requires_mfa (migration 20261218170000_admin_mfa).
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [auth.oauth_server]
 enabled = true
 authorization_url_path = "/#/oauth/consent"
