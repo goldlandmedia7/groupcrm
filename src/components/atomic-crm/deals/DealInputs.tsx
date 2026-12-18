@@ -12,6 +12,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { AutocompleteCompanyInput } from "../companies/AutocompleteCompanyInput.tsx";
 import { AutocompleteContactInput } from "../contacts/AutocompleteContactInput.tsx";
+import { NON_NEGATIVE_AMOUNT } from "../misc/validation/raValidators";
 
 export const DealInputs = () => {
   const isMobile = useIsMobile();
@@ -78,8 +79,9 @@ const DealMiscInputs = () => {
       <NumberInput
         source="amount"
         defaultValue={0}
+        min={0}
         helperText={false}
-        validate={required()}
+        validate={NON_NEGATIVE_AMOUNT}
       />
       <DateInput
         validate={required()}

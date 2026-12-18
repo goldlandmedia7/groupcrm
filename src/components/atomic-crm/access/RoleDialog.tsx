@@ -6,6 +6,7 @@ import { invokeAccess, type AccessRole, type AccessTenant } from "./accessApi";
 import { Modal, ModalActions } from "./AccessModal";
 import { ModulePermissionRow } from "./ModulePermissionRow";
 import { applyGrantUpdates, groupByModule } from "./roleGrants";
+import { errorMessage } from "../misc/validation/formErrors";
 
 export function RoleDialog({
   role,
@@ -57,7 +58,7 @@ export function RoleDialog({
       await invokeAccess("save_role", payload);
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save role.");
+      setError(errorMessage(cause, "Could not save role."));
     } finally {
       setBusy(false);
     }

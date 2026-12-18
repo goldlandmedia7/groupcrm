@@ -20,6 +20,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { optionalUrl } from "../misc/validation/fields";
 import { useActiveTenant } from "@/hooks/useTenant";
 import { INITIAL_AUTHORITY_PORTALS } from "./portalData";
 import { AddPortalModal } from "./AddPortalModal";
@@ -35,7 +36,17 @@ export const PortalsPage = () => {
     try {
       const saved = localStorage.getItem("groupcrm-custom-portals");
       if (saved) {
-        return [...INITIAL_AUTHORITY_PORTALS, ...JSON.parse(saved)];
+        const parsed: unknown = JSON.parse(saved);
+        // Stored data is untrusted: keep only entries with a web link.
+        const custom = Array.isArray(parsed)
+          ? (parsed as AuthorityPortal[]).filter(
+              (portal) =>
+                typeof portal?.url === "string" &&
+                optionalUrl.safeParse(portal.url).success &&
+                portal.url !== "",
+            )
+          : [];
+        return [...INITIAL_AUTHORITY_PORTALS, ...custom];
       }
     } catch (_e) {
       void _e;

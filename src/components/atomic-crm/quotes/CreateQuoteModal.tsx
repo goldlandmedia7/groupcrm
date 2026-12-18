@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   X,
   Plus,
@@ -11,218 +11,218 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
-import type {
+import { useActiveTenant } from "@/hooks/useTenant";
+import type { Project, Quotation } from "../types";
+import { FieldError } from "../misc/validation/FieldError";
+import {
+  errorMessage,
+  fieldA11y,
+  focusFirstError,
+  validateForm,
+  type FieldErrors,
+} from "../misc/validation/formErrors";
+import { addDaysInput, todayInput } from "../misc/validation/fields";
+import { isSupabaseBackendAvailable } from "../meetings/livekitService";
+import { lastIssuerDetails } from "../invoices/financeApi";
+import {
+  DEFAULT_MILESTONES,
+  MAX_LINE_ITEMS,
+  QUOTE_UNITS,
+  VALIDITY_OPTIONS,
+  lineTotal,
+  quoteSchema,
+  quoteTotals,
+  type QuoteFormInput,
+} from "./quoteSchema";
+
+export type NewQuotation = Omit<
   Quotation,
-  QuoteLineItem,
-  QuotePaymentMilestone,
-  Project,
-} from "../types";
+  "id" | "created_at" | "updated_at" | "quote_number" | "operating_company"
+>;
 
 interface CreateQuoteModalProps {
   isOpen: boolean;
   onClose: () => void;
   projects: Project[];
-  onCreateQuote: (
-    quote: Omit<Quotation, "id" | "created_at" | "updated_at">,
-  ) => void;
+  /** Saves the quotation; rejects with a readable error when it fails. */
+  onCreateQuote: (quote: NewQuotation) => Promise<void>;
 }
 
-export const CreateQuoteModal = ({
-  isOpen,
+type LineDraft = QuoteFormInput["lineItems"][number];
+
+const FORM_ID = "create-quote";
+const VAT_RATE = 0.05;
+
+const formatAED = (value: number) =>
+  new Intl.NumberFormat("en-AE", {
+    style: "currency",
+    currency: "AED",
+    maximumFractionDigits: 2,
+  }).format(value);
+
+const fieldClass = (errors: FieldErrors, field: string, extra = "") =>
+  `w-full px-3 py-2 rounded-lg bg-background border text-foreground focus:outline-none focus:ring-1 focus:ring-primary ${errors[field] ? "border-destructive" : "border-border"} ${extra}`;
+
+let lineCounter = 0;
+const newLine = (): LineDraft => ({
+  id: `item-${Date.now()}-${lineCounter++}`,
+  description: "",
+  unit: "L.S.",
+  quantity: "1",
+  unit_price: "",
+});
+
+export const CreateQuoteModal = (props: CreateQuoteModalProps) =>
+  props.isOpen ? <QuoteForm {...props} /> : null;
+
+const QuoteForm = ({
   onClose,
   projects,
   onCreateQuote,
 }: CreateQuoteModalProps) => {
-  const [operatingCompany, setOperatingCompany] = useState<
-    "goldland" | "abbadi" | "casavera"
-  >("goldland");
-  const [clientName, setClientName] = useState("");
-  const [clientCompany, setClientCompany] = useState("");
-  const [clientPhone, setClientPhone] = useState("+971 ");
-  const [clientEmail, setClientEmail] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState<number | "none">(
-    "none",
-  );
-  const [validDays, setValidDays] = useState<number>(30);
-  const [notes, setNotes] = useState(
-    "Official governmental authority fees (DM/DCD/DEWA) billed at actuals. Subject to Dubai Courts jurisdiction and UAE commercial laws.",
+  const { handleBackdropClick } = useModalShortcuts({ isOpen: true, onClose });
+  const { tenant, tenants } = useActiveTenant();
+  const companies = useMemo(
+    () => tenants.filter((t) => t.tenant_id != null),
+    [tenants],
   );
 
-  const [lineItems, setLineItems] = useState<QuoteLineItem[]>([
-    {
-      id: "item-1",
-      description:
-        "Dubai Municipality (DM) and civil defense permitting package",
-      unit: "L.S.",
-      quantity: 1,
-      unit_price: 35000,
-      total: 35000,
-    },
-    {
-      id: "item-2",
-      description:
-        "Supply and installation of architectural decor framing and partitions",
-      unit: "SQM",
-      quantity: 150,
-      unit_price: 180,
-      total: 27000,
-    },
-  ]);
+  const [values, setValues] = useState<QuoteFormInput>({
+    tenantId: tenant?.tenant_id ?? companies[0]?.tenant_id ?? 1,
+    projectId: "",
+    validDays: 30,
+    clientName: "",
+    clientCompany: "",
+    clientPhone: "",
+    clientEmail: "",
+    trnNumber: "",
+    lineItems: [newLine()],
+    notes:
+      "Authority fees (DM / DCD / DEWA) are billed at actual cost. Prices in AED.",
+  });
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
-  const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
+  useEffect(() => {
+    if (!isSupabaseBackendAvailable()) return;
+    let cancelled = false;
+    lastIssuerDetails(Number(values.tenantId))
+      .then((details) => {
+        if (!cancelled)
+          setValues((current) => ({
+            ...current,
+            trnNumber: details.trn_number,
+          }));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [values.tenantId]);
 
-  if (!isOpen) return null;
-
-  const handleLineItemChange = (
-    index: number,
-    field: keyof QuoteLineItem,
-    value: any,
-  ) => {
-    setLineItems((prev) => {
-      const updated = [...prev];
-      const item = { ...updated[index], [field]: value };
-      if (field === "quantity" || field === "unit_price") {
-        const qty = Number(field === "quantity" ? value : item.quantity) || 0;
-        const price =
-          Number(field === "unit_price" ? value : item.unit_price) || 0;
-        item.total = Math.round(qty * price);
-      }
-      updated[index] = item;
-      return updated;
+  const clearError = (field: string) => {
+    if (!errors[field]) return;
+    setErrors((current) => {
+      const rest = { ...current };
+      delete rest[field];
+      return rest;
     });
   };
 
-  const addLineItem = () => {
-    setLineItems((prev) => [
-      ...prev,
-      {
-        id: `item-${Date.now()}`,
-        description: "",
-        unit: "L.S.",
-        quantity: 1,
-        unit_price: 10000,
-        total: 10000,
-      },
-    ]);
+  const update = (field: keyof QuoteFormInput, value: unknown) => {
+    setValues((current) => ({ ...current, [field]: value }));
+    clearError(field);
   };
 
-  const removeLineItem = (index: number) => {
-    if (lineItems.length <= 1) return;
-    setLineItems((prev) => prev.filter((_, i) => i !== index));
+  const bind = (field: keyof QuoteFormInput) => ({
+    value: String(values[field] ?? ""),
+    onChange: (
+      event: React.ChangeEvent<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >,
+    ) => update(field, event.target.value),
+    ...fieldA11y(FORM_ID, field, errors),
+  });
+
+  const updateLine = (index: number, field: keyof LineDraft, value: string) => {
+    setValues((current) => ({
+      ...current,
+      lineItems: current.lineItems.map((line, i) =>
+        i === index ? { ...line, [field]: value } : line,
+      ),
+    }));
+    clearError(`lineItems.${index}.${field}`);
+    clearError("lineItems");
   };
 
-  // Calculations
-  const subtotal = lineItems.reduce((acc, item) => acc + (item.total || 0), 0);
-  const vatRate = 0.05;
-  const vatAmount = Math.round(subtotal * vatRate);
-  const totalAmount = subtotal + vatAmount;
+  const addLine = () =>
+    setValues((current) => ({
+      ...current,
+      lineItems: [...current.lineItems, newLine()],
+    }));
 
-  // Staged payment milestones
-  const milestones: QuotePaymentMilestone[] = [
-    {
-      id: "ms-1",
-      percentage: 10,
-      description: "Advance Payment upon Contract Signing & Mobilization",
-      amount: Math.round(totalAmount * 0.1),
-    },
-    {
-      id: "ms-2",
-      percentage: 30,
-      description: "Upon Authority (DM/DEWA/DDA) Approvals & 1st Fix",
-      amount: Math.round(totalAmount * 0.3),
-    },
-    {
-      id: "ms-3",
-      percentage: 30,
-      description: "Upon Workshop Joinery & Finishes Delivery to Site",
-      amount: Math.round(totalAmount * 0.3),
-    },
-    {
-      id: "ms-4",
-      percentage: 30,
-      description: "Upon Final Inspection Passed & Occupancy Handover (COC)",
-      amount: Math.round(totalAmount * 0.3),
-    },
-  ];
+  const removeLine = (index: number) =>
+    setValues((current) => ({
+      ...current,
+      lineItems: current.lineItems.filter((_, i) => i !== index),
+    }));
 
-  const getCompanyDetails = (comp: "goldland" | "abbadi" | "casavera") => {
-    switch (comp) {
-      case "goldland":
-        return {
-          name: "Goldland Contracting LLC",
-          prefix: "GL",
-          trn: "100234567800003",
-          tenant_id: 1,
-        };
-      case "abbadi":
-        return {
-          name: "Abbadi Tech Technical Services LLC",
-          prefix: "AT",
-          trn: "100876543200003",
-          tenant_id: 2,
-        };
-      case "casavera":
-        return {
-          name: "Casavera Interiors LLC",
-          prefix: "CV",
-          trn: "100543219800003",
-          tenant_id: 3,
-        };
-    }
-  };
+  const tenantProjects = projects.filter(
+    (p) => Number(p.tenant_id) === Number(values.tenantId),
+  );
+  const totals = quoteTotals(values.lineItems, VAT_RATE);
 
-  const compDetails = getCompanyDetails(operatingCompany);
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientName.trim()) return;
-
-    const todayStr = new Date().toISOString().split("T")[0];
-    const validUntilDate = new Date(Date.now() + validDays * 86400000)
-      .toISOString()
-      .split("T")[0];
-    const quoteNumber = `${compDetails.prefix}-QT-2026-${Math.floor(100 + Math.random() * 900)}`;
-
-    const linkedProj =
-      selectedProjectId !== "none"
-        ? projects.find((p) => Number(p.id) === selectedProjectId)
-        : undefined;
-
-    onCreateQuote({
-      quote_number: quoteNumber,
-      tenant_id: compDetails.tenant_id,
-      operating_company: operatingCompany,
-      company_name: compDetails.name,
-      trn_number: compDetails.trn,
-      client_name: clientName.trim(),
-      client_company: clientCompany.trim() || clientName.trim(),
-      client_phone: clientPhone.trim() || undefined,
-      client_email: clientEmail.trim() || undefined,
-      project_id: linkedProj?.id,
-      project_name: linkedProj?.name,
-      issue_date: todayStr,
-      valid_until: validUntilDate,
-      currency: "AED",
-      status: "draft",
-      line_items: lineItems,
-      subtotal,
-      vat_rate: vatRate,
-      vat_amount: vatAmount,
-      total_amount: totalAmount,
-      payment_milestones: milestones,
-      notes: notes.trim(),
-      creator_name: "Navas (Managing Director)",
-    });
-
-    onClose();
-  };
-
-  const formatAED = (value: number) => {
-    return new Intl.NumberFormat("en-AE", {
-      style: "currency",
-      currency: "AED",
-      maximumFractionDigits: 0,
-    }).format(value);
+    if (saving) return;
+    const result = validateForm(quoteSchema, values);
+    setErrors(result.errors);
+    setSaveError("");
+    if (!result.success) {
+      focusFirstError(FORM_ID, result.errors);
+      return;
+    }
+    const data = result.data;
+    const project = tenantProjects.find((p) => String(p.id) === data.projectId);
+    const lineItems = data.lineItems.map((line) => ({
+      ...line,
+      total: lineTotal(line.quantity, line.unit_price),
+    }));
+    const company = companies.find((c) => c.tenant_id === data.tenantId);
+    setSaving(true);
+    try {
+      await onCreateQuote({
+        tenant_id: data.tenantId,
+        company_name: company?.legal_name ?? "",
+        trn_number: data.trnNumber,
+        client_name: data.clientName,
+        client_company: data.clientCompany || data.clientName,
+        client_phone: data.clientPhone || undefined,
+        client_email: data.clientEmail || undefined,
+        project_id: project?.id,
+        project_name: project?.name,
+        issue_date: todayInput(),
+        valid_until: addDaysInput(data.validDays),
+        currency: "AED",
+        status: "draft",
+        line_items: lineItems,
+        subtotal: totals.subtotal,
+        vat_rate: VAT_RATE,
+        vat_amount: totals.vat,
+        total_amount: totals.total,
+        payment_milestones: DEFAULT_MILESTONES.map((m) => ({
+          ...m,
+          amount: Math.round(totals.total * m.percentage) / 100,
+        })),
+        notes: data.notes,
+      });
+      onClose();
+    } catch (cause) {
+      setSaveError(errorMessage(cause, "Could not create the quotation."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -230,172 +230,220 @@ export const CreateQuoteModal = ({
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-150"
     >
-      <div className="w-full max-w-4xl bg-card rounded-2xl border border-border shadow-2xl p-6 space-y-6 my-8 animate-in zoom-in-95 duration-150">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${FORM_ID}-title`}
+        className="w-full max-w-4xl bg-card rounded-2xl border border-border shadow-2xl p-6 space-y-6 my-8 animate-in zoom-in-95 duration-150"
+      >
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <div className="space-y-0.5">
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+            <h2
+              id={`${FORM_ID}-title`}
+              className="text-lg font-bold text-foreground flex items-center gap-2"
+            >
               <Calculator className="w-5 h-5 text-primary" />
-              Interactive UAE Quotation & BOQ Generator
+              New quotation
             </h2>
             <p className="text-xs text-muted-foreground">
-              Official commercial proposal with 5% UAE VAT and staged payment
-              terms in AED.
+              Totals include 5% VAT. The quotation number is assigned when you
+              save.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground bg-muted border border-border rounded">
-              ESC
-            </kbd>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-              title="Close (Esc)"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 text-xs">
-          {/* Company & Project Row */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-muted/20 border border-border/60">
+        <form
+          id={FORM_ID}
+          noValidate
+          onSubmit={handleSubmit}
+          className="space-y-5 text-xs"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 rounded-xl bg-muted/20 border border-border/60">
             <div className="space-y-1">
-              <label className="font-semibold text-muted-foreground flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5" /> Issuing UAE Entity *
+              <label
+                htmlFor={`${FORM_ID}-tenantId`}
+                className="font-semibold text-muted-foreground flex items-center gap-1"
+              >
+                <Building2 className="w-3.5 h-3.5" /> Issuing company *
               </label>
               <select
-                value={operatingCompany}
-                onChange={(e) => setOperatingCompany(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-lg bg-background border border-border text-foreground font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
+                {...bind("tenantId")}
+                onChange={(e) => {
+                  update("tenantId", Number(e.target.value));
+                  update("projectId", "");
+                }}
+                className={fieldClass(errors, "tenantId", "font-semibold")}
               >
-                <option value="goldland">
-                  Goldland Contracting LLC (Approvals & Fit-out)
-                </option>
-                <option value="abbadi">
-                  Abbadi Tech Technical Services (MEP & DEWA)
-                </option>
-                <option value="casavera">
-                  Casavera Interiors LLC (Turnkey Luxury Interiors)
-                </option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.tenant_id ?? ""}>
+                    {company.legal_name || company.name}
+                  </option>
+                ))}
               </select>
-              <span className="text-[10px] text-muted-foreground block font-mono">
-                TRN: {compDetails.trn}
-              </span>
+              <FieldError formId={FORM_ID} field="tenantId" errors={errors} />
             </div>
-
             <div className="space-y-1">
-              <label className="font-semibold text-muted-foreground flex items-center gap-1">
-                <FileText className="w-3.5 h-3.5" /> Attach to Active Project
+              <label
+                htmlFor={`${FORM_ID}-trnNumber`}
+                className="font-semibold text-muted-foreground"
+              >
+                Company TRN
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={20}
+                placeholder="15 digits"
+                {...bind("trnNumber")}
+                className={fieldClass(errors, "trnNumber", "font-mono")}
+              />
+              <FieldError formId={FORM_ID} field="trnNumber" errors={errors} />
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor={`${FORM_ID}-projectId`}
+                className="font-semibold text-muted-foreground flex items-center gap-1"
+              >
+                <FileText className="w-3.5 h-3.5" /> Project
               </label>
               <select
-                value={selectedProjectId}
-                onChange={(e) =>
-                  setSelectedProjectId(
-                    e.target.value === "none" ? "none" : Number(e.target.value),
-                  )
-                }
-                className="w-full px-3 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...bind("projectId")}
+                className={fieldClass(errors, "projectId")}
               >
-                <option value="none">-- Standalone New Quotation --</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={Number(p.id)}>
-                    {p.reference_no} · {p.name.slice(0, 30)}...
+                <option value="">No project</option>
+                {tenantProjects.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.reference_no ? `${p.reference_no} · ` : ""}
+                    {p.name}
                   </option>
                 ))}
               </select>
             </div>
-
             <div className="space-y-1">
-              <label className="font-semibold text-muted-foreground flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" /> Validity Period
+              <label
+                htmlFor={`${FORM_ID}-validDays`}
+                className="font-semibold text-muted-foreground flex items-center gap-1"
+              >
+                <Calendar className="w-3.5 h-3.5" /> Valid for
               </label>
               <select
-                value={validDays}
-                onChange={(e) => setValidDays(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...bind("validDays")}
+                className={fieldClass(errors, "validDays")}
               >
-                <option value={15}>15 Calendar Days</option>
-                <option value={30}>30 Calendar Days (Standard UAE)</option>
-                <option value={60}>60 Calendar Days</option>
+                {VALIDITY_OPTIONS.map((days) => (
+                  <option key={days} value={days}>
+                    {days} days
+                  </option>
+                ))}
               </select>
+              <FieldError formId={FORM_ID} field="validDays" errors={errors} />
             </div>
           </div>
 
-          {/* Client Details Row */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="space-y-1">
-              <label className="font-semibold text-muted-foreground flex items-center gap-1">
-                <User className="w-3.5 h-3.5" /> Client Contact Name *
+              <label
+                htmlFor={`${FORM_ID}-clientName`}
+                className="font-semibold text-muted-foreground flex items-center gap-1"
+              >
+                <User className="w-3.5 h-3.5" /> Client contact name *
               </label>
               <input
                 type="text"
-                required
-                placeholder="e.g., Eng. Tariq Al-Falasi"
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                maxLength={200}
+                placeholder="e.g. Eng. Tariq Al-Falasi"
+                {...bind("clientName")}
+                className={fieldClass(errors, "clientName")}
+              />
+              <FieldError formId={FORM_ID} field="clientName" errors={errors} />
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor={`${FORM_ID}-clientCompany`}
+                className="font-semibold text-muted-foreground"
+              >
+                Client organisation
+              </label>
+              <input
+                type="text"
+                maxLength={200}
+                placeholder="e.g. Al Falasi Properties LLC"
+                {...bind("clientCompany")}
+                className={fieldClass(errors, "clientCompany")}
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="clientCompany"
+                errors={errors}
               />
             </div>
-
             <div className="space-y-1">
-              <label className="font-semibold text-muted-foreground">
-                Client Organization
+              <label
+                htmlFor={`${FORM_ID}-clientPhone`}
+                className="font-semibold text-muted-foreground"
+              >
+                WhatsApp / phone
               </label>
               <input
-                type="text"
-                placeholder="e.g., Al Falasi Properties LLC"
-                value={clientCompany}
-                onChange={(e) => setClientCompany(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-muted-foreground">
-                Client WhatsApp / Phone *
-              </label>
-              <input
-                type="text"
-                required
+                type="tel"
+                inputMode="tel"
                 placeholder="+971 50 123 4567"
-                value={clientPhone}
-                onChange={(e) => setClientPhone(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-background border border-border text-foreground font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+                {...bind("clientPhone")}
+                className={fieldClass(errors, "clientPhone", "font-mono")}
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="clientPhone"
+                errors={errors}
               />
             </div>
-
             <div className="space-y-1">
-              <label className="font-semibold text-muted-foreground">
-                Client Email
+              <label
+                htmlFor={`${FORM_ID}-clientEmail`}
+                className="font-semibold text-muted-foreground"
+              >
+                Client email
               </label>
               <input
                 type="email"
                 placeholder="client@company.ae"
-                value={clientEmail}
-                onChange={(e) => setClientEmail(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                {...bind("clientEmail")}
+                className={fieldClass(errors, "clientEmail")}
+              />
+              <FieldError
+                formId={FORM_ID}
+                field="clientEmail"
+                errors={errors}
               />
             </div>
           </div>
 
-          {/* Line Items Table Builder */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-bold text-foreground text-sm">
-                Quotation Line Items (BOQ Schedule)
+                Line items
               </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={addLineItem}
+                onClick={addLine}
+                disabled={values.lineItems.length >= MAX_LINE_ITEMS}
                 className="h-7 text-xs flex items-center gap-1 text-primary"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Item
+                Add item
               </Button>
             </div>
+            <FieldError formId={FORM_ID} field="lineItems" errors={errors} />
 
             <div className="border border-border rounded-xl overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-xs">
@@ -403,97 +451,135 @@ export const CreateQuoteModal = ({
                   <tr>
                     <th className="py-2.5 px-3 font-semibold">#</th>
                     <th className="py-2.5 px-3 font-semibold w-1/2">
-                      Scope Description
+                      Description
                     </th>
                     <th className="py-2.5 px-2 font-semibold">Unit</th>
-                    <th className="py-2.5 px-2 font-semibold w-16">Qty</th>
+                    <th className="py-2.5 px-2 font-semibold w-20">Qty</th>
                     <th className="py-2.5 px-3 font-semibold text-right">
-                      Unit Rate (AED)
+                      Rate (AED)
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-right">
                       Total (AED)
                     </th>
-                    <th className="py-2.5 px-2 text-center w-10"></th>
+                    <th className="py-2.5 px-2 text-center w-10">
+                      <span className="sr-only">Remove</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {lineItems.map((item, idx) => (
-                    <tr key={item.id} className="hover:bg-muted/20">
+                  {values.lineItems.map((item, idx) => (
+                    <tr key={item.id} className="align-top hover:bg-muted/20">
                       <td className="py-2 px-3 font-mono text-muted-foreground">
                         {idx + 1}
                       </td>
                       <td className="py-2 px-3">
                         <input
                           type="text"
-                          required
-                          placeholder="Scope of works description..."
+                          maxLength={500}
+                          aria-label={`Item ${idx + 1} description`}
+                          placeholder="Scope of works"
                           value={item.description}
                           onChange={(e) =>
-                            handleLineItemChange(
-                              idx,
-                              "description",
-                              e.target.value,
-                            )
+                            updateLine(idx, "description", e.target.value)
                           }
-                          className="w-full px-2 py-1 rounded bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                          {...fieldA11y(
+                            FORM_ID,
+                            `lineItems.${idx}.description`,
+                            errors,
+                          )}
+                          className={fieldClass(
+                            errors,
+                            `lineItems.${idx}.description`,
+                            "px-2 py-1",
+                          )}
+                        />
+                        <FieldError
+                          formId={FORM_ID}
+                          field={`lineItems.${idx}.description`}
+                          errors={errors}
                         />
                       </td>
                       <td className="py-2 px-2">
                         <select
+                          aria-label={`Item ${idx + 1} unit`}
                           value={item.unit}
                           onChange={(e) =>
-                            handleLineItemChange(idx, "unit", e.target.value)
+                            updateLine(idx, "unit", e.target.value)
                           }
-                          className="w-full px-1.5 py-1 rounded bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary font-mono"
+                          className="w-full px-1.5 py-1 rounded bg-background border border-border text-foreground font-mono"
                         >
-                          <option value="L.S.">L.S.</option>
-                          <option value="SQM">SQM</option>
-                          <option value="NO">NO</option>
-                          <option value="RMT">RMT</option>
-                          <option value="LOT">LOT</option>
-                          <option value="HOURS">HRS</option>
+                          {QUOTE_UNITS.map((unit) => (
+                            <option key={unit} value={unit}>
+                              {unit}
+                            </option>
+                          ))}
                         </select>
                       </td>
                       <td className="py-2 px-2">
                         <input
                           type="number"
-                          min={1}
-                          required
-                          value={item.quantity}
+                          inputMode="decimal"
+                          min={0.01}
+                          step="any"
+                          aria-label={`Item ${idx + 1} quantity`}
+                          value={String(item.quantity)}
                           onChange={(e) =>
-                            handleLineItemChange(
-                              idx,
-                              "quantity",
-                              Number(e.target.value),
-                            )
+                            updateLine(idx, "quantity", e.target.value)
                           }
-                          className="w-full px-2 py-1 rounded bg-background border border-border text-foreground font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+                          {...fieldA11y(
+                            FORM_ID,
+                            `lineItems.${idx}.quantity`,
+                            errors,
+                          )}
+                          className={fieldClass(
+                            errors,
+                            `lineItems.${idx}.quantity`,
+                            "px-2 py-1 font-mono",
+                          )}
+                        />
+                        <FieldError
+                          formId={FORM_ID}
+                          field={`lineItems.${idx}.quantity`}
+                          errors={errors}
                         />
                       </td>
                       <td className="py-2 px-3 text-right">
                         <input
                           type="number"
+                          inputMode="decimal"
                           min={0}
-                          required
-                          value={item.unit_price}
+                          step="0.01"
+                          aria-label={`Item ${idx + 1} rate`}
+                          value={String(item.unit_price)}
                           onChange={(e) =>
-                            handleLineItemChange(
-                              idx,
-                              "unit_price",
-                              Number(e.target.value),
-                            )
+                            updateLine(idx, "unit_price", e.target.value)
                           }
-                          className="w-full px-2 py-1 rounded bg-background border border-border text-foreground font-mono text-right focus:outline-none focus:ring-1 focus:ring-primary"
+                          {...fieldA11y(
+                            FORM_ID,
+                            `lineItems.${idx}.unit_price`,
+                            errors,
+                          )}
+                          className={fieldClass(
+                            errors,
+                            `lineItems.${idx}.unit_price`,
+                            "px-2 py-1 font-mono text-right",
+                          )}
+                        />
+                        <FieldError
+                          formId={FORM_ID}
+                          field={`lineItems.${idx}.unit_price`}
+                          errors={errors}
                         />
                       </td>
                       <td className="py-2 px-3 text-right font-mono font-bold text-foreground">
-                        {formatAED(item.total)}
+                        {formatAED(lineTotal(item.quantity, item.unit_price))}
                       </td>
                       <td className="py-2 px-2 text-center">
                         <button
                           type="button"
-                          onClick={() => removeLineItem(idx)}
-                          disabled={lineItems.length <= 1}
+                          onClick={() => removeLine(idx)}
+                          disabled={values.lineItems.length <= 1}
+                          aria-label={`Remove item ${idx + 1}`}
                           className="p-1 rounded text-muted-foreground hover:text-red-400 disabled:opacity-30"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -506,72 +592,83 @@ export const CreateQuoteModal = ({
             </div>
           </div>
 
-          {/* Totals & Milestones Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Payment Schedule breakdown */}
             <div className="p-3.5 rounded-xl bg-muted/20 border border-border/60 space-y-2">
               <span className="font-bold text-foreground block">
-                Proposed UAE Milestone Payment Schedule
+                Payment schedule
               </span>
               <div className="space-y-1.5">
-                {milestones.map((ms, i) => (
+                {DEFAULT_MILESTONES.map((ms) => (
                   <div
-                    key={i}
+                    key={ms.id}
                     className="flex items-center justify-between text-[11px] text-muted-foreground py-0.5 border-b border-border/40 last:border-0"
                   >
                     <span className="truncate pr-2">
                       <strong>{ms.percentage}%</strong> {ms.description}
                     </span>
                     <strong className="font-mono text-foreground shrink-0">
-                      {formatAED(ms.amount)}
+                      {formatAED(
+                        Math.round(totals.total * ms.percentage) / 100,
+                      )}
                     </strong>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Financial Summary Card */}
             <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-2 text-right">
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Subtotal (Net of Tax):</span>
+                <span>Subtotal</span>
                 <span className="font-mono font-bold text-foreground">
-                  {formatAED(subtotal)}
+                  {formatAED(totals.subtotal)}
                 </span>
               </div>
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>UAE Federal VAT (5%):</span>
-                <span className="font-mono font-bold text-amber-500">
-                  {formatAED(vatAmount)}
+                <span>VAT (5%)</span>
+                <span className="font-mono font-bold text-amber-600">
+                  {formatAED(totals.vat)}
                 </span>
               </div>
               <div className="flex justify-between text-base font-extrabold text-foreground pt-2 border-t border-border">
-                <span>Grand Total (AED):</span>
+                <span>Total (AED)</span>
                 <span className="text-primary font-black">
-                  {formatAED(totalAmount)}
+                  {formatAED(totals.total)}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Notes & Terms */}
           <div className="space-y-1">
-            <label className="font-semibold text-muted-foreground">
-              Proposal Terms & Conditions
+            <label
+              htmlFor={`${FORM_ID}-notes`}
+              className="font-semibold text-muted-foreground"
+            >
+              Terms and conditions
             </label>
             <textarea
               rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              maxLength={2000}
+              {...bind("notes")}
+              className={fieldClass(errors, "notes")}
             />
+            <FieldError formId={FORM_ID} field="notes" errors={errors} />
           </div>
+
+          {saveError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive"
+            >
+              {saveError}
+            </p>
+          )}
 
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" size="sm">
-              Generate Quotation & BOQ
+            <Button type="submit" size="sm" disabled={saving}>
+              {saving ? "Saving…" : "Create quotation"}
             </Button>
           </div>
         </form>

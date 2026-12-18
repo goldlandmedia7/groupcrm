@@ -47,24 +47,19 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
 
     const updatedLogs = [newEntry, ...logs];
 
-    try {
-      await update(
-        "projects",
-        {
-          id: project.id,
-          data: {
-            ...project,
-            daily_logs: updatedLogs,
-          },
-          previousData: project,
-        },
-        { mutationMode: "optimistic" },
-      );
-      notify("Site Daily Log entry recorded", { type: "success" });
-      onRefresh();
-    } catch {
-      notify("Failed to save daily log", { type: "error" });
-    }
+    // Pessimistic + returnPromise: a refused save rejects, and the modal
+    // shows the reason instead of closing as if it had worked.
+    await update(
+      "projects",
+      {
+        id: project.id,
+        data: { daily_logs: updatedLogs },
+        previousData: project,
+      },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify("Daily log saved", { type: "success" });
+    onRefresh();
   };
 
   const filteredLogs = logs.filter((log) => {

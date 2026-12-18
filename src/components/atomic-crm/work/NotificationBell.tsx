@@ -7,7 +7,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -140,7 +139,14 @@ function LiveNotificationBell({ userId }: { userId: string }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 max-w-[92vw]">
         <div className="flex items-center justify-between px-2 py-1.5">
-          <DropdownMenuLabel className="p-0">Notifications</DropdownMenuLabel>
+          {/* Plain heading: Base UI group labels must sit inside a Menu.Group. */}
+          <p
+            role="heading"
+            aria-level={2}
+            className="text-xs font-medium text-muted-foreground"
+          >
+            Notifications
+          </p>
           {unread.length > 0 && (
             <button
               type="button"

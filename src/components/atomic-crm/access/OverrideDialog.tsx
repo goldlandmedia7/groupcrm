@@ -5,6 +5,7 @@ import { userAccessOverrideSchema } from "./accessSchemas";
 import { invokeAccess, type AccessTenant, type UserRow } from "./accessApi";
 import { SCOPE_LABELS, scopeOptionsFor, type DataScope } from "./scopes";
 import { Modal, ModalActions } from "./AccessModal";
+import { errorMessage } from "../misc/validation/formErrors";
 
 export function OverrideDialog({
   user,
@@ -58,11 +59,7 @@ export function OverrideDialog({
       await invokeAccess("save_override", payload);
       onSaved();
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not save the permission exception.",
-      );
+      setError(errorMessage(cause, "Could not save the permission exception."));
     } finally {
       setBusy(false);
     }
