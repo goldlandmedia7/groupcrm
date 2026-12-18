@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page } from "vitest/browser";
 
 import { StoryWrapper } from "@/test/StoryWrapper";
 import type { Conversation } from "../types";
 import type * as ChatApiModule from "./chatApi";
+import type * as LivekitServiceModule from "../meetings/livekitService";
+
+const { markConversationRead } = vi.hoisted(() => ({
+  markConversationRead: vi.fn(async () => undefined),
+}));
 
 vi.mock("./useChatNotifications", () => ({
   useChatNotifications: () => new Map<number, number>(),
@@ -12,7 +17,11 @@ vi.mock("./useChatNotifications", () => ({
 vi.mock("./chatApi", async (importOriginal) => ({
   ...(await importOriginal<typeof ChatApiModule>()),
   fetchConversationParticipants: async () => [],
-  markConversationRead: async () => undefined,
+  markConversationRead,
+}));
+vi.mock("../meetings/livekitService", async (importOriginal) => ({
+  ...(await importOriginal<typeof LivekitServiceModule>()),
+  isSupabaseBackendAvailable: () => true,
 }));
 
 import { MessengerPage } from "./MessengerPage";
@@ -60,5 +69,59 @@ describe("MessengerPage on a phone", () => {
       .element(screen.getByRole("button", { name: "Back to conversations" }))
       .toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
+  });
+});
+
+describe("MessengerPage read receipts", () => {
+  const AUTH_USER_ID = "4d8f6a52-2b1e-4c4b-9a43-0e7f2b6c1d90";
+
+  beforeEach(() => {
+    markConversationRead.mockClear();
+  });
+
+  it("marks only a conversation the user belongs to as read, never the default id", async () => {
+    // Arrange: no ?c= in the URL, so the page starts on conversation 1, which
+    // the user is not a member of (only conversation 7 is listed for them).
+    const screen = await render(
+      <StoryWrapper
+        authProvider={{
+          getIdentity: async () => ({ id: AUTH_USER_ID, fullName: "QA User" }),
+        }}
+        data={{ conversations: [conversation], messages: [], projects: [] }}
+      >
+        <MessengerPage />
+      </StoryWrapper>,
+    );
+
+    // Act: the page falls back to the user's own conversation.
+    await expect
+      .element(screen.getByRole("button", { name: "Members" }))
+      .toBeVisible();
+
+    // Assert
+    await vi.waitFor(() =>
+      expect(markConversationRead).toHaveBeenCalledWith(7, AUTH_USER_ID),
+    );
+    expect(markConversationRead).not.toHaveBeenCalledWith(1, AUTH_USER_ID);
+  });
+
+  it("marks nothing read when the user belongs to no conversation", async () => {
+    // Arrange / Act
+    await render(
+      <StoryWrapper
+        authProvider={{
+          getIdentity: async () => ({ id: AUTH_USER_ID, fullName: "QA User" }),
+        }}
+        data={{ conversations: [], messages: [], projects: [] }}
+      >
+        <MessengerPage />
+      </StoryWrapper>,
+    );
+    await expect
+      .element(page.getByText(/channels/i).first())
+      .toBeInTheDocument();
+
+    // Assert
+    expect(markConversationRead).not.toHaveBeenCalled();
   });
 });
