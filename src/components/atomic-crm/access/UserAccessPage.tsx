@@ -27,6 +27,10 @@ import { AssignmentDialog } from "./AssignmentDialog";
 import { OverrideDialog } from "./OverrideDialog";
 import { OrganisationTab } from "./OrganisationTab";
 import { OffboardDialog } from "./OffboardDialog";
+import { RoleAccessSummary } from "./RoleAccessSummary";
+import { displayName, grantsAdminPowers } from "./roleSummary";
+import { SetupLinkDialog } from "./SetupLinkDialog";
+import { UserAccessPanel } from "./UserAccessPanel";
 import { RequestsTab } from "./RequestsTab";
 import { ReviewsTab } from "./ReviewsTab";
 import { MembershipChip } from "./MembershipChip";
@@ -67,6 +71,9 @@ export function UserAccessPage() {
   const [assignmentUser, setAssignmentUser] = useState<UserRow | null>(null);
   const [overrideUser, setOverrideUser] = useState<UserRow | null>(null);
   const [offboardUser, setOffboardUser] = useState<UserRow | null>(null);
+  const [accessUser, setAccessUser] = useState<UserRow | null>(null);
+  const [setupLinkUser, setSetupLinkUser] = useState<UserRow | null>(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [operatingCompanies, setOperatingCompanies] =
     useState<AccessTenant[]>(tenants);
   const [defaultTenantId, setDefaultTenantId] = useState(1);
@@ -85,6 +92,7 @@ export function UserAccessPage() {
       tenants: AccessTenant[];
       default_tenant_id: number | null;
       can_manage_roles: boolean;
+      is_super_admin?: boolean;
     }>("context")
       .then((context) => {
         setActorUserId(context.actor_user_id);
@@ -92,6 +100,7 @@ export function UserAccessPage() {
         if (context.default_tenant_id)
           setDefaultTenantId(context.default_tenant_id);
         setCanManageRoles(context.can_manage_roles);
+        setIsSuperAdmin(context.is_super_admin === true);
       })
       .catch((cause) =>
         setError(
@@ -160,6 +169,30 @@ export function UserAccessPage() {
       setStatusSavingUserId("");
     }
   };
+  // Admins can only be managed by a Super Admin (the server enforces it too).
+  const isAdminUser = (user: UserRow) =>
+    user.administrator ||
+    user.memberships.some((membership) =>
+      grantsAdminPowers(
+        roles.find((role) => role.id === membership.access_role_id)
+          ?.permissions ?? [],
+      ),
+    );
+  const lockedFor = (user: UserRow) => !isSuperAdmin && isAdminUser(user);
+  const resendSetup = async (user: UserRow) => {
+    setStatusSavingUserId(user.user_id);
+    setError("");
+    try {
+      await invokeAccess("resend_setup", { user_id: user.user_id });
+      setNotice(`Setup email sent to ${user.email}.`);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Could not send the email.",
+      );
+    } finally {
+      setStatusSavingUserId("");
+    }
+  };
   const resetTwoStep = async (user: UserRow) => {
     if (
       !window.confirm(
@@ -223,7 +256,7 @@ export function UserAccessPage() {
               setShowInvite(true);
             }}
           >
-            <Plus className="mr-2 size-4" /> Invite user
+            <Plus className="mr-2 size-4" /> Add user
           </Button>
         )}
       </header>
@@ -292,7 +325,7 @@ export function UserAccessPage() {
                 >
                   <div className="min-w-0">
                     <h2 className="truncate font-medium">
-                      {user.first_name} {user.last_name}
+                      {displayName(user)}
                     </h2>
                     <p className="truncate text-sm text-muted-foreground">
                       {user.email}
@@ -313,22 +346,61 @@ export function UserAccessPage() {
                       <span className="rounded-full border px-2.5 py-1 text-xs capitalize">
                         {user.status}
                       </span>
+                      {!user.last_sign_in_at && (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                          Never signed in
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>button]:h-10 sm:[&>button]:h-8">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="col-span-2 sm:col-auto"
+                      onClick={() => setAccessUser(user)}
+                    >
+                      View access
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={lockedFor(user)}
+                      title={
+                        lockedFor(user)
+                          ? "Only a Super Admin can manage an administrator"
+                          : undefined
+                      }
                       onClick={() => setAssignmentUser(user)}
                     >
                       Manage access
                     </Button>
+                    {!user.last_sign_in_at &&
+                      user.status === "active" &&
+                      !lockedFor(user) && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={statusSavingUserId === user.user_id}
+                            onClick={() => void resendSetup(user)}
+                          >
+                            Resend email
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setSetupLinkUser(user)}
+                          >
+                            Setup link
+                          </Button>
+                        </>
+                      )}
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={
                         user.user_id === actorUserId ||
+                        lockedFor(user) ||
                         user.administrator ||
                         user.memberships.some(
                           (membership) =>
@@ -339,7 +411,7 @@ export function UserAccessPage() {
                     >
                       Exception
                     </Button>
-                    {user.user_id !== actorUserId && (
+                    {user.user_id !== actorUserId && !lockedFor(user) && (
                       <Button
                         size="sm"
                         variant={
@@ -354,7 +426,7 @@ export function UserAccessPage() {
                         {user.status === "active" ? "Suspend" : "Reactivate"}
                       </Button>
                     )}
-                    {user.user_id !== actorUserId && (
+                    {user.user_id !== actorUserId && !lockedFor(user) && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -365,6 +437,7 @@ export function UserAccessPage() {
                       </Button>
                     )}
                     {user.user_id !== actorUserId &&
+                      !lockedFor(user) &&
                       user.status !== "deactivated" && (
                         <Button
                           size="sm"
@@ -382,7 +455,7 @@ export function UserAccessPage() {
           ) : (
             <Empty
               title="No users found"
-              text="Invite a team member or change the search."
+              text="Add a team member or change the search."
             />
           )}
         </section>
@@ -439,14 +512,12 @@ export function UserAccessPage() {
                           )?.name}
                     </span>
                   </div>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    {
-                      role.permissions.filter(
-                        (permission) => permission.allowed,
-                      ).length
-                    }{" "}
-                    permissions granted
-                  </p>
+                  <div className="mt-3">
+                    <RoleAccessSummary
+                      grants={role.permissions}
+                      title="People with this role can"
+                    />
+                  </div>
                   <Button
                     className="mt-3"
                     size="sm"
@@ -541,6 +612,7 @@ export function UserAccessPage() {
           roles={roles}
           tenants={operatingCompanies}
           defaultTenantId={defaultTenantId}
+          isSuperAdmin={isSuperAdmin}
           onClose={() => setShowInvite(false)}
           onSaved={(message) => {
             setShowInvite(false);
@@ -567,6 +639,7 @@ export function UserAccessPage() {
           user={assignmentUser}
           roles={roles.length ? roles : []}
           tenants={operatingCompanies}
+          isSuperAdmin={isSuperAdmin}
           onLoadRoles={async () => {
             const result = await invokeAccess<{
               roles: AccessRole[];
@@ -581,6 +654,35 @@ export function UserAccessPage() {
             setNotice("User access updated.");
             void load();
           }}
+        />
+      )}
+      {accessUser && (
+        <UserAccessPanel
+          user={accessUser}
+          companies={operatingCompanies}
+          onChangeRole={
+            lockedFor(accessUser)
+              ? undefined
+              : () => {
+                  setAssignmentUser(accessUser);
+                  setAccessUser(null);
+                }
+          }
+          onAddException={
+            lockedFor(accessUser) || accessUser.user_id === actorUserId
+              ? undefined
+              : () => {
+                  setOverrideUser(accessUser);
+                  setAccessUser(null);
+                }
+          }
+          onClose={() => setAccessUser(null)}
+        />
+      )}
+      {setupLinkUser && (
+        <SetupLinkDialog
+          user={setupLinkUser}
+          onClose={() => setSetupLinkUser(null)}
         />
       )}
       {offboardUser && (

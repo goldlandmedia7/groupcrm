@@ -4,15 +4,19 @@ import { Label } from "@/components/ui/label";
 import { inviteUserAccessSchema } from "./accessSchemas";
 import { invokeAccess, type AccessRole, type AccessTenant } from "./accessApi";
 import { Modal, ModalActions } from "./AccessModal";
+import { RoleSelect } from "./RoleSelect";
+import { grantsAdminPowers } from "./roleSummary";
 import { errorMessage } from "../misc/validation/formErrors";
 
 export function InviteDialog({
   roles,
   tenants: companyOptions,
   defaultTenantId,
+  isSuperAdmin,
   onClose,
   onSaved,
 }: {
+  isSuperAdmin: boolean;
   roles: AccessRole[];
   tenants: AccessTenant[];
   defaultTenantId: number;
@@ -41,10 +45,14 @@ export function InviteDialog({
         selectedCompanies.includes(role.tenant_id)),
   );
   useEffect(() => {
-    if (!form.access_role_id && availableRoles[0])
+    // Start from the first ordinary job role, never an admin role.
+    const firstJobRole = availableRoles.find(
+      (role) => !grantsAdminPowers(role.permissions),
+    );
+    if (!form.access_role_id && firstJobRole)
       setForm((value) => ({
         ...value,
-        access_role_id: String(availableRoles[0].id),
+        access_role_id: String(firstJobRole.id),
       }));
   }, [availableRoles, form.access_role_id]);
   const submit = async (event: FormEvent) => {
@@ -73,7 +81,7 @@ export function InviteDialog({
     }
   };
   return (
-    <Modal title="Invite a user" close={onClose}>
+    <Modal title="Add a user" close={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           {(
@@ -133,24 +141,13 @@ export function InviteDialog({
             ))}
           </div>
         </div>
-        <div>
-          <Label htmlFor="invite-role">Role *</Label>
-          <select
-            id="invite-role"
-            className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
-            value={form.access_role_id}
-            required
-            onChange={(event) =>
-              setForm({ ...form, access_role_id: event.target.value })
-            }
-          >
-            {availableRoles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <RoleSelect
+          id="invite-role"
+          roles={availableRoles}
+          value={form.access_role_id}
+          isSuperAdmin={isSuperAdmin}
+          onChange={(roleId) => setForm({ ...form, access_role_id: roleId })}
+        />
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
