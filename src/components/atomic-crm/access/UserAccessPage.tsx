@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
+  ClipboardCheck,
+  Inbox,
   KeyRound,
   LoaderCircle,
   Plus,
@@ -24,8 +26,14 @@ import { RoleDialog } from "./RoleDialog";
 import { AssignmentDialog } from "./AssignmentDialog";
 import { OverrideDialog } from "./OverrideDialog";
 import { OrganisationTab } from "./OrganisationTab";
+import { OffboardDialog } from "./OffboardDialog";
+import { RequestsTab } from "./RequestsTab";
+import { ReviewsTab } from "./ReviewsTab";
+import { MembershipChip } from "./MembershipChip";
+import { expireMemberships } from "./lifecycleApi";
 
-type AccessTab = "users" | "roles" | "organisation" | "audit";
+type AccessTab =
+  "users" | "requests" | "reviews" | "roles" | "organisation" | "audit";
 export function UserAccessPage() {
   const [tab, setTab] = useState<AccessTab>("users");
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -58,12 +66,18 @@ export function UserAccessPage() {
   const [roleDraft, setRoleDraft] = useState<AccessRole | null>(null);
   const [assignmentUser, setAssignmentUser] = useState<UserRow | null>(null);
   const [overrideUser, setOverrideUser] = useState<UserRow | null>(null);
+  const [offboardUser, setOffboardUser] = useState<UserRow | null>(null);
   const [operatingCompanies, setOperatingCompanies] =
     useState<AccessTenant[]>(tenants);
   const [defaultTenantId, setDefaultTenantId] = useState(1);
   const [canManageRoles, setCanManageRoles] = useState(false);
   const [actorUserId, setActorUserId] = useState("");
   const [statusSavingUserId, setStatusSavingUserId] = useState("");
+
+  // Apply any end dates that passed before showing who has access.
+  useEffect(() => {
+    void expireMemberships().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     void invokeAccess<{
@@ -92,7 +106,7 @@ export function UserAccessPage() {
     setBusy(true);
     setError("");
     try {
-      if (tab === "users") {
+      if (tab === "users" || tab === "requests" || tab === "reviews") {
         const [result, roleResult] = await Promise.all([
           invokeAccess<{ data: UserRow[] }>("list_users", { search: query }),
           invokeAccess<{
@@ -153,6 +167,8 @@ export function UserAccessPage() {
   const tabs = useMemo(
     () => [
       { id: "users" as const, label: "Users", icon: Users },
+      { id: "requests" as const, label: "Requests", icon: Inbox },
+      { id: "reviews" as const, label: "Reviews", icon: ClipboardCheck },
       { id: "roles" as const, label: "Roles & permissions", icon: Shield },
       { id: "organisation" as const, label: "Organisation", icon: Network },
       { id: "audit" as const, label: "Audit log", icon: KeyRound },
@@ -262,16 +278,15 @@ export function UserAccessPage() {
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {user.memberships.map((membership) => (
-                        <span
+                        <MembershipChip
                           key={membership.tenant_id}
-                          className="rounded-full bg-muted px-2.5 py-1 text-xs"
-                        >
-                          {operatingCompanies.find(
-                            (tenant) => tenant.id === membership.tenant_id,
-                          )?.name || `Company ${membership.tenant_id}`}{" "}
-                          · {membership.access_role?.label || "No role"}
-                          {membership.is_default ? " · Default" : ""}
-                        </span>
+                          membership={membership}
+                          companyName={
+                            operatingCompanies.find(
+                              (tenant) => tenant.id === membership.tenant_id,
+                            )?.name || `Company ${membership.tenant_id}`
+                          }
+                        />
                       ))}
                       <span className="rounded-full border px-2.5 py-1 text-xs capitalize">
                         {user.status}
@@ -317,6 +332,17 @@ export function UserAccessPage() {
                         {user.status === "active" ? "Suspend" : "Reactivate"}
                       </Button>
                     )}
+                    {user.user_id !== actorUserId &&
+                      user.status !== "deactivated" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          onClick={() => setOffboardUser(user)}
+                        >
+                          Offboard
+                        </Button>
+                      )}
                   </div>
                 </article>
               ))}
@@ -403,6 +429,21 @@ export function UserAccessPage() {
             </div>
           )}
         </section>
+      )}
+      {tab === "requests" && (
+        <RequestsTab
+          users={users}
+          companies={operatingCompanies}
+          actorUserId={actorUserId}
+          onChanged={setNotice}
+        />
+      )}
+      {tab === "reviews" && (
+        <ReviewsTab
+          users={users}
+          companies={operatingCompanies}
+          actorUserId={actorUserId}
+        />
       )}
       {tab === "organisation" && (
         <OrganisationTab
@@ -506,6 +547,18 @@ export function UserAccessPage() {
           onSaved={() => {
             setAssignmentUser(null);
             setNotice("User access updated.");
+            void load();
+          }}
+        />
+      )}
+      {offboardUser && (
+        <OffboardDialog
+          user={offboardUser}
+          users={users}
+          onClose={() => setOffboardUser(null)}
+          onDone={(message) => {
+            setOffboardUser(null);
+            setNotice(message);
             void load();
           }}
         />

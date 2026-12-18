@@ -30,7 +30,21 @@ const roleSchema = z.object({
   description: z.string().trim().max(500).default(""),
   permissions: z.array(permissionSchema).max(300),
 });
+const MAX_TEMPORARY_DAYS = 180;
+const effectiveToSchema = z
+  .string()
+  .datetime({ offset: true })
+  .nullable()
+  .optional()
+  .refine((value) => {
+    if (!value) return true;
+    const end = new Date(value).getTime();
+    return (
+      end > Date.now() && end <= Date.now() + MAX_TEMPORARY_DAYS * 86_400_000
+    );
+  }, `Temporary access must end within the next ${MAX_TEMPORARY_DAYS} days`);
 const assignmentSchema = z.object({
+  effective_to: effectiveToSchema,
   user_id: z.string().uuid(),
   access_role_id: z.number().int().positive(),
   tenant_ids: z
@@ -73,6 +87,17 @@ const overrideSchema = z.object({
   data_scope: scopeSchema,
   reason: z.string().trim().min(5).max(500),
   expires_at: z.string().datetime().nullable().optional(),
+});
+const offboardSchema = z.object({
+  user_id: z.string().uuid(),
+  handover_to: z.string().uuid(),
+  reason: z.string().trim().min(5).max(500),
+});
+const decisionSchema = z.object({
+  request_id: z.number().int().positive(),
+  approve: z.boolean(),
+  note: z.string().trim().max(500).optional().default(""),
+  granted_until: effectiveToSchema,
 });
 const statusSchema = z.object({
   user_id: z.string().uuid(),
@@ -310,7 +335,9 @@ async function listUsers(actor: Actor, search: string) {
 
   let membershipQuery = supabaseAdmin
     .from("tenant_memberships")
-    .select("id,user_id,tenant_id,status,access_role_id,is_default")
+    .select(
+      "id,user_id,tenant_id,status,access_role_id,is_default,is_temporary,effective_from,effective_to",
+    )
     .in("user_id", userIds);
   if (visibleUserIds)
     membershipQuery = membershipQuery.in("tenant_id", tenantIds);
@@ -445,6 +472,76 @@ async function assignUser(actor: Actor, raw: unknown) {
     _default_tenant_id: input.default_tenant_id,
   });
   if (error) throw error;
+  const { error: windowError } = await supabaseAdmin.rpc(
+    "crm_set_membership_window",
+    {
+      _actor_id: actor.id,
+      _user_id: input.user_id,
+      _tenant_ids: input.tenant_ids,
+      _effective_to: input.effective_to ?? null,
+    },
+  );
+  if (windowError) throw windowError;
+  return { success: true };
+}
+
+/** Removes every session and refresh token so no device stays signed in. */
+async function revokeSessions(userId: string, removeFactors = false) {
+  const { error } = await supabaseAdmin.rpc("crm_revoke_user_sessions", {
+    _user_id: userId,
+    _remove_factors: removeFactors,
+  });
+  if (error) throw error;
+}
+
+async function offboardingPreview(actor: Actor, raw: unknown) {
+  const userId = z
+    .string()
+    .uuid()
+    .parse((raw as { user_id?: unknown }).user_id);
+  const { data, error } = await supabaseAdmin.rpc("crm_offboarding_preview", {
+    _actor_id: actor.id,
+    _user_id: userId,
+  });
+  if (error) throw error;
+  return { data };
+}
+
+async function offboardUser(actor: Actor, raw: unknown) {
+  const input = offboardSchema.parse(raw);
+  if (input.user_id === actor.id) {
+    throw Object.assign(new Error("You cannot offboard yourself."), {
+      status: 403,
+    });
+  }
+  // The database does the permission checks, the handover and the status
+  // change in one transaction; only then is the auth account locked.
+  const { data, error } = await supabaseAdmin.rpc("crm_offboard_user", {
+    _actor_id: actor.id,
+    _user_id: input.user_id,
+    _handover_to: input.handover_to,
+    _reason: input.reason,
+  });
+  if (error) throw error;
+  const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(
+    input.user_id,
+    { ban_duration: "87600h" },
+  );
+  if (banError) throw banError;
+  await revokeSessions(input.user_id, true);
+  return { success: true, moved: data };
+}
+
+async function decideAccessRequest(actor: Actor, raw: unknown) {
+  const input = decisionSchema.parse(raw);
+  const { error } = await supabaseAdmin.rpc("crm_decide_access_request", {
+    _actor_id: actor.id,
+    _request_id: input.request_id,
+    _approve: input.approve,
+    _note: input.note,
+    _granted_until: input.granted_until ?? null,
+  });
+  if (error) throw error;
   return { success: true };
 }
 
@@ -533,6 +630,7 @@ async function setUserStatus(actor: Actor, raw: unknown) {
     });
     throw error;
   }
+  if (willDisable) await revokeSessions(input.user_id);
   return { success: true };
 }
 
@@ -587,6 +685,18 @@ async function handleRequest(req: Request, actor: Actor) {
         });
       case "set_user_status":
         return Response.json(await setUserStatus(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "offboarding_preview":
+        return Response.json(await offboardingPreview(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "offboard_user":
+        return Response.json(await offboardUser(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "decide_access_request":
+        return Response.json(await decideAccessRequest(actor, body), {
           headers: getCorsHeaders(req),
         });
       case "save_override":

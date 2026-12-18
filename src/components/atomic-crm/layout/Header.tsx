@@ -12,6 +12,7 @@ import {
   Activity,
   ShieldCheck,
   Keyboard,
+  KeyRound,
 } from "lucide-react";
 import { CanAccess, useTranslate, useUserMenu } from "ra-core";
 import { Link, matchPath, useLocation } from "react-router";
@@ -268,6 +269,7 @@ const Header = () => {
                     <SettingsMenu />
                     <ImportFromJsonMenuItem />
                   </CanAccess>
+                  <RequestAccessMenu />
                   <ChangelogMenuItem />
                 </UserMenu>
               </div>
@@ -312,6 +314,22 @@ const UsersMenu = () => {
     >
       <Users />
       User access
+    </DropdownMenuItem>
+  );
+};
+
+const RequestAccessMenu = () => {
+  const userMenuContext = useUserMenu();
+  if (!userMenuContext) {
+    throw new Error("<RequestAccessMenu> must be used inside <UserMenu>");
+  }
+  return (
+    <DropdownMenuItem
+      onClick={userMenuContext.onClose}
+      render={<Link to="/request-access" className="flex items-center gap-2" />}
+    >
+      <KeyRound />
+      Request access
     </DropdownMenuItem>
   );
 };

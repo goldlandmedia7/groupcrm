@@ -14,6 +14,10 @@ export type UserRow = {
     is_default: boolean;
     access_role_id: number;
     access_role?: { label: string; role_key?: string };
+    status?: string;
+    is_temporary?: boolean;
+    effective_from?: string | null;
+    effective_to?: string | null;
   }>;
 };
 export type AccessRole = {

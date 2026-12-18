@@ -8,7 +8,13 @@ import {
   type UserRow,
 } from "./accessApi";
 import { Modal, ModalActions } from "./AccessModal";
-import { errorMessage } from "../misc/validation/formErrors";
+import {
+  MAX_TEMPORARY_DAYS,
+  temporaryAccessSchema,
+  toGulfDate,
+} from "./lifecycleSchemas";
+import { errorMessage } from "./errorMessage";
+import { FieldMessage } from "./OffboardDialog";
 
 export function AssignmentDialog({
   user,
@@ -39,6 +45,14 @@ export function AssignmentDialog({
       .sort((a, b) => Number(b.is_default) - Number(a.is_default))
       .map((item) => item.tenant_id),
   );
+  const currentEnd = user.memberships.find(
+    (item) => (item.status ?? "active") === "active" && item.effective_to,
+  )?.effective_to;
+  const [isTemporary, setIsTemporary] = useState(Boolean(currentEnd));
+  const [endDate, setEndDate] = useState(
+    currentEnd ? toGulfDate(currentEnd) : "",
+  );
+  const [endDateError, setEndDateError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -57,10 +71,20 @@ export function AssignmentDialog({
   );
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    const window = temporaryAccessSchema().safeParse({
+      isTemporary,
+      endDate,
+    });
+    if (!window.success) {
+      setEndDateError(window.error.issues[0].message);
+      return;
+    }
+    setEndDateError("");
     setBusy(true);
     setError("");
     try {
       const payload = userAccessAssignmentSchema.parse({
+        effective_to: window.data,
         user_id: user.user_id,
         access_role_id: Number(roleId),
         tenant_ids: companyIds,
@@ -122,6 +146,46 @@ export function AssignmentDialog({
             ))}
           </select>
         </div>
+        <fieldset className="space-y-2 rounded-md border p-3">
+          <legend className="px-1 text-sm font-medium">Duration</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={isTemporary}
+              onChange={(event) => setIsTemporary(event.target.checked)}
+            />
+            Temporary access (ends automatically)
+          </label>
+          {isTemporary && (
+            <div>
+              <Label htmlFor="assignment-end-date">Access ends on *</Label>
+              <input
+                id="assignment-end-date"
+                type="date"
+                className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                value={endDate}
+                aria-invalid={endDateError ? true : undefined}
+                aria-describedby={
+                  endDateError
+                    ? "assignment-end-date-error"
+                    : "assignment-end-date-hint"
+                }
+                onChange={(event) => setEndDate(event.target.value)}
+              />
+              <p
+                id="assignment-end-date-hint"
+                className="mt-1 text-xs text-muted-foreground"
+              >
+                Up to {MAX_TEMPORARY_DAYS} days. They and their manager are
+                reminded 7 days before it ends.
+              </p>
+              <FieldMessage
+                id="assignment-end-date-error"
+                message={endDateError}
+              />
+            </div>
+          )}
+        </fieldset>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

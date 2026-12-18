@@ -52,6 +52,7 @@ export const userAccessAssignmentSchema = z
       .max(3)
       .refine((ids) => new Set(ids).size === ids.length),
     default_tenant_id: tenantIdSchema,
+    effective_to: z.string().nullable().optional(),
   })
   .refine((value) => value.tenant_ids.includes(value.default_tenant_id), {
     message: "The default company must be one of the assigned companies",
