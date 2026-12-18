@@ -226,7 +226,12 @@ async function inviteUser(req: Request, currentUserSale: any) {
       });
 
       // Assign tenant membership and role after creating the sale
-      await assignTenantMembership(user.id, roleKey, tenantId);
+      await assignTenantMembership(
+        currentUserSale.user_id,
+        user.id,
+        roleKey,
+        tenantId,
+      );
 
       return new Response(
         JSON.stringify({
@@ -261,7 +266,12 @@ async function inviteUser(req: Request, currentUserSale: any) {
   try {
     await updateSaleDisabled(user.id, isDisabled);
     const sale = await updateSaleAdministrator(user.id, isAdministrator);
-    await assignTenantMembership(user.id, roleKey, tenantId);
+    await assignTenantMembership(
+      currentUserSale.user_id,
+      user.id,
+      roleKey,
+      tenantId,
+    );
     const { error: emailError } =
       await supabaseAdmin.auth.resetPasswordForEmail(normalizedEmail);
     if (emailError) {
@@ -282,62 +292,54 @@ async function inviteUser(req: Request, currentUserSale: any) {
       },
     );
   } catch (e) {
-    console.error("Error patching sale:", e);
-    return createErrorResponse(500, "Internal Server Error");
+    console.error("Error finishing user invitation:", e);
+    const status = (e as { status?: number }).status;
+    return status && status < 500
+      ? createErrorResponse(status, (e as Error).message)
+      : createErrorResponse(500, "Internal Server Error");
   }
 }
 
+/**
+ * Gives an invited user the access role `roleKey` in `tenantId` through
+ * crm_assign_user_access, the same checked and audited path the User Access
+ * screen uses (the actor needs users.manage in that company).
+ */
 async function assignTenantMembership(
+  actorUserId: string,
   userId: string,
   roleKey: string,
   tenantId: number,
 ) {
-  const { data: role, error: roleError } = await supabaseAdmin
-    .from("roles")
-    .select("id, key, scope_default, requires_mfa")
-    .eq("key", roleKey)
-    .single();
-
-  if (roleError || !role) {
-    throw roleError ?? new Error(`Role ${roleKey} not found`);
+  const { data: roles, error: roleError } = await supabaseAdmin
+    .from("access_roles")
+    .select("id, tenant_id")
+    .eq("role_key", roleKey)
+    .eq("is_active", true)
+    .or(`tenant_id.is.null,tenant_id.eq.${tenantId}`);
+  if (roleError) throw roleError;
+  // Prefer a company-specific role over the global role with the same key.
+  const role =
+    (roles ?? []).find((item) => item.tenant_id === tenantId) ??
+    (roles ?? []).find((item) => item.tenant_id === null);
+  if (!role) {
+    throw Object.assign(new Error(`Unknown access role: ${roleKey}`), {
+      status: 400,
+    });
   }
 
-  let tenantIds = [tenantId];
-  if (role.scope_default === "group") {
-    const { data: tenants, error: tenantsError } = await supabaseAdmin
-      .from("tenants")
-      .select("id")
-      .eq("active", true);
-
-    if (tenantsError || !tenants?.length) {
-      throw tenantsError ?? new Error("No active tenants are available");
-    }
-    tenantIds = tenants.map((tenant) => tenant.id);
-  }
-
-  const { data: tenant, error: tenantError } = await supabaseAdmin
-    .from("tenants")
-    .select("id")
-    .eq("id", tenantIds[0])
-    .eq("active", true)
-    .maybeSingle();
-  if (role.scope_default !== "group" && (tenantError || !tenant)) {
-    throw tenantError ?? new Error("Selected tenant is not active");
-  }
-
-  const { error: membershipError } = await supabaseAdmin
-    .from("tenant_memberships")
-    .upsert(
-      tenantIds.map((activeTenantId) => ({
-        user_id: userId,
-        tenant_id: activeTenantId,
-        role_id: role.id,
-        status: "active",
-      })),
-      { onConflict: "user_id,tenant_id" },
-    );
-  if (membershipError) {
-    throw membershipError;
+  const { error } = await supabaseAdmin.rpc("crm_assign_user_access", {
+    _actor_id: actorUserId,
+    _target_user_id: userId,
+    _access_role_id: role.id,
+    _tenant_ids: [tenantId],
+    _default_tenant_id: tenantId,
+  });
+  if (error) {
+    throw Object.assign(new Error(error.message), {
+      status: error.code === "42501" ? 403 : 400,
+      code: error.code,
+    });
   }
 }
 

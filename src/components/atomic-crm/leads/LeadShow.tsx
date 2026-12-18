@@ -21,7 +21,6 @@ export const LeadShow = () => {
 
   const [lead, setLead] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [_timelineEvents, setTimelineEvents] = useState<any[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -33,34 +32,20 @@ export const LeadShow = () => {
       }
 
       try {
-        // Fetch lead with related data
+        // Row security limits the lead to companies the user can access, so
+        // the id alone identifies it (also in the group view).
         const { data, error } = await supabase
           .from("leads")
           .select(
-            `
-              *,
-              sales:tenant_memberships!inner (role_id),
-              contacts (
-                first_name,
-                last_name,
-                email,
-                phone,
-                title,
-                organization_id
-              ),
-              lead_stage_history (
-                *,
-                sales:tenant_memberships!inner (role_id)
-              )
-            `,
+            "*, contacts (id, first_name, last_name, email_jsonb, phone_jsonb, title, company_id)",
           )
           .eq("id", leadId)
-          .eq("tenant_id", activeTenantId)
           .single();
 
         if (error) throw error;
 
         if (data && mounted) {
+          const contact = data.contacts;
           setLead({
             id: data.id.toString(),
             tenant_id: data.tenant_id ? Number(data.tenant_id) : undefined,
@@ -87,88 +72,20 @@ export const LeadShow = () => {
             updated_by: data.updated_by?.toString() || undefined,
             created_at: data.created_at?.toString() || undefined,
             updated_at: data.updated_at?.toString() || undefined,
-            // Related data
-            contact: data.contacts
+            contact: contact
               ? {
-                  id: data.contacts.id?.toString() || undefined,
-                  first_name: data.contacts.first_name || "",
-                  last_name: data.contacts.last_name || "",
-                  email: data.contacts.email || "",
-                  phone: data.contacts.phone || "",
-                  title: data.contacts.title || undefined,
-                  organization_id:
-                    data.contacts.organization_id?.toString() || undefined,
+                  id: contact.id?.toString() || undefined,
+                  first_name: contact.first_name || "",
+                  last_name: contact.last_name || "",
+                  email: contact.email_jsonb?.[0]?.email || "",
+                  phone: contact.phone_jsonb?.[0]?.number || "",
+                  title: contact.title || undefined,
+                  organization_id: contact.company_id?.toString() || undefined,
                 }
               : undefined,
-            stageHistory: data.lead_stage_history || [],
+            // Lead stage changes are not recorded yet (stage_history covers deals).
+            stageHistory: [],
           });
-        }
-
-        // Fetch timeline events (calls, meetings, notes, messages)
-        if (data && mounted) {
-          const { data: messages, error: msgError } = (await supabase
-            ?.from("messages")
-            ?.select("*")
-            ?.eq("lead_id", leadId)
-            ?.eq("tenant_id", activeTenantId)
-            ?.order("created_at", { ascending: false })) || {
-            data: [],
-            error: null,
-          };
-
-          if (!msgError && mounted) {
-            const { data: notes, error: notesError } = (await supabase
-              ?.from("contact_notes")
-              ?.select("*")
-              ?.eq("contact_id", data.contact_id)
-              ?.eq("tenant_id", activeTenantId)
-              ?.order("created_at", { ascending: false })) || {
-              data: [],
-              error: null,
-            };
-
-            if (!notesError && mounted) {
-              const events: any[] = [];
-
-              // Add messages to timeline
-              if (messages) {
-                messages.forEach((m: any) => {
-                  events.push({
-                    id: m.id,
-                    type: "message",
-                    title: `Message from ${m.direction || "unknown"}`,
-                    description: m.subject || m.body?.substring(0, 100) || "",
-                    created_at: m.created_at,
-                    related_id: m.id,
-                    related_type: "message",
-                  });
-                });
-              }
-
-              // Add notes to timeline
-              if (notes) {
-                notes.forEach((n: any) => {
-                  events.push({
-                    id: n.id,
-                    type: "note",
-                    title: `Note by ${n.sales_id ? "User" : "System"}`,
-                    description: n.text || "",
-                    created_at: n.created_at,
-                    related_id: n.id,
-                    related_type: "note",
-                  });
-                });
-              }
-
-              setTimelineEvents(
-                events.sort(
-                  (a: any, b: any) =>
-                    new Date(a.created_at).getTime() -
-                    new Date(b.created_at).getTime(),
-                ),
-              );
-            }
-          }
         }
       } catch (err) {
         console.error("Error fetching lead:", err);
