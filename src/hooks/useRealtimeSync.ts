@@ -20,6 +20,7 @@ const REALTIME_EVENTS = [
 export const REALTIME_SYNC_TABLES = [
   "sales",
   "tenant_memberships",
+  "departments",
   "deals",
   "projects",
   "leads",

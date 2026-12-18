@@ -71,3 +71,13 @@ Each entry names the decision, why, and how to reverse it.
 4. Which company's permissions apply: the company selected in the switcher when the user is an active member of it; in the group overview, or for a company the user does not belong to, the default membership (then any active membership). Data visibility is still decided by RLS per row.
 5. `TenantProvider` is mounted again around the admin. It had been removed by accident in de19ac31, which made the company switcher a no-op.
 6. Role, role-permission and override tables are in the realtime publication; their changes (and membership/profile changes) clear the permission cache and re-run access checks within ~250 ms, without refetching every open view.
+
+## Record-level access (feat/rbac-record-scope, migration 20261218120000)
+
+1. `data_scope` now uses all five values. `own`, `team` and `department` are enforced only on modules whose records have an owner: contacts, contact notes, deals, deal notes, leads, projects, tasks and daily reports (`crm_record_scoped_module`). Every other module keeps company (`tenant`) or `group` scope, and the database, the `user-access` function and the UI forms all reject a narrow scope for them.
+2. Owners per table: contacts and tasks use `sales_id`; deals use `sales_id` and `owner_id`; leads use `owner_id` and `created_by`; projects use `created_by`, `engineer_id` and project members; daily reports use `user_id`; notes inherit their parent record's owners plus their author. Records with no owner are visible from department scope upwards, never to own/team scope.
+3. Team = the person plus everyone reporting to them directly or indirectly. Department = team plus every active member of the departments the person belongs to or heads. Reporting cycles, self-management and managers outside the company are rejected by a trigger.
+4. When several roles or overrides apply, the widest scope wins; a deny override removes access. `crm_permission_scope` agrees with `crm_has_permission` on every user, key and company (0 mismatches over 5,824 checks on QA).
+5. Seeded defaults: sales, lead generation, marketing, site engineer and designer roles use "Own + team" on record modules; company manager uses "Department"; admins and finance/HR/viewer roles keep company scope. Admins can change any of this per role in Users & access.
+6. Departments previously pointed at customer organisations and were empty; they now belong to an operating company (`tenant_id`).
+7. Schema drift: `supabase/schemas/*.sql` is not in sync with QA, so this migration was hand-written and applied with `supabase db query --linked -f`; it is not mirrored into the schema files yet. Fixing the drift is a separate task.
