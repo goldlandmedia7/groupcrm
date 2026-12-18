@@ -285,7 +285,7 @@ async function listUsers(actor: Actor, search: string) {
   let query = supabaseAdmin
     .from("sales")
     .select(
-      "id,user_id,first_name,last_name,email,phone,employee_code,designation,department,administrator,disabled,status,created_at",
+      "id,user_id,first_name,last_name,email,phone,employee_code,designation,department,administrator,disabled,status",
       { count: "exact" },
     )
     .is("deleted_at", null)
