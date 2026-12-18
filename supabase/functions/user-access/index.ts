@@ -5,128 +5,35 @@ import { OptionsMiddleware, getCorsHeaders } from "../_shared/cors.ts";
 import { createErrorResponse } from "../_shared/utils.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
+import {
+  can,
+  isSuperAdmin,
+  requireCanManageTarget,
+  requirePermission,
+  type Actor,
+} from "./permissions.ts";
+import {
+  effectiveAccess,
+  lastSignIns,
+  resendSetup,
+  setupLink,
+} from "./employeeSetup.ts";
+import {
+  roleSchema,
+  assignmentSchema,
+  inviteSchema,
+  overrideSchema,
+  offboardSchema,
+  decisionSchema,
+  statusSchema,
+  resetMfaSchema,
+} from "./schemas.ts";
 import { readBearerToken } from "../_shared/authToken.ts";
 import {
   MFA_REQUIRED_MESSAGE,
   isMfaSatisfied,
   readTokenAal,
 } from "../_shared/mfaPolicy.ts";
-
-// own / team / department are accepted for record-scoped modules; the database
-// (crm_save_access_role, crm_save_user_permission_override) enforces which.
-const scopeSchema = z.enum(["own", "team", "department", "tenant", "group"]);
-const permissionSchema = z.object({
-  permission_key: z
-    .string()
-    .regex(
-      /^[a-z][a-z0-9_-]*\.(list|show|view|create|edit|delete|export|manage)$/,
-    ),
-  allowed: z.boolean(),
-  data_scope: scopeSchema,
-});
-const roleSchema = z.object({
-  role_id: z.number().int().positive().optional(),
-  tenant_id: z.number().int().min(1).max(3).nullable().optional(),
-  role_key: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z][a-z0-9_]{1,39}$/),
-  label: z.string().trim().min(2).max(80),
-  description: z.string().trim().max(500).default(""),
-  permissions: z.array(permissionSchema).max(300),
-});
-const MAX_TEMPORARY_DAYS = 180;
-const effectiveToSchema = z
-  .string()
-  .datetime({ offset: true })
-  .nullable()
-  .optional()
-  .refine((value) => {
-    if (!value) return true;
-    const end = new Date(value).getTime();
-    return (
-      end > Date.now() && end <= Date.now() + MAX_TEMPORARY_DAYS * 86_400_000
-    );
-  }, `Temporary access must end within the next ${MAX_TEMPORARY_DAYS} days`);
-const assignmentSchema = z.object({
-  effective_to: effectiveToSchema,
-  user_id: z.string().uuid(),
-  access_role_id: z.number().int().positive(),
-  tenant_ids: z
-    .array(z.number().int().min(1).max(3))
-    .min(1)
-    .max(3)
-    .refine((ids) => new Set(ids).size === ids.length),
-  default_tenant_id: z.number().int().min(1).max(3),
-});
-const inviteSchema = z
-  .object({
-    email: z
-      .string()
-      .trim()
-      .email()
-      .transform((value) => value.toLowerCase()),
-    first_name: z.string().trim().min(1).max(100),
-    last_name: z.string().trim().min(1).max(100),
-    phone: z.string().trim().max(40).optional().default(""),
-    employee_code: z.string().trim().max(40).optional().default(""),
-    designation: z.string().trim().max(100).optional().default(""),
-    department: z.string().trim().max(100).optional().default(""),
-    access_role_id: z.number().int().positive(),
-    tenant_ids: z
-      .array(z.number().int().min(1).max(3))
-      .min(1)
-      .max(3)
-      .refine((ids) => new Set(ids).size === ids.length),
-    default_tenant_id: z.number().int().min(1).max(3),
-  })
-  .refine((value) => value.tenant_ids.includes(value.default_tenant_id), {
-    message: "The default company must be assigned",
-    path: ["default_tenant_id"],
-  });
-const overrideSchema = z.object({
-  user_id: z.string().uuid(),
-  tenant_id: z.number().int().min(1).max(3).nullable().optional(),
-  permission_key: permissionSchema.shape.permission_key,
-  effect: z.enum(["allow", "deny"]),
-  data_scope: scopeSchema,
-  reason: z.string().trim().min(5).max(500),
-  expires_at: z.string().datetime().nullable().optional(),
-});
-const offboardSchema = z.object({
-  user_id: z.string().uuid(),
-  handover_to: z.string().uuid(),
-  reason: z.string().trim().min(5).max(500),
-});
-const decisionSchema = z.object({
-  request_id: z.number().int().positive(),
-  approve: z.boolean(),
-  note: z.string().trim().max(500).optional().default(""),
-  granted_until: effectiveToSchema,
-});
-const statusSchema = z.object({
-  user_id: z.string().uuid(),
-  status: z.enum(["active", "suspended", "deactivated"]),
-});
-
-const resetMfaSchema = z.object({ user_id: z.string().uuid() });
-
-type Actor = { id: string; email?: string };
-
-async function can(
-  actorId: string,
-  permission: string,
-  tenantId: number | null,
-) {
-  const { data, error } = await supabaseAdmin.rpc("crm_has_permission", {
-    _user_id: actorId,
-    _permission_key: permission,
-    _tenant_id: tenantId,
-  });
-  if (error) throw error;
-  return data === true;
-}
 
 /**
  * Admins (anyone who can manage users or roles, or read the access audit)
@@ -139,19 +46,6 @@ async function requireStrongAuth(actor: Actor, aal: string | null) {
   if (error) throw error;
   if (!isMfaSatisfied(data === true, aal)) {
     throw Object.assign(new Error(MFA_REQUIRED_MESSAGE), { status: 403 });
-  }
-}
-
-async function requirePermission(
-  actor: Actor,
-  permission: string,
-  tenantId: number | null,
-) {
-  if (!(await can(actor.id, permission, tenantId))) {
-    throw Object.assign(
-      new Error("You do not have permission to manage this access."),
-      { status: 403 },
-    );
   }
 }
 
@@ -197,6 +91,7 @@ async function accessContext(actor: Actor) {
       manageable[0] ??
       null,
     can_manage_roles: canManageRoles,
+    is_super_admin: await isSuperAdmin(actor.id),
   };
 }
 
@@ -384,9 +279,11 @@ async function listUsers(actor: Actor, search: string) {
     });
     membershipsByUser.set(membership.user_id, current);
   }
+  const signInByUser = await lastSignIns();
   return {
     data: (users || []).map((user) => ({
       ...user,
+      last_sign_in_at: signInByUser.get(user.user_id) ?? null,
       memberships: membershipsByUser.get(user.user_id) || [],
     })),
     total: users?.length || 0,
@@ -536,6 +433,7 @@ async function offboardUser(actor: Actor, raw: unknown) {
       status: 403,
     });
   }
+  await requireCanManageTarget(actor, input.user_id);
   // The database does the permission checks, the handover and the status
   // change in one transaction; only then is the auth account locked.
   const { data, error } = await supabaseAdmin.rpc("crm_offboard_user", {
@@ -602,23 +500,6 @@ async function saveOverride(actor: Actor, raw: unknown) {
   return { success: true, id: data };
 }
 
-/** The actor needs users.manage in every company the target belongs to. */
-async function requireUsersManageFor(actor: Actor, userId: string) {
-  const { data: memberships, error: membershipsError } = await supabaseAdmin
-    .from("tenant_memberships")
-    .select("tenant_id")
-    .eq("user_id", userId)
-    .eq("status", "active");
-  if (membershipsError) throw membershipsError;
-  if (memberships?.length) {
-    for (const membership of memberships) {
-      await requirePermission(actor, "users.manage", membership.tenant_id);
-    }
-  } else {
-    await requirePermission(actor, "users.manage", null);
-  }
-}
-
 async function setUserStatus(actor: Actor, raw: unknown) {
   const input = statusSchema.parse(raw);
   if (input.user_id === actor.id) {
@@ -635,7 +516,7 @@ async function setUserStatus(actor: Actor, raw: unknown) {
   if (targetError) throw targetError;
   if (!target)
     throw Object.assign(new Error("User not found."), { status: 404 });
-  await requireUsersManageFor(actor, input.user_id);
+  await requireCanManageTarget(actor, input.user_id);
   const wasDisabled =
     target.disabled ||
     target.status === "suspended" ||
@@ -675,7 +556,7 @@ async function resetMfa(actor: Actor, raw: unknown) {
       { status: 403 },
     );
   }
-  await requireUsersManageFor(actor, input.user_id);
+  await requireCanManageTarget(actor, input.user_id);
   await revokeSessions(input.user_id, true);
   const { error } = await supabaseAdmin
     .from("user_access_audit_events")
@@ -754,6 +635,18 @@ async function handleRequest(req: Request, actor: Actor, aal: string | null) {
         });
       case "decide_access_request":
         return Response.json(await decideAccessRequest(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "effective_access":
+        return Response.json(await effectiveAccess(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "resend_setup":
+        return Response.json(await resendSetup(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "setup_link":
+        return Response.json(await setupLink(actor, body), {
           headers: getCorsHeaders(req),
         });
       case "reset_mfa":
