@@ -31,6 +31,7 @@ import { useConfigurationContext } from "../root/ConfigurationContext";
 import { ImportPage } from "../misc/ImportPage";
 import { ChangelogPage } from "../misc/ChangelogPage";
 import { GlobalSearchButton } from "../search/GlobalSearchButton";
+import { NotificationBell } from "../work/NotificationBell";
 
 const Header = () => {
   const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
@@ -254,6 +255,7 @@ const Header = () => {
                 >
                   <Keyboard className="w-4 h-4" />
                 </button>
+                <NotificationBell />
                 <ThemeModeToggle />
                 <RefreshButton />
                 <CompanySwitcher />

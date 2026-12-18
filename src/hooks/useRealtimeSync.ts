@@ -25,6 +25,9 @@ export const REALTIME_SYNC_TABLES = [
   "projects",
   "leads",
   "tasks",
+  "task_activity",
+  "task_recurrences",
+  "daily_reports",
   "meetings",
   "meeting_participants",
 ] as const;

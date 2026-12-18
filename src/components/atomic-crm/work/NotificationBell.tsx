@@ -1,0 +1,193 @@
+import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { isSupabaseBackendAvailable } from "../meetings/livekitService";
+import { getSupabaseClient } from "../providers/supabase/supabase";
+import { useWorkContext } from "./useWorkData";
+import { listWorkNotifications, markNotificationsRead } from "./workApi";
+import type { WorkNotification } from "./workTypes";
+
+const timeAgo = (iso: string): string => {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return new Date(iso).toLocaleDateString();
+};
+
+const targetOf = (item: WorkNotification): string =>
+  item.payload?.task_id
+    ? `/my-day?task=${item.payload.task_id}`
+    : item.payload?.report_id
+      ? "/my-day?tab=reports"
+      : "/my-day";
+
+/** Task and report alerts for the signed-in person, updated live. */
+export function NotificationBell() {
+  const { userId } = useWorkContext();
+  if (!userId || !isSupabaseBackendAvailable()) return null;
+  return <LiveNotificationBell userId={userId} />;
+}
+
+function LiveNotificationBell({ userId }: { userId: string }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const queryKey = ["work-notifications", userId];
+  const { data: items = [] } = useQuery({
+    queryKey,
+    queryFn: () => listWorkNotifications(userId),
+    meta: { persist: false },
+  });
+  const unread = items.filter((item) => !item.read_at);
+  const keyRef = useRef(queryKey);
+  keyRef.current = queryKey;
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel(`work-notifications:${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "user_notifications",
+          filter: `user_id=eq.${userId}`,
+        },
+        (change) => {
+          const row = change.new as Partial<WorkNotification>;
+          if (
+            row.notification_type === "message" ||
+            row.notification_type === "conversation_added"
+          ) {
+            return;
+          }
+          void queryClient.invalidateQueries({ queryKey: keyRef.current });
+          if (
+            document.visibilityState === "hidden" &&
+            "Notification" in window &&
+            Notification.permission === "granted" &&
+            row.title
+          ) {
+            new Notification(row.title, { body: row.body ?? undefined });
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, queryClient]);
+
+  const markAllRead = async () => {
+    await markNotificationsRead(unread.map((item) => item.id));
+    await queryClient.invalidateQueries({ queryKey });
+  };
+
+  const open = async (item: WorkNotification) => {
+    if (!item.read_at) {
+      await markNotificationsRead([item.id]);
+      void queryClient.invalidateQueries({ queryKey });
+    }
+    navigate(targetOf(item));
+  };
+
+  return (
+    <DropdownMenu
+      onOpenChange={(isOpen) => {
+        // Ask once, at a moment the person chose to look at alerts.
+        if (
+          isOpen &&
+          "Notification" in window &&
+          Notification.permission === "default"
+        ) {
+          void Notification.requestPermission();
+        }
+      }}
+    >
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative size-9"
+            aria-label={
+              unread.length
+                ? `Notifications, ${unread.length} unread`
+                : "Notifications"
+            }
+          />
+        }
+      >
+        <Bell className="size-4" />
+        {unread.length > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
+            {unread.length > 9 ? "9+" : unread.length}
+          </span>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80 max-w-[92vw]">
+        <div className="flex items-center justify-between px-2 py-1.5">
+          <DropdownMenuLabel className="p-0">Notifications</DropdownMenuLabel>
+          {unread.length > 0 && (
+            <button
+              type="button"
+              className="text-xs text-primary hover:underline"
+              onClick={() => void markAllRead()}
+            >
+              Mark all read
+            </button>
+          )}
+        </div>
+        <DropdownMenuSeparator />
+        {items.length === 0 ? (
+          <p className="px-2 py-6 text-center text-sm text-muted-foreground">
+            No notifications yet
+          </p>
+        ) : (
+          <div className="max-h-96 overflow-y-auto">
+            {items.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                className="flex flex-col items-start gap-0.5 py-2"
+                onClick={() => void open(item)}
+              >
+                <span
+                  className={cn(
+                    "flex w-full items-start gap-2 text-sm",
+                    !item.read_at && "font-semibold",
+                  )}
+                >
+                  {!item.read_at && (
+                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
+                  )}
+                  <span className="min-w-0 break-words">{item.title}</span>
+                </span>
+                {item.body && (
+                  <span className="line-clamp-2 text-xs text-muted-foreground">
+                    {item.body}
+                  </span>
+                )}
+                <span className="text-[11px] text-muted-foreground">
+                  {timeAgo(item.created_at)}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </div>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
