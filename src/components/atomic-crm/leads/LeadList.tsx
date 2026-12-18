@@ -33,7 +33,10 @@ interface Lead {
 }
 
 export const LeadList = () => {
-  const { activeTenantId } = useTenantContext();
+  const { tenant, activeTenantId } = useTenantContext();
+  // The numeric company id; null in the group view, where row security
+  // limits the list to the companies the user belongs to.
+  const tenantNumber = tenant?.tenant_id ?? null;
   const translate = useTranslate();
 
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -49,22 +52,11 @@ export const LeadList = () => {
       }
 
       try {
-        const { data, error } = await supabase
-          .from("leads")
-          .select(
-            `
-            *,
-            sales:tenant_memberships!inner (role_id),
-            contacts (
-              first_name,
-              last_name,
-              email,
-              phone
-            )
-          `,
-          )
-          .eq("tenant_id", activeTenantId)
-          .order("created_at", { ascending: false });
+        let query = supabase.from("leads").select("*");
+        if (tenantNumber != null) query = query.eq("tenant_id", tenantNumber);
+        const { data, error } = await query.order("created_at", {
+          ascending: false,
+        });
 
         if (error) throw error;
 
@@ -118,7 +110,7 @@ export const LeadList = () => {
       mounted = false;
       window.removeEventListener("leadCreated", handleNewLead);
     };
-  }, [activeTenantId]);
+  }, [activeTenantId, tenantNumber]);
 
   // Group leads by stage for kanban board
   const groupedLeads = leads.reduce(

@@ -234,8 +234,8 @@ export const InvoiceViewModal = ({
           </div>
 
           {/* Financial Calculation Breakdown */}
-          <div className="border border-border/60 rounded-xl overflow-hidden print:border-black/20">
-            <table className="w-full text-xs">
+          <div className="border border-border/60 rounded-xl overflow-x-auto print:overflow-visible print:border-black/20">
+            <table className="w-full min-w-[520px] text-xs print:min-w-0">
               <thead className="bg-muted/40 border-b border-border/60 print:bg-gray-100 print:border-black/20">
                 <tr>
                   <th className="p-3 text-left font-bold text-muted-foreground print:text-black">

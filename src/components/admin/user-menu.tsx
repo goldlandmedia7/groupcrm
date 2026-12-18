@@ -6,7 +6,7 @@ import {
   useLogout,
   UserMenuContext,
 } from "ra-core";
-import { LogOut, UserCheck, Shield } from "lucide-react";
+import { LogOut, Shield } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,14 +14,10 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { TEAM_MEMBERS } from "@/components/atomic-crm/providers/fakerest/dataGenerator/sales";
 
 export type UserMenuProps = {
   children?: React.ReactNode;
@@ -31,7 +27,7 @@ export type UserMenuProps = {
  * A user menu component displayed in the top right corner of the admin layout.
  *
  * Provides access to user-related actions such as profile, settings, and logout.
- * Displays the user's avatar, role badge, company tags, and includes a quick Switch Persona selector.
+ * Displays the user's avatar, role badge and company tags.
  */
 export function UserMenu({ children }: UserMenuProps) {
   const authProvider = useAuthProvider();
@@ -43,18 +39,6 @@ export function UserMenu({ children }: UserMenuProps) {
   const handleClose = useCallback(() => {
     setOpen(false);
   }, []);
-
-  const handleSwitchPersona = async (email: string) => {
-    if (authProvider) {
-      try {
-        await authProvider.login({ email, password: "demo" });
-        window.location.hash = "#/";
-        window.location.reload();
-      } catch (err) {
-        console.error("Failed to switch persona:", err);
-      }
-    }
-  };
 
   if (!authProvider) return null;
 
@@ -149,72 +133,6 @@ export function UserMenu({ children }: UserMenuProps) {
           {children}
           {Children.count(children) > 0 && <DropdownMenuSeparator />}
 
-          {/* Quick Persona Switcher Submenu (Dev / Demo Only) */}
-          {!import.meta.env.PROD && (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="cursor-pointer gap-2">
-                <UserCheck className="w-4 h-4 text-amber-500" />
-                <span>Switch Employee Persona</span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-64 max-h-80 overflow-y-auto">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
-                    Executive &amp; Operations
-                  </DropdownMenuLabel>
-                  {TEAM_MEMBERS.slice(0, 10).map((m) => (
-                    <DropdownMenuItem
-                      key={m.id}
-                      onClick={() => handleSwitchPersona(m.email)}
-                      className="cursor-pointer flex items-center justify-between py-1.5"
-                    >
-                      <div className="flex flex-col">
-                        <span className="text-xs font-medium">
-                          {m.first_name} {m.last_name}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground line-clamp-1">
-                          {m.role_name}
-                        </span>
-                      </div>
-                      <span className="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
-                        {m.tenant_ids?.length === 3
-                          ? "ALL"
-                          : m.tenant_ids?.[0]?.slice(0, 2).toUpperCase()}
-                      </span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">
-                    Design &amp; Sales
-                  </DropdownMenuLabel>
-                  {TEAM_MEMBERS.slice(10).map((m) => (
-                    <DropdownMenuItem
-                      key={m.id}
-                      onClick={() => handleSwitchPersona(m.email)}
-                      className="cursor-pointer flex items-center justify-between py-1.5"
-                    >
-                      <div className="flex flex-col">
-                        <span className="text-xs font-medium">
-                          {m.first_name} {m.last_name}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground line-clamp-1">
-                          {m.role_name}
-                        </span>
-                      </div>
-                      <span className="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
-                        {m.tenant_ids?.length === 3
-                          ? "ALL"
-                          : m.tenant_ids?.[0]?.slice(0, 2).toUpperCase()}
-                      </span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          )}
-
-          <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => logout()}
             className="cursor-pointer text-red-400 focus:text-red-300"

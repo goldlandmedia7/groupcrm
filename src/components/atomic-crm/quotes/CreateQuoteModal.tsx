@@ -397,8 +397,8 @@ export const CreateQuoteModal = ({
               </Button>
             </div>
 
-            <div className="border border-border rounded-xl overflow-hidden">
-              <table className="w-full text-left text-xs">
+            <div className="border border-border rounded-xl overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
                 <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px]">
                   <tr>
                     <th className="py-2.5 px-3 font-semibold">#</th>
