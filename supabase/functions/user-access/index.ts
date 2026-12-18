@@ -730,7 +730,7 @@ async function handleRequest(req: Request, actor: Actor, aal: string | null) {
 Deno.serve((req: Request) =>
   OptionsMiddleware(req, async (request) =>
     AuthMiddleware(request, async (authenticatedRequest) =>
-      UserMiddleware(authenticatedRequest, async (user) => {
+      UserMiddleware(authenticatedRequest, async (_req, user) => {
         const actor = await getUserSale(user);
         if (
           !actor ||
