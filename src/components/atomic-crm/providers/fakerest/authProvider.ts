@@ -54,7 +54,7 @@ export const authProvider: AuthProvider = {
 
     if (!user) {
       throw new Error(
-        `Employee account "${cred}" not found in Group CRM directory.`,
+        `Employee account "${cred}" not found in the employee directory.`,
       );
     }
 
@@ -140,7 +140,7 @@ export const authProvider: AuthProvider = {
           email: "navas@groupcrm.ae",
         },
         client: {
-          name: "Group CRM Client",
+          name: "Connect – Goldland CRM",
         },
         scope: "openid profile email phone",
         redirect_uri: "https://example.com/auth_callback",

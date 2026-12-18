@@ -152,7 +152,7 @@ export const InvoicesPage = () => {
             </div>
             <div>
               <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                GroupCRM Commercial Invoices & Retention
+                Commercial Invoices & Retention
               </h2>
               <p className="text-xs text-muted-foreground">
                 Progressive UAE Tax Invoices with 5% VAT, 10% DLP contract

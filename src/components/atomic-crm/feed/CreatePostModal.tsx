@@ -100,7 +100,7 @@ const PostForm = ({ onClose, onCreatePost }: CreatePostModalProps) => {
                 Post to Company Feed
               </h3>
               <p className="text-xs text-muted-foreground">
-                Broadcast announcements, celebrate milestones, or award GroupCRM
+                Broadcast announcements, celebrate milestones, or award
                 recognition badges.
               </p>
             </div>

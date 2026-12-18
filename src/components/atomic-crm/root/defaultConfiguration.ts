@@ -10,7 +10,7 @@ export const defaultLightModeLogo = lightModeLogo;
 
 export const defaultCurrency = "AED";
 
-export const defaultTitle = "Connect";
+export const defaultTitle = "Connect – Goldland CRM";
 
 export const defaultCompanySectors = [
   { value: "authority-approvals", label: "Authority Approvals & Licensing" },

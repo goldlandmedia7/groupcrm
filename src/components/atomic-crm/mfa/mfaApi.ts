@@ -74,6 +74,8 @@ export async function enrollTotp(): Promise<TotpEnrollment> {
   }
   const { data, error } = await supabase.auth.mfa.enroll({
     factorType: "totp",
+    // The name people see in their authenticator app.
+    issuer: MFA_ISSUER,
     friendlyName: `Authenticator ${new Date().toISOString().slice(0, 16)}`,
   });
   if (error) throw error;
@@ -99,3 +101,4 @@ export async function removeFactor(factorId: string) {
 }
 
 export const MFA_STATUS_KEY = "mfa-status";
+export const MFA_ISSUER = "Connect – Goldland CRM";
