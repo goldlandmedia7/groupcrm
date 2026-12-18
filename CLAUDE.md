@@ -75,3 +75,10 @@ Security rules (never break, never weaken to make a test pass):
 9. Do not copy code from AGPL or unlicensed repos.
 
 Working style: one phase at a time. Start each phase by listing files to change and assumptions. Atomic CRM is schema-first: edit `supabase/schemas/*.sql` and generate migrations with `npx supabase db diff --local -f <name>`; never hand-edit an applied migration. Write pgTAP tests for every RLS policy and unit tests for rules. Show test output before saying done. If a requirement is ambiguous, choose the safest default, note it in docs/assumptions.md, and continue.
+
+## GroupCRM engineering pointers
+
+- How Claude Code works here (skills, workflow, git, environments): `docs/engineering/claude-code-engineering-system.md`.
+- Project skills load on demand: `crm-architecture` (module and access map), `rls-rbac-security` (database changes and rolled-back proofs), `crm-debugging` (evidence first), `crm-verification` (definition of done), `livekit-meetings`, `crm-messaging`, `bitrix24-feature-analysis`.
+- Decision log: `docs/assumptions.md`. Product gaps and priorities: `docs/product/`.
+- `supabase/schemas/*.sql` does not match QA; inspect the live QA schema before changing the database. QA only (`nkwewheqnlvaacqhazmo`); never production.
