@@ -285,7 +285,7 @@ export const GanttTimelineTab = ({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold text-foreground">
-                GroupCRM Interactive Gantt Timeline
+                Interactive Gantt Timeline
               </h3>
               <Badge
                 variant="outline"

@@ -61,7 +61,7 @@ export function MfaEnrollPanel({ onEnrolled }: { onEnrolled: () => void }) {
       </ol>
       <img
         src={enrollment.qrCode}
-        alt="QR code to add GroupCRM to your authenticator app"
+        alt="QR code to add Connect – Goldland CRM to your authenticator app"
         className="mx-auto size-44 rounded-md bg-white p-2"
       />
       <p className="break-all text-center font-mono text-xs">

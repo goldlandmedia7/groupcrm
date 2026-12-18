@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
+import { useConfigurationContext } from "../root/ConfigurationContext";
 import { MfaCodeForm } from "./MfaCodeForm";
 import { MfaEnrollPanel } from "./MfaEnrollPanel";
 import { MFA_STATUS_KEY, mfaStep, verifyTotp, type MfaStatus } from "./mfaApi";
@@ -67,7 +68,7 @@ function MfaCheck({
     return (
       <MfaScreen title="Turn on two-step login">
         <p className="text-sm text-muted-foreground">
-          Your role can manage people and access, so GroupCRM asks for a code
+          Your role can manage people and access, so Connect asks for a code
           from your phone as well as your password.
         </p>
         <MfaEnrollPanel onEnrolled={done} />
@@ -78,7 +79,8 @@ function MfaCheck({
   return (
     <MfaScreen title="Enter your authentication code">
       <p className="text-sm text-muted-foreground">
-        Open your authenticator app and enter the code for GroupCRM.
+        Open your authenticator app and enter the code for Connect – Goldland
+        CRM.
       </p>
       <MfaCodeForm
         id="mfa-verify-code"
@@ -103,8 +105,23 @@ function MfaScreen({
   children: ReactNode;
 }) {
   const logout = useLogout();
+  const {
+    darkModeLogo,
+    lightModeLogo,
+    title: appName,
+  } = useConfigurationContext();
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-4">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">
+      <img
+        className="[.light_&]:hidden h-16 w-auto"
+        src={darkModeLogo}
+        alt={appName}
+      />
+      <img
+        className="[.dark_&]:hidden h-16 w-auto"
+        src={lightModeLogo}
+        alt={appName}
+      />
       <Card className="w-full max-w-sm">
         <CardContent className="space-y-4">
           <div className="flex items-center gap-2">
