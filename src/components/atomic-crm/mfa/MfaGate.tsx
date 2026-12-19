@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { useAuthProvider, useGetIdentity, useLogout } from "ra-core";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -9,6 +9,7 @@ import { useConfigurationContext } from "../root/ConfigurationContext";
 import { MfaCodeForm } from "./MfaCodeForm";
 import { MfaEnrollPanel } from "./MfaEnrollPanel";
 import { MFA_STATUS_KEY, mfaStep, verifyTotp, type MfaStatus } from "./mfaApi";
+import { TRUST_DAYS, trustThisDevice } from "./trustedDevice";
 
 /** Asks for the second sign-in step before the CRM is shown, when needed. */
 export function MfaGate({ children }: { children: ReactNode }) {
@@ -33,6 +34,7 @@ function MfaCheck({
     enabled: identity?.id != null,
     staleTime: 60_000,
   });
+  const [trustDevice, setTrustDevice] = useState(true);
   const done = () =>
     void queryClient.invalidateQueries({ queryKey: [MFA_STATUS_KEY] });
 
@@ -87,9 +89,27 @@ function MfaCheck({
         submitLabel="Verify"
         onSubmit={async (code) => {
           await verifyTotp(data.verifiedFactors[0].id, code);
+          if (trustDevice) {
+            // Signing in still works if remembering fails; it asks again next time.
+            await trustThisDevice().catch(() => undefined);
+          }
           done();
         }}
       />
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={trustDevice}
+          onChange={(event) => setTrustDevice(event.target.checked)}
+        />
+        <span>
+          Trust this device for {TRUST_DAYS} days
+          <span className="block text-xs text-muted-foreground">
+            Skip the code on this browser. Don't tick this on a shared computer.
+          </span>
+        </span>
+      </label>
       <p className="text-xs text-muted-foreground">
         Lost your phone? Ask a company admin to reset your two-step login.
       </p>

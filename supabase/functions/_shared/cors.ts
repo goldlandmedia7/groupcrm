@@ -1,4 +1,7 @@
 // Dynamic and secure CORS headers for Group CRM
+
+/** Carries a browser's "trusted device" token for two-step login. */
+export const DEVICE_TRUST_HEADER = "x-crm-device-trust";
 const ALLOWED_ORIGINS = [
   "http://localhost:5173",
   "http://localhost:5174",
@@ -27,7 +30,7 @@ export function getCorsHeaders(req?: Request) {
         ? ALLOWED_ORIGINS[0]
         : "*",
     "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, x-hub-signature-256",
+      "authorization, x-client-info, apikey, content-type, x-hub-signature-256, x-crm-device-trust",
     "Access-Control-Allow-Methods": "POST, GET, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Credentials": "true",
   };

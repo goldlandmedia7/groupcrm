@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { FieldMessage } from "../access/OffboardDialog";
 import { errorMessage } from "../access/errorMessage";
 import { MfaEnrollPanel } from "./MfaEnrollPanel";
+import { TrustedDevicesPanel } from "./TrustedDevicesPanel";
 import { MFA_STATUS_KEY, removeFactor, type MfaStatus } from "./mfaApi";
 
 /** Profile card: see, add or remove your own authenticator app. */
@@ -47,7 +48,13 @@ function SecurityCard({
       await removeFactor(factorId);
       await refresh();
     } catch (cause) {
-      setError(errorMessage(cause, "Could not remove the authenticator."));
+      // On a trusted browser the session never entered a code, and Supabase
+      // needs a fresh one before an authenticator can be removed.
+      setError(
+        data.currentLevel !== "aal2"
+          ? 'For safety, removing an authenticator needs a fresh code. Choose "Forget all devices", sign out and sign in again, then remove it.'
+          : errorMessage(cause, "Could not remove the authenticator."),
+      );
     } finally {
       setRemovingId("");
     }
@@ -97,6 +104,7 @@ function SecurityCard({
           </div>
         ))}
         <FieldMessage id="mfa-security-error" message={error} />
+        {data.verifiedFactors.length > 0 && <TrustedDevicesPanel />}
         {isAdding ? (
           <MfaEnrollPanel
             onEnrolled={() => {

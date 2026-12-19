@@ -12,6 +12,8 @@ const auth = vi.hoisted(() => ({
   factors: [] as Array<Record<string, string>>,
   validCode: "246810",
   provider: undefined as undefined | { getMfaStatus?: () => Promise<unknown> },
+  // Trusted-device tokens the fake database knows (token -> user).
+  trusted: new Map<string, string>(),
 }));
 
 vi.mock("../providers/supabase/supabase", () => {
@@ -67,11 +69,31 @@ vi.mock("../providers/supabase/supabase", () => {
   };
   return {
     getSupabaseClient: () => ({
-      auth: { mfa },
-      rpc: async () =>
-        auth.rpcFails
-          ? { data: null, error: new Error("network down") }
-          : { data: auth.requiresMfa, error: null },
+      auth: {
+        mfa,
+        getSession: async () => ({
+          data: { session: { user: { id: "auth-user-1" } } },
+        }),
+      },
+      rpc: async (name: string, args: Record<string, string> = {}) => {
+        if (auth.rpcFails)
+          return { data: null, error: new Error("network down") };
+        if (name === "crm_trust_this_device") {
+          if (auth.level !== "aal2") {
+            return { data: null, error: new Error("Enter your code first") };
+          }
+          const token = "a".repeat(63) + String(auth.trusted.size);
+          auth.trusted.set(token, "auth-user-1");
+          return { data: token, error: null };
+        }
+        if (name === "crm_is_trusted_device") {
+          return {
+            data: auth.trusted.get(args._token) === "auth-user-1",
+            error: null,
+          };
+        }
+        return { data: auth.requiresMfa, error: null };
+      },
     }),
   };
 });
@@ -114,6 +136,8 @@ describe("MfaGate", () => {
     auth.level = "aal1";
     auth.factors = [];
     auth.provider = { getMfaStatus: loadMfaStatus };
+    auth.trusted.clear();
+    window.localStorage.clear();
   });
 
   it("opens the CRM straight away for someone who does not need two-step login", async () => {
@@ -185,5 +209,39 @@ describe("MfaGate", () => {
       .element(screen.getByText("We could not check your sign-in"))
       .toBeVisible();
     expect(screen.getByText("CRM home").query()).toBeNull();
+  });
+
+  it("skips the code at the next sign-in on a browser trusted for 30 days", async () => {
+    auth.factors = [VERIFIED];
+    const first = await renderGate();
+    await first.getByLabelText("Authentication code").fill("246810");
+    await first.getByRole("button", { name: "Verify" }).click();
+    await expect.element(first.getByText("CRM home")).toBeVisible();
+    await first.unmount();
+
+    // A new sign-in on the same browser starts again without a code.
+    auth.level = "aal1";
+    const second = await renderGate();
+
+    await expect.element(second.getByText("CRM home")).toBeVisible();
+  });
+
+  it("asks again next time when the person does not trust the browser", async () => {
+    auth.factors = [VERIFIED];
+    const first = await renderGate();
+    await first
+      .getByRole("checkbox", { name: /Trust this device for 30 days/ })
+      .click();
+    await first.getByLabelText("Authentication code").fill("246810");
+    await first.getByRole("button", { name: "Verify" }).click();
+    await expect.element(first.getByText("CRM home")).toBeVisible();
+    await first.unmount();
+
+    auth.level = "aal1";
+    const second = await renderGate();
+
+    await expect
+      .element(second.getByText("Enter your authentication code"))
+      .toBeVisible();
   });
 });

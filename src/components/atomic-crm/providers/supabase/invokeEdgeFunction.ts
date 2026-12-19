@@ -52,10 +52,12 @@ const FALLBACK_MESSAGES: Record<number, string> = {
 export async function invokeEdgeFunction<T>(
   name: string,
   body: Record<string, unknown>,
+  headers?: Record<string, string>,
 ): Promise<T> {
   const { data, error } = await getSupabaseClient().functions.invoke<T>(name, {
     method: "POST",
     body,
+    ...(headers ? { headers } : {}),
   });
   if (error) {
     if (error instanceof FunctionsHttpError) {
