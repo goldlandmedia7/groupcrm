@@ -133,6 +133,13 @@ async function inviteUser(
       { status: 409 },
     );
 
+  // Named in the setup email (see supabase/templates/recovery.html).
+  const { data: company } = await supabaseAdmin
+    .from("tenants")
+    .select("name")
+    .eq("id", input.default_tenant_id)
+    .maybeSingle();
+
   const userId = crypto.randomUUID();
   const { error: invitationError } = await supabaseAdmin
     .from("user_invitations")
@@ -149,6 +156,7 @@ async function inviteUser(
       user_metadata: {
         first_name: input.first_name,
         last_name: input.last_name,
+        ...(company?.name ? { company_name: company.name } : {}),
         ...(input.password ? { must_change_password: true } : {}),
       },
     });
