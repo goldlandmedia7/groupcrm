@@ -38,6 +38,26 @@ describe("Edge Function Authentication & Authorization Security Contracts", () =
     },
   );
 
+  it.each(AUTHENTICATED_EDGE_FUNCTIONS)(
+    "%s takes the signed-in user from the second UserMiddleware argument",
+    (fnName) => {
+      const filePath = path.join(FUNCTIONS_DIR, fnName, "index.ts");
+      const content = fs.readFileSync(filePath, "utf8");
+
+      // UserMiddleware calls next(req, user). A one-parameter callback
+      // receives the Request as its "user", so every lookup by user.id
+      // fails (user-access answered every action with a 500 this way).
+      const callbacks = [
+        ...content.matchAll(
+          /UserMiddleware\(\s*\w+\s*,\s*async\s*\(([^)]*)\)/g,
+        ),
+      ].map((match) => match[1].split(",").filter((p) => p.trim()).length);
+      for (const parameterCount of callbacks) {
+        expect(parameterCount).toBe(2);
+      }
+    },
+  );
+
   it("whatsapp-webhook verifies X-Hub-Signature-256 HMAC-SHA256 on POST payloads", () => {
     const filePath = path.join(FUNCTIONS_DIR, "whatsapp-webhook", "index.ts");
     const content = fs.readFileSync(filePath, "utf8");
