@@ -26,6 +26,19 @@ Effort: S (≤1 day), M (2-4 days), L (a week or more).
 | 11 | Shared calendar (meetings + task due dates + leave later) | — | M-L |
 | 12 | Arabic catalogue and RTL layout | polyglot i18n (present) | L |
 
+## Zoho CRM ideas (written 2026-12-19, one PR each, in this order)
+
+| # | Item | Effort |
+|---|---|---|
+| Z1 | ~~Duplicate check~~ Done 2026-12-19: same phone or email on a lead or contact of the company, details only when the person may open the record | S |
+| Z2 | Lead assignment rules (by source or round-robin, only to assignable people) | M |
+| Z3 | Stage rules ("blueprint"): required fields or approval before a lead or deal moves stage, enforced in the database | M |
+| Z4 | Email and WhatsApp templates with merge fields, per company | M |
+| Z5 | Web-to-lead forms for the three company websites (captcha, rate limit, duplicate check) | M |
+| Z6 | Workflow rules and reminders (needs scheduled jobs, item 7) | M |
+| Z7 | Sales targets and forecast (numbers only, no rankings that decide pay or awards) | M |
+| Z8 | Record timeline: who changed stage, amount or owner, from the audit log | M |
+
 ## Later
 
 | Item | Note |
