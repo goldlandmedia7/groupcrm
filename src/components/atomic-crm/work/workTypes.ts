@@ -45,7 +45,11 @@ export interface TaskActivity {
     | "status_changed"
     | "commented"
     | "due_changed"
-    | "reviewed";
+    | "reviewed"
+    | "checklist_added"
+    | "checklist_done"
+    | "checklist_reopened"
+    | "checklist_removed";
   from_value: string | null;
   to_value: string | null;
   comment: string | null;

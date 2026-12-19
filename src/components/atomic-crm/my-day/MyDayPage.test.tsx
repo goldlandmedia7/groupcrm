@@ -21,6 +21,10 @@ vi.mock("../work/workApi", async (importOriginal) => ({
 vi.mock("../meetings/livekitService", () => ({
   isSupabaseBackendAvailable: () => true,
 }));
+vi.mock("../work/checklistApi", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  listChecklistProgress: async () => new Map(),
+}));
 vi.mock("@/hooks/useRealtimeSync", () => ({ useRealtimeSync: () => {} }));
 
 import { MyDayPage } from "./MyDayPage";

@@ -18,6 +18,7 @@ import {
   type TaskQuery,
 } from "./workApi";
 import type { WorkPerson, WorkTask } from "./workTypes";
+import { listChecklistProgress } from "./checklistApi";
 
 /** Every task-workspace query lives under this key, refreshed together. */
 export const WORK_KEY = ["work"] as const;
@@ -62,6 +63,16 @@ export function useTasks(query: TaskQuery, enabled = true) {
     queryKey: [...WORK_KEY, "tasks", query] as QueryKey,
     queryFn: () => listTasks(query),
     enabled,
+    meta: { persist: false },
+  });
+}
+
+/** Checklist progress for every visible task: one request shared by all cards. */
+export function useChecklistProgress() {
+  return useQuery({
+    queryKey: [...WORK_KEY, "checklist-progress"] as QueryKey,
+    queryFn: listChecklistProgress,
+    staleTime: 30_000,
     meta: { persist: false },
   });
 }

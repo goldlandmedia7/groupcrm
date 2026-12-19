@@ -1,8 +1,15 @@
-import { AlertTriangle, CalendarClock, Repeat, UserRound } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  ListChecks,
+  Repeat,
+  UserRound,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { availableActions, type ActionSpec } from "./taskActions";
 import { formatDue, isOverdue } from "./taskGroups";
+import { useChecklistProgress } from "./useWorkData";
 import {
   PRIORITY_LABELS,
   PRIORITY_STYLES,
@@ -32,6 +39,7 @@ export function TaskCard({
   onAction,
 }: TaskCardProps) {
   const overdue = isOverdue(task);
+  const checklist = useChecklistProgress().data?.get(task.id);
   // Keep the card compact: up to two quick actions, the rest in the drawer.
   const actions = availableActions(task, viewerId)
     .filter((spec) => spec.action !== "cancel" && spec.action !== "reopen")
@@ -93,6 +101,19 @@ export function TaskCard({
             <span className="inline-flex items-center gap-1">
               <UserRound className="size-3.5" />
               {personName(assignee)}
+            </span>
+          )}
+          {checklist && checklist.total > 0 && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1",
+                checklist.done === checklist.total &&
+                  "text-emerald-700 dark:text-emerald-400",
+              )}
+              aria-label={`Checklist ${checklist.done} of ${checklist.total} done`}
+            >
+              <ListChecks className="size-3.5" />
+              {checklist.done}/{checklist.total}
             </span>
           )}
           {task.recurrence_id && (
