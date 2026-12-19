@@ -113,3 +113,11 @@ Each entry names the decision, why, and how to reverse it.
 5. Access requests: any active person can ask for one permission in a company they belong to, with a reason and an optional end date (at most 10 requests a day, one pending request per permission). The company's user managers are notified. Approving creates a permission exception through the existing checks: no self-approval, no scope wider than the approver's own, no changes to group administrators. Record-scoped modules are granted with "own" scope, so a wider scope needs an explicit exception from Users & access. Declining needs a reason.
 6. Access reviews: a company is "Review due" when it has never been reviewed or the last review is over 90 days old. A review snapshots the people with live access. Each person is kept or revoked (revoking needs a note and ends that company membership). Reviewers cannot revoke themselves or a Super Admin there; those changes go through the Users tab. The review completes when every person is decided.
 7. Database checks for all of this live in `supabase/tests/user_lifecycle.sql` (80 checks, rolled back).
+
+## Duplicate check (feat/duplicate-check, migration 20261219120000)
+
+1. Phone numbers are compared as digits only. A leading 00 is dropped, and UAE local forms get the 971 prefix (050…, 04…, and 9-digit mobiles starting with 5), so "+971 50 123 4567", "00971501234567", "050-123-4567" and "501234567" match. Numbers under 7 or over 15 digits are ignored. Emails are compared trimmed and lower-cased.
+2. Only people who may add leads or contacts in a company can run the check there. Matches they may open show the name, owner and a link. Matches outside their record scope show only that a record exists and which field matched, never its name, owner or id. This is a deliberate, small disclosure inside one company, so a salesperson does not add a colleague's buyer again unknowingly.
+3. The check is advisory: saving is never blocked ("Save anyway"). Archived leads are ignored. When a contact is edited, the contact itself is excluded.
+4. Leads keep their stored phone exactly as typed; normalisation happens at lookup time (expression indexes), so no existing data changes.
+5. Database checks: `supabase/tests/duplicate_check.sql` (21 checks, rolled back).
