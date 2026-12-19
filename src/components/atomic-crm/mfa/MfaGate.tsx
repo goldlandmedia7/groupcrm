@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
-import { useAuthProvider, useGetIdentity, useLogout } from "ra-core";
+import { useAuthProvider, useGetIdentity, useLogout, useNotify } from "ra-core";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,6 +28,7 @@ function MfaCheck({
 }) {
   const { identity } = useGetIdentity();
   const queryClient = useQueryClient();
+  const notify = useNotify();
   const { data, error, isPending, refetch } = useQuery({
     queryKey: [MFA_STATUS_KEY, identity?.id],
     queryFn: getMfaStatus,
@@ -90,8 +91,14 @@ function MfaCheck({
         onSubmit={async (code) => {
           await verifyTotp(data.verifiedFactors[0].id, code);
           if (trustDevice) {
-            // Signing in still works if remembering fails; it asks again next time.
-            await trustThisDevice().catch(() => undefined);
+            // Signing in still works if remembering fails, but say so: the
+            // person would otherwise wonder why the code is asked again.
+            await trustThisDevice().catch(() =>
+              notify(
+                "Signed in, but this device could not be remembered. The code will be asked again next time.",
+                { type: "warning" },
+              ),
+            );
           }
           done();
         }}
