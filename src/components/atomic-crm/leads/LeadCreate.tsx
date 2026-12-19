@@ -11,6 +11,8 @@ import { useTenantContext } from "@/hooks/useTenant";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { DuplicateWarning } from "../duplicates/DuplicateWarning";
 import { useDuplicateCheck } from "../duplicates/useDuplicateCheck";
+import { useQuery } from "@tanstack/react-query";
+import { ruleForNewLead } from "./leadRulesApi";
 
 const supabase = getSupabaseClient();
 
@@ -59,6 +61,17 @@ export const LeadCreate = () => {
     email: form.normalized_email,
   });
 
+  // Whether a company assignment rule would place this lead. When one does,
+  // the person can let it choose the owner (the default) or keep the lead.
+  const { data: ruleName = null } = useQuery({
+    queryKey: ["lead-rule-for", tenantNumber, form.source || "manual"],
+    queryFn: () => ruleForNewLead(tenantNumber as number, form.source),
+    enabled: tenantNumber != null,
+    retry: false,
+  });
+  const [useRule, setUseRule] = useState(true);
+  const assignByRule = ruleName != null && useRule;
+
   // Create lead
   const handleCreate = async (values: LeadFormData) => {
     const tenantId = tenantNumber;
@@ -89,7 +102,12 @@ export const LeadCreate = () => {
           next_followup_at: values.next_followup_at,
           source_meta: {},
           stage: "NEW",
-          owner_id: typeof identity?.id === "number" ? identity.id : null,
+          // No owner lets the company's assignment rule pick one.
+          owner_id: assignByRule
+            ? null
+            : typeof identity?.id === "number"
+              ? identity.id
+              : null,
           normalized_phone: values.normalized_phone?.toLowerCase() || null,
           normalized_email: values.normalized_email?.toLowerCase() || null,
           company_id: values.company_id ? Number(values.company_id) : null,
@@ -355,7 +373,17 @@ export const LeadCreate = () => {
           </div>
         </CardContent>
 
-        <CardFooter className="flex justify-end gap-3">
+        <CardFooter className="flex flex-wrap items-center justify-end gap-3">
+          {ruleName != null && (
+            <label className="mr-auto flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={useRule}
+                onChange={(e) => setUseRule(e.target.checked)}
+              />
+              Assign automatically ({ruleName})
+            </label>
+          )}
           <button
             type="button"
             onClick={() => window.history.back()}
