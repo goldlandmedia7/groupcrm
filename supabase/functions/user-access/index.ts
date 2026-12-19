@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { z } from "npm:zod@^3.23.8";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import {
+  DEVICE_TRUST_HEADER,
   OptionsMiddleware,
   authRedirectUrl,
   getCorsHeaders,
@@ -43,14 +44,26 @@ import {
  * Admins (anyone who can manage users or roles, or read the access audit)
  * must have passed the second sign-in step before any privileged action.
  */
-async function requireStrongAuth(actor: Actor, aal: string | null) {
+async function requireStrongAuth(
+  actor: Actor,
+  aal: string | null,
+  deviceToken: string | null,
+) {
   const { data, error } = await supabaseAdmin.rpc("crm_requires_mfa", {
     _user_id: actor.id,
   });
   if (error) throw error;
-  if (!isMfaSatisfied(data === true, aal)) {
-    throw Object.assign(new Error(MFA_REQUIRED_MESSAGE), { status: 403 });
+  if (isMfaSatisfied(data === true, aal)) return;
+  // A browser the person trusted after entering their code (30 days max).
+  if (deviceToken) {
+    const { data: trusted, error: trustError } = await supabaseAdmin.rpc(
+      "crm_trusted_device_valid",
+      { _user_id: actor.id, _token: deviceToken },
+    );
+    if (trustError) throw trustError;
+    if (trusted === true) return;
   }
+  throw Object.assign(new Error(MFA_REQUIRED_MESSAGE), { status: 403 });
 }
 
 async function accessContext(actor: Actor) {
@@ -431,6 +444,13 @@ async function revokeSessions(userId: string, removeFactors = false) {
     _remove_factors: removeFactors,
   });
   if (error) throw error;
+  // Signed out everywhere also means no browser skips the code any more.
+  const { error: deviceError } = await supabaseAdmin
+    .from("mfa_trusted_devices")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .is("revoked_at", null);
+  if (deviceError) throw deviceError;
 }
 
 async function offboardingPreview(actor: Actor, raw: unknown) {
@@ -597,7 +617,12 @@ async function handleRequest(req: Request, actor: Actor, aal: string | null) {
     return createErrorResponse(400, "Invalid access management request.");
   }
   try {
-    if (body.action !== "context") await requireStrongAuth(actor, aal);
+    if (body.action !== "context")
+      await requireStrongAuth(
+        actor,
+        aal,
+        req.headers.get(DEVICE_TRUST_HEADER)?.slice(0, 128) ?? null,
+      );
     switch (body.action) {
       case "context":
         return Response.json(await accessContext(actor), {

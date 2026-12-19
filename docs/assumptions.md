@@ -149,3 +149,12 @@ Each entry names the decision, why, and how to reverse it.
 2. An admin-set password needs at least 10 characters with a letter and a number, is checked by the server too, and is never stored by the CRM, logged or audited. A "Generate" button creates a random 14-character one without look-alike characters.
 3. At first sign-in the person is asked to choose their own password before the CRM opens. This prompt is a convenience (the flag sits in the person's own account data), not a security boundary.
 4. Setup and reset emails now say which site to open: the CRM site the admin or person is using, accepted only for our own domains. The email template adds `/auth-callback.html`; a link that lands on the home page instead (Supabase's default template) is forwarded there. Supabase still refuses a link address that is not on the project's Redirect URLs list and falls back to its Site URL, so QA's Authentication settings must list the QA site (see the PR notes).
+
+## Trusted devices for two-step login (feat/trusted-devices, migration 20261219230000)
+
+1. After entering the authenticator code, "Trust this device for 30 days" (ticked by default, with a warning for shared computers) lets that browser skip the code at later sign-ins for 30 days. Other browsers and phones still ask.
+2. The browser keeps a random 256-bit token; the database stores only its SHA-256 hash, which users cannot read. A token works only for the person it was issued to, and only from a session that entered the code (aal2) can a browser be trusted. At most 10 trusted browsers per person.
+3. The session on a trusted browser stays at Supabase level aal1. The access-management function accepts the trusted-device token in place of aal2 for admin actions, checked on the server each time.
+4. People see their trusted browsers in Profile, Security and can forget them all. Suspending, offboarding or an admin's two-step reset also forgets them. Removing an authenticator still needs a fresh code (Supabase requires aal2 for that).
+5. Risk accepted: anyone who can use that browser profile within 30 days skips the code, as with "remember me" elsewhere. The token sits in the browser's local storage, so a script running inside the CRM page could read it; such a script could already act as the signed-in person.
+6. Database checks: `supabase/tests/mfa_trusted_devices.sql` (16 checks, rolled back).

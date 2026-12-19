@@ -2,6 +2,7 @@ import type { Factor } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { getSupabaseClient } from "../providers/supabase/supabase";
+import { isThisDeviceTrusted } from "./trustedDevice";
 
 /** Six digits from an authenticator app; spaces typed by the user are dropped. */
 export const totpCodeSchema = z
@@ -17,13 +18,15 @@ export interface MfaStatus {
   /** "aal2" when the person has an authenticator that can be asked for. */
   nextLevel: string | null;
   verifiedFactors: Factor[];
+  /** This browser was trusted after a code, less than 30 days ago. */
+  trustedDevice: boolean;
 }
 
 export type MfaStep = "none" | "setup" | "verify";
 
 /** What the app must ask for before showing the CRM. */
 export function mfaStep(status: MfaStatus): MfaStep {
-  if (status.currentLevel === "aal2") return "none";
+  if (status.currentLevel === "aal2" || status.trustedDevice) return "none";
   if (status.nextLevel === "aal2" && status.verifiedFactors.length > 0) {
     return "verify";
   }
@@ -45,11 +48,19 @@ export async function loadMfaStatus(): Promise<MfaStatus> {
   if (level.error) throw level.error;
   if (requirement.error) throw requirement.error;
   if (factors.error) throw factors.error;
+  const verifiedFactors = verifiedTotp(factors.data.all);
+  const needsCode =
+    level.data.currentLevel !== "aal2" && verifiedFactors.length > 0;
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
   return {
     requiresMfa: requirement.data === true,
     currentLevel: level.data.currentLevel,
     nextLevel: level.data.nextLevel,
-    verifiedFactors: verifiedTotp(factors.data.all),
+    verifiedFactors,
+    // Only asked when a code would otherwise be needed.
+    trustedDevice:
+      needsCode && userId ? await isThisDeviceTrusted(userId) : false,
   };
 }
 
