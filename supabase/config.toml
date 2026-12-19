@@ -112,7 +112,7 @@ subject = "You've been invited to Connect – Goldland CRM"
 content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.recovery]
-subject = "Reset your Connect – Goldland CRM password"
+subject = "Set your Connect password"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.sms]

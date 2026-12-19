@@ -158,3 +158,9 @@ Each entry names the decision, why, and how to reverse it.
 4. People see their trusted browsers in Profile, Security and can forget them all. Suspending, offboarding or an admin's two-step reset also forgets them. Removing an authenticator still needs a fresh code (Supabase requires aal2 for that).
 5. Risk accepted: anyone who can use that browser profile within 30 days skips the code, as with "remember me" elsewhere. The token sits in the browser's local storage, so a script running inside the CRM page could read it; such a script could already act as the signed-in person.
 6. Database checks: `supabase/tests/mfa_trusted_devices.sql` (16 checks, rolled back).
+
+## Branded account emails (feat/branded-auth-emails)
+
+1. Password setup and reset emails use one template (`supabase/templates/recovery.html`) headed with the employee's company: the default company chosen when the admin adds them (`company_name` in the account data). Accounts made before this show "Goldland Group".
+2. The sender (address and display name) comes from the SMTP settings in Supabase Authentication, which hold one sender for the whole project. A different sender name per company would need the CRM to send these emails itself; not built.
+3. SMTP credentials are entered only in the Supabase dashboard, never in the repository or the frontend.
