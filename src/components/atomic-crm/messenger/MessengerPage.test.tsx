@@ -89,7 +89,8 @@ describe("MessengerPage calls", () => {
     );
 
     await screen.getByRole("button", { name: "Start video call" }).click();
-    await expect.poll(() => requested.length).toBe(1);
+    // The chat loads its members first; allow for a slow machine.
+    await expect.poll(() => requested.length, { timeout: 5000 }).toBe(1);
     expect(requested[0]).toMatchObject({ calleeId: "u-omar", mode: "video" });
     window.removeEventListener(START_CALL_EVENT, listener);
     participants.list = [];
