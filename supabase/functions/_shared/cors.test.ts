@@ -11,9 +11,9 @@ describe("authRedirectUrl", () => {
   it("opens setup links on the CRM site the admin is using", () => {
     expect(
       authRedirectUrl(from("https://qaconnect.goldlandcontracting.ae")),
-    ).toBe("https://qaconnect.goldlandcontracting.ae/auth-callback.html");
+    ).toBe("https://qaconnect.goldlandcontracting.ae");
     expect(authRedirectUrl(from("http://localhost:5173"))).toBe(
-      "http://localhost:5173/auth-callback.html",
+      "http://localhost:5173",
     );
   });
 
