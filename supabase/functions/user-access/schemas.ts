@@ -74,10 +74,24 @@ export const inviteSchema = z
       .max(3)
       .refine((ids) => new Set(ids).size === ids.length),
     default_tenant_id: z.number().int().min(1).max(3),
+    // Set by the admin so the person can sign in straight away; they are
+    // asked to choose their own at first sign-in. Never stored or logged.
+    password: z
+      .string()
+      .min(10, "Use at least 10 characters")
+      .max(72)
+      .regex(/[A-Za-z]/, "Use at least one letter")
+      .regex(/\d/, "Use at least one number")
+      .optional(),
+    send_setup_email: z.boolean().optional().default(true),
   })
   .refine((value) => value.tenant_ids.includes(value.default_tenant_id), {
     message: "The default company must be assigned",
     path: ["default_tenant_id"],
+  })
+  .refine((value) => value.password || value.send_setup_email, {
+    message: "Set a password or send a setup email",
+    path: ["password"],
   });
 export const overrideSchema = z.object({
   user_id: z.string().uuid(),

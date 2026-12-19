@@ -10,6 +10,7 @@ import {
 } from "../commons/authSession";
 import { getSupabaseClient } from "./supabase";
 import { loadMfaStatus } from "../../mfa/mfaApi";
+import { loadMustChangePassword } from "../../password/passwordChangeApi";
 import {
   clearPermissionCache,
   hasPermission,
@@ -400,6 +401,8 @@ export const getAuthProvider = (): AuthProvider => {
     // Two-step login state; MfaGate only runs when the provider offers it
     // (the FakeRest demo provider does not).
     getMfaStatus: loadMfaStatus,
+    // First sign-in with a password an admin set (see PasswordChangeGate).
+    getMustChangePassword: loadMustChangePassword,
     getAuthorizationDetails(authorizationId: string) {
       return getSupabaseClient().auth.oauth.getAuthorizationDetails(
         authorizationId,

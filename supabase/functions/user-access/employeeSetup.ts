@@ -79,24 +79,35 @@ export async function neverSignedInLogin(userId: string) {
   return data.user.email;
 }
 
-export async function resendSetup(actor: Actor, raw: unknown) {
+export async function resendSetup(
+  actor: Actor,
+  raw: unknown,
+  redirectTo: string | undefined,
+) {
   const input = targetSchema.parse(raw);
   await requireCanManageTarget(actor, input.user_id);
   const email = await neverSignedInLogin(input.user_id);
-  const { error } = await supabaseAdmin.auth.resetPasswordForEmail(email);
+  const { error } = await supabaseAdmin.auth.resetPasswordForEmail(email, {
+    redirectTo,
+  });
   if (error) throw error;
   await audit(actor, input.user_id, "user.setup_email.sent");
   return { success: true };
 }
 
 /** A one-time set-password link for the admin to pass on privately. Never logged. */
-export async function setupLink(actor: Actor, raw: unknown) {
+export async function setupLink(
+  actor: Actor,
+  raw: unknown,
+  redirectTo: string | undefined,
+) {
   const input = targetSchema.parse(raw);
   await requireCanManageTarget(actor, input.user_id);
   const email = await neverSignedInLogin(input.user_id);
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({
     type: "recovery",
     email,
+    options: { redirectTo },
   });
   if (error || !data?.properties?.action_link)
     throw error ?? new Error("Could not create a setup link.");
