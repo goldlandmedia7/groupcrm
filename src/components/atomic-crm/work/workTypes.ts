@@ -99,7 +99,12 @@ export interface WorkNotification {
   notification_type: string;
   title: string;
   body: string | null;
-  payload: { task_id?: number; report_id?: number; lead_id?: number };
+  payload: {
+    task_id?: number;
+    report_id?: number;
+    lead_id?: number;
+    call_id?: number;
+  };
   read_at: string | null;
   created_at: string;
 }

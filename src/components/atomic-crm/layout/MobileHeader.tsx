@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { GlobalSearchButton } from "../search/GlobalSearchButton";
 import { NotificationBell } from "../work/NotificationBell";
+import { CallButton } from "../calls/CallButton";
 
 const MOBILE_NAV_ITEMS = [
   { label: "Dashboard", to: "/", icon: LayoutDashboard },
@@ -51,6 +52,7 @@ const MobileHeader = ({ children }: { children: React.ReactNode }) => {
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <GlobalSearchButton variant="icon" />
+        <CallButton />
         <NotificationBell />
         <DropdownMenu>
           <DropdownMenuTrigger
