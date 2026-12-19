@@ -25,6 +25,7 @@ Effort: S (≤1 day), M (2-4 days), L (a week or more).
 | 10 | ~~Meeting outcomes~~ Done 2026-12-19: notes, decisions and action items on the meeting page; action items become tasks | meetings, tasks | M |
 | 11 | Shared calendar (meetings + task due dates + leave later) | — | M-L |
 | 12 | Arabic catalogue and RTL layout | polyglot i18n (present) | L |
+| 13 | ~~Direct calls~~ Done 2026-12-19: ring one colleague (voice or video) with Accept / Decline, missed-call notice, "Calls" permission in Users & access | meetings, RBAC | M |
 
 ## Zoho CRM ideas (written 2026-12-19, one PR each, in this order)
 

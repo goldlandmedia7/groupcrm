@@ -11,6 +11,7 @@ import { AccessSync } from "../root/AccessSync";
 import { MfaGate } from "../mfa/MfaGate";
 import { MobileNavigation } from "./MobileNavigation";
 import { PullToRefresh } from "./PullToRefresh";
+import { CallCenter } from "../calls/CallCenter";
 
 export const MobileLayout = ({ children }: { children: ReactNode }) => {
   useConfigurationLoader();
@@ -19,6 +20,7 @@ export const MobileLayout = ({ children }: { children: ReactNode }) => {
       <DataImportProvider>
         <ScrollRestoration />
         <AccessSync />
+        <CallCenter />
         <PullToRefresh />
         <ErrorBoundary FallbackComponent={Error}>
           <Suspense fallback={<Skeleton className="h-12 w-12 rounded-full" />}>

@@ -47,6 +47,7 @@ import {
   toggleMessageReaction,
   type CreateConversationInput,
 } from "./chatApi";
+import { requestCall } from "../calls/callsApi";
 import { AttachProjectModal } from "./AttachProjectModal";
 import { MeetingPanel } from "../meetings/MeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
@@ -115,6 +116,27 @@ export const MessengerPage = () => {
   };
 
   const handleStartInstantCall = async (mode: "audio" | "video") => {
+    // One-to-one chats ring the other person directly (they accept or
+    // decline); group chats keep starting a group call room.
+    if (activeConversation?.type === "dm") {
+      try {
+        const members = await fetchConversationParticipants([
+          activeConversation.id,
+        ]);
+        const other = members.find(
+          (m) => m.user_id && m.user_id !== authUserId,
+        );
+        if (!other?.user_id) throw new Error("No one else in this chat");
+        requestCall({
+          calleeId: other.user_id,
+          calleeName: conversationTitle(activeConversation),
+          mode,
+        });
+      } catch {
+        notify("Could not start the call", { type: "error" });
+      }
+      return;
+    }
     // The conversation's tenant is authoritative: the meeting must live in
     // the same tenant so its members are eligible for invitation and tokens.
     const tenantId =
@@ -134,7 +156,7 @@ export const MessengerPage = () => {
     const newMeeting: Partial<Meeting> = {
       title: `${conversationTitle(activeConversation)} — ${label}`,
       tenant_id: tenantId,
-      kind: activeConversation?.type === "dm" ? "call" : "instant",
+      kind: "instant",
       project_id: activeConversation?.project_id,
       host_id: authUserId,
       scheduled_start: now.toISOString(),

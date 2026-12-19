@@ -10,6 +10,7 @@ import { AccessSync } from "../root/AccessSync";
 import { MfaGate } from "../mfa/MfaGate";
 import Header from "./Header";
 import { GlobalShortcutsHandler } from "./GlobalShortcutsHandler";
+import { CallCenter } from "../calls/CallCenter";
 
 export const Layout = ({ children }: { children: ReactNode }) => {
   useConfigurationLoader();
@@ -20,6 +21,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
         <div className="min-h-screen flex flex-col w-full overflow-x-hidden bg-background text-foreground">
           <GlobalShortcutsHandler />
           <AccessSync />
+          <CallCenter />
           <Header />
           <main
             className="w-full flex-1 max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-4 overflow-x-hidden"

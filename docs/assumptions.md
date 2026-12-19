@@ -131,3 +131,14 @@ Each entry names the decision, why, and how to reverse it.
 5. Rules are managed by people who can edit every deal of the company (deals.edit at company or group scope) or who hold deals.manage. No role permission changed. Everyone else, including other companies and anonymous visitors, cannot read them.
 6. Approval before a stage (Zoho's "approval transition") is not built. It belongs with the generic approvals item on the roadmap. The existing `stage_transitions` seed table is left unused and unchanged.
 7. Database checks: `supabase/tests/deal_stage_rules.sql` (22 checks, rolled back).
+
+## Direct calls (feat/direct-calls, migration 20261219210000)
+
+1. A new permission, Calls ("calls.create" to start calls, "calls.list" for one's own history), is granted to every built-in role except Viewer, at company scope (Super Admin: group). Admins change it per role in Roles or per person in Exceptions; a "deny" exception removes calling from one person. Its scope decides whom you may ring: company, or narrower (team, department, own) when an admin sets it.
+2. Anyone active can receive a call, Viewers included, but only in a company they share with the caller. Suspended or disabled people cannot be called. Calls across companies need group scope (Super Admin by default).
+3. A call is a LiveKit room of kind "call", created by the database, closed to guests. Accepting admits the callee to that room, so the existing meeting-token function lets them in unchanged.
+4. A call rings for 45 seconds, then it is "missed" and the callee gets a bell notification. If the caller cancels while it rings, the callee also gets "Missed call". Expiry runs whenever either side acts or the ring timer ends, so no scheduled job is needed. Answered calls left open over 2 hours are closed.
+5. One ringing call per person at a time; someone on another call shows as busy. A caller can start at most 10 calls in 10 minutes.
+6. Only the two people on a call can see it. There is no recording, no online or presence status, and no call analytics (rule 7). The ring tone is generated in the browser; browsers may keep it silent until the person has clicked the page once, and the ringing card still shows.
+7. In the Messenger, the call buttons of a one-to-one chat now ring the other person. Group chats keep starting a group call room as before. The Call button in the top bar is shown only to people with the Calls permission; the database checks it again on every call.
+8. Database checks: `supabase/tests/direct_calls.sql` (30 checks, rolled back).
