@@ -121,3 +121,14 @@ Each entry names the decision, why, and how to reverse it.
 3. The check is advisory: saving is never blocked ("Save anyway"). Archived leads are ignored. When a contact is edited, the contact itself is excluded.
 4. Leads keep their stored phone exactly as typed; normalisation happens at lookup time (expression indexes), so no existing data changes.
 5. Database checks: `supabase/tests/duplicate_check.sql` (21 checks, rolled back).
+
+## Lead assignment rules (feat/lead-assignment-rules, migration 20261219150000)
+
+1. Rules are per company: a name, an optional lead source (empty means any source) and an ordered list of people who take turns. A rule for a specific source is used before an "any source" rule, then the lowest position.
+2. Rules only place leads that arrive without an owner. On the Add lead form, when a rule applies, "Assign automatically (rule name)" is ticked by default and saves the lead without an owner. Unticking keeps the old behaviour (the person who adds the lead owns it). Website forms and webhooks will insert unowned leads, so the same rules apply to them.
+3. With no matching rule, or nobody in it who can still work leads, an unowned lead goes to its creator, as before.
+4. Only people who can work leads in that company can be in a rule: an active account, a live membership there, and leads.edit through their role or an exception. People who later lose that access are skipped automatically.
+5. Rules can be seen and changed only by people who edit every lead of the company (leads.edit at company or group scope, i.e. Company Admin and Super Admin) or hold leads.manage. No role permission was changed for this.
+6. The turn pointer is kept by the database. It only moves inside the lead insert and resets when the list of people changes.
+7. The new owner gets a "New lead assigned to you" notification that opens the lead (not when they assigned it to themselves). The lead's source_meta records which rule placed it.
+8. Database checks: `supabase/tests/lead_assignment_rules.sql` (28 checks, rolled back).
