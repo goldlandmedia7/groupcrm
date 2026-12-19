@@ -28,6 +28,8 @@ export const ForgotPasswordPage = () => {
       setLoading(true);
       await resetPassword({
         email: values.email,
+        // Open the reset link on this site, not the project's default URL.
+        redirectTo: window.location.origin,
       });
     } catch (error: any) {
       notify(

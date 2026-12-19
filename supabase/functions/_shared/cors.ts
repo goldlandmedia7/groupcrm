@@ -53,3 +53,29 @@ export function OptionsMiddleware(
 
   return next(req);
 }
+
+/**
+ * Where account-setup and password-reset links should open: the CRM site the
+ * admin is using, when it is one of ours. Without it Supabase falls back to
+ * the project's Site URL. Preview hosts (*.vercel.app) are not accepted here,
+ * since anyone can create one.
+ */
+export function authRedirectUrl(req: Request): string | undefined {
+  const origin = req.headers.get("origin") ?? "";
+  let host = "";
+  try {
+    const url = new URL(origin);
+    if (url.origin !== origin) return undefined;
+    host = url.hostname;
+  } catch {
+    return undefined;
+  }
+  const isOurs =
+    ALLOWED_ORIGINS.includes(origin) ||
+    (origin.startsWith("https://") &&
+      (host.endsWith(".goldlandcontracting.ae") ||
+        host.endsWith(".groupcrm.ae")));
+  // The site address only: the email template adds "/auth-callback.html",
+  // and a link that lands on the home page is forwarded there too.
+  return isOurs ? origin : undefined;
+}

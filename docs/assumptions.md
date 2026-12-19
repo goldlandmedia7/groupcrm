@@ -142,3 +142,10 @@ Each entry names the decision, why, and how to reverse it.
 6. Only the two people on a call can see it. There is no recording, no online or presence status, and no call analytics (rule 7). The ring tone is generated in the browser; browsers may keep it silent until the person has clicked the page once, and the ringing card still shows.
 7. In the Messenger, the call buttons of a one-to-one chat now ring the other person. Group chats keep starting a group call room as before. The Call button in the top bar is shown only to people with the Calls permission; the database checks it again on every call.
 8. Database checks: `supabase/tests/direct_calls.sql` (30 checks, rolled back).
+
+## Adding employees with a password (fix/user-setup-password)
+
+1. When adding a user, the admin chooses how they sign in: "Set a password now" (default) or "Email them a setup link". With a password, the account is confirmed at once and the person can sign in straight away; emailing a setup link as well is an optional tick box.
+2. An admin-set password needs at least 10 characters with a letter and a number, is checked by the server too, and is never stored by the CRM, logged or audited. A "Generate" button creates a random 14-character one without look-alike characters.
+3. At first sign-in the person is asked to choose their own password before the CRM opens. This prompt is a convenience (the flag sits in the person's own account data), not a security boundary.
+4. Setup and reset emails now say which site to open: the CRM site the admin or person is using, accepted only for our own domains. The email template adds `/auth-callback.html`; a link that lands on the home page instead (Supabase's default template) is forwarded there. Supabase still refuses a link address that is not on the project's Redirect URLs list and falls back to its Site URL, so QA's Authentication settings must list the QA site (see the PR notes).

@@ -1,7 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { z } from "npm:zod@^3.23.8";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
-import { OptionsMiddleware, getCorsHeaders } from "../_shared/cors.ts";
+import {
+  OptionsMiddleware,
+  authRedirectUrl,
+  getCorsHeaders,
+} from "../_shared/cors.ts";
 import { createErrorResponse } from "../_shared/utils.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
@@ -95,7 +99,11 @@ async function accessContext(actor: Actor) {
   };
 }
 
-async function inviteUser(actor: Actor, raw: unknown) {
+async function inviteUser(
+  actor: Actor,
+  raw: unknown,
+  redirectTo: string | undefined,
+) {
   const input = inviteSchema.parse(raw);
   for (const tenantId of input.tenant_ids)
     await requirePermission(actor, "users.manage", tenantId);
@@ -121,10 +129,14 @@ async function inviteUser(actor: Actor, raw: unknown) {
     await supabaseAdmin.auth.admin.createUser({
       id: userId,
       email: input.email,
-      email_confirm: false,
+      // With a password set by the admin the person can sign in at once.
+      ...(input.password
+        ? { password: input.password, email_confirm: true }
+        : { email_confirm: false }),
       user_metadata: {
         first_name: input.first_name,
         last_name: input.last_name,
+        ...(input.password ? { must_change_password: true } : {}),
       },
     });
   if (createError || !created.user) {
@@ -177,8 +189,12 @@ async function inviteUser(actor: Actor, raw: unknown) {
       .eq("user_id", userId);
     throw assignmentError;
   }
+  if (!input.send_setup_email) {
+    return { user_id: userId, email_sent: false, password_set: true };
+  }
   const { error: emailError } = await supabaseAdmin.auth.resetPasswordForEmail(
     input.email,
+    { redirectTo },
   );
   if (emailError) {
     return {
@@ -188,7 +204,11 @@ async function inviteUser(actor: Actor, raw: unknown) {
         "The account was created, but the password setup email could not be sent. Resend it from the user record.",
     };
   }
-  return { user_id: userId, email_sent: true };
+  return {
+    user_id: userId,
+    email_sent: true,
+    password_set: Boolean(input.password),
+  };
 }
 
 async function listUsers(actor: Actor, search: string) {
@@ -591,9 +611,12 @@ async function handleRequest(req: Request, actor: Actor, aal: string | null) {
         return Response.json(result, { headers: getCorsHeaders(req) });
       }
       case "invite_user":
-        return Response.json(await inviteUser(actor, body), {
-          headers: getCorsHeaders(req),
-        });
+        return Response.json(
+          await inviteUser(actor, body, authRedirectUrl(req)),
+          {
+            headers: getCorsHeaders(req),
+          },
+        );
       case "list_roles": {
         const tenantId =
           body.tenant_id == null
@@ -642,13 +665,19 @@ async function handleRequest(req: Request, actor: Actor, aal: string | null) {
           headers: getCorsHeaders(req),
         });
       case "resend_setup":
-        return Response.json(await resendSetup(actor, body), {
-          headers: getCorsHeaders(req),
-        });
+        return Response.json(
+          await resendSetup(actor, body, authRedirectUrl(req)),
+          {
+            headers: getCorsHeaders(req),
+          },
+        );
       case "setup_link":
-        return Response.json(await setupLink(actor, body), {
-          headers: getCorsHeaders(req),
-        });
+        return Response.json(
+          await setupLink(actor, body, authRedirectUrl(req)),
+          {
+            headers: getCorsHeaders(req),
+          },
+        );
       case "reset_mfa":
         return Response.json(await resetMfa(actor, body), {
           headers: getCorsHeaders(req),
