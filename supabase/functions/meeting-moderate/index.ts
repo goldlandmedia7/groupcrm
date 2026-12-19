@@ -6,6 +6,7 @@ import { OptionsMiddleware } from "../_shared/cors.ts";
 import { UserMiddleware } from "../_shared/authentication.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
 import { isUuid, parseMeetingId } from "../_shared/meetingAccess.ts";
+import { mintLiveKitAdminJwt } from "../_shared/livekitToken.ts";
 import {
   canModerateMeeting,
   jsonResponse,
@@ -26,7 +27,7 @@ class LiveKitRequestError extends Error {
 
 const livekitRequest = async (
   method: string,
-  body: Record<string, unknown>,
+  body: { room: string; identity?: string },
 ): Promise<void> => {
   const url = Deno.env.get("LIVEKIT_URL")?.replace(/\/$/, "");
   const key = Deno.env.get("LIVEKIT_API_KEY");
@@ -40,7 +41,11 @@ const livekitRequest = async (
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Basic ${btoa(`${key}:${secret}`)}`,
+        Authorization: `Bearer ${await mintLiveKitAdminJwt({
+          apiKey: key,
+          apiSecret: secret,
+          room: body.room,
+        })}`,
       },
       body: JSON.stringify(body),
     },
