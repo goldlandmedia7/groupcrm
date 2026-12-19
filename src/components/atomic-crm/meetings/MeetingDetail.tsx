@@ -33,6 +33,7 @@ import { getAuthUserId } from "../providers/commons/canAccess";
 import type { Meeting } from "../types";
 import { InviteMembersDialog } from "./InviteMembersDialog";
 import { MeetingJoinAction } from "./MeetingJoinAction";
+import { MeetingOutcomesCard } from "./MeetingOutcomesCard";
 import { MeetingPanel } from "./MeetingPanel";
 import { MeetingParticipantsCard } from "./MeetingParticipantsCard";
 import { useMeetingParticipants } from "./useMeetingParticipants";
@@ -60,6 +61,10 @@ export const MeetingDetail = () => {
   const { canAccess: canManageMeetings = false } = useCanAccess({
     resource: "meetings",
     action: "manage",
+  });
+  const { canAccess: canEditMeetings = false } = useCanAccess({
+    resource: "meetings",
+    action: "edit",
   });
   const isHost = Boolean(authUserId && meeting?.host_id === authUserId);
   const canModerate = isHost || canManageMeetings;
@@ -400,6 +405,12 @@ export const MeetingDetail = () => {
           </Card>
         </div>
       </div>
+
+      <MeetingOutcomesCard
+        meetingId={meeting.id}
+        tenantId={meeting.tenant_id}
+        canEdit={isHost || canEditMeetings}
+      />
 
       {/* In-Call Modal */}
       <Dialog open={isCallOpen} onOpenChange={setIsCallOpen}>
