@@ -14,6 +14,8 @@ const auth = vi.hoisted(() => ({
   provider: undefined as undefined | { getMfaStatus?: () => Promise<unknown> },
   // Trusted-device tokens the fake database knows (token -> user).
   trusted: new Map<string, string>(),
+  trustFails: false,
+  notify: vi.fn(),
 }));
 
 vi.mock("../providers/supabase/supabase", () => {
@@ -79,7 +81,7 @@ vi.mock("../providers/supabase/supabase", () => {
         if (auth.rpcFails)
           return { data: null, error: new Error("network down") };
         if (name === "crm_trust_this_device") {
-          if (auth.level !== "aal2") {
+          if (auth.trustFails || auth.level !== "aal2") {
             return { data: null, error: new Error("Enter your code first") };
           }
           const token = "a".repeat(63) + String(auth.trusted.size);
@@ -102,6 +104,7 @@ vi.mock("ra-core", async (importOriginal) => ({
   ...(await importOriginal<typeof RaCore>()),
   useGetIdentity: () => ({ identity: { id: "user-1" } }),
   useLogout: () => vi.fn(),
+  useNotify: () => auth.notify,
   useAuthProvider: () => auth.provider,
 }));
 
@@ -137,6 +140,8 @@ describe("MfaGate", () => {
     auth.factors = [];
     auth.provider = { getMfaStatus: loadMfaStatus };
     auth.trusted.clear();
+    auth.trustFails = false;
+    auth.notify.mockReset();
     window.localStorage.clear();
   });
 
@@ -243,5 +248,20 @@ describe("MfaGate", () => {
     await expect
       .element(second.getByText("Enter your authentication code"))
       .toBeVisible();
+  });
+
+  it("says so when this device could not be remembered, and still signs in", async () => {
+    auth.factors = [VERIFIED];
+    auth.trustFails = true;
+    const screen = await renderGate();
+
+    await screen.getByLabelText("Authentication code").fill("246810");
+    await screen.getByRole("button", { name: "Verify" }).click();
+
+    await expect.element(screen.getByText("CRM home")).toBeVisible();
+    expect(auth.notify).toHaveBeenCalledWith(
+      expect.stringMatching(/could not be remembered/),
+      { type: "warning" },
+    );
   });
 });
