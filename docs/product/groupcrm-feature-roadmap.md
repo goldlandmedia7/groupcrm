@@ -21,8 +21,8 @@ Effort: S (≤1 day), M (2-4 days), L (a week or more).
 |---|---|---|---|
 | 7 | Scheduled jobs (Supabase Cron / pg_cron on QA): membership expiry, recurring tasks, follow-up reminders, overdue invoices | platform enablement | M |
 | 8 | Receivables report: invoices by status, aging, payments received per company | finance (done) | M |
-| 9 | ~~Checklists on tasks~~ Done 2026-12-19 (`task_checklist_items`, task drawer, card progress). Subtasks as separate assignable tasks: not built | task workflow (done) | M |
-| 10 | Meeting outcomes: notes and action items that create tasks | meetings, tasks | M |
+| 9 | Subtasks and checklists on tasks | task workflow (done) | M |
+| 10 | ~~Meeting outcomes~~ Done 2026-12-19: notes, decisions and action items on the meeting page; action items become tasks | meetings, tasks | M |
 | 11 | Shared calendar (meetings + task due dates + leave later) | — | M-L |
 | 12 | Arabic catalogue and RTL layout | polyglot i18n (present) | L |
 
