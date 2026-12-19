@@ -32,7 +32,7 @@ Effort: S (≤1 day), M (2-4 days), L (a week or more).
 |---|---|---|
 | Z1 | ~~Duplicate check~~ Done 2026-12-19: same phone or email on a lead or contact of the company, details only when the person may open the record | S |
 | Z2 | Lead assignment rules (by source or round-robin, only to assignable people) | M |
-| Z3 | Stage rules ("blueprint"): required fields or approval before a lead or deal moves stage, enforced in the database | M |
+| Z3 | ~~Stage rules~~ Done 2026-12-19 for deals: required details before a stage, enforced in the database (approval step later, with generic approvals) | M |
 | Z4 | Email and WhatsApp templates with merge fields, per company | M |
 | Z5 | Web-to-lead forms for the three company websites (captcha, rate limit, duplicate check) | M |
 | Z6 | Workflow rules and reminders (needs scheduled jobs, item 7) | M |

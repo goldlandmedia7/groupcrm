@@ -121,3 +121,13 @@ Each entry names the decision, why, and how to reverse it.
 3. The check is advisory: saving is never blocked ("Save anyway"). Archived leads are ignored. When a contact is edited, the contact itself is excluded.
 4. Leads keep their stored phone exactly as typed; normalisation happens at lookup time (expression indexes), so no existing data changes.
 5. Database checks: `supabase/tests/duplicate_check.sql` (21 checks, rolled back).
+
+## Deal stage rules (feat/stage-rules, migration 20261219180000)
+
+1. Stage rules cover deals, the sales pipeline on the board. No screen changes a lead's stage today, so leads have no rules yet.
+2. Per company and stage, a rule lists what a deal needs before it can enter that stage. The choices are amount (above 0), expected closing date, client organisation, at least one contact, description, reason, and a quotation linked to the deal. One rule per stage; it can be paused.
+3. The database checks a deal when its stage changes and when it is created, whether the change comes from the board, the edit form, an import or the API. The error lists what is missing. Deals already in a stage are not re-checked when other details change, so a rule added later never locks existing deals.
+4. The board asks the database before moving a card. When details are missing, it shows "To move this deal to Won, add: …" and the card stays where it was. If the server refuses a move anyway, the error is shown and the board reloads (before, a failed move was silent).
+5. Rules are managed by people who can edit every deal of the company (deals.edit at company or group scope) or who hold deals.manage. No role permission changed. Everyone else, including other companies and anonymous visitors, cannot read them.
+6. Approval before a stage (Zoho's "approval transition") is not built. It belongs with the generic approvals item on the roadmap. The existing `stage_transitions` seed table is left unused and unchanged.
+7. Database checks: `supabase/tests/deal_stage_rules.sql` (22 checks, rolled back).
