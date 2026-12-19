@@ -142,6 +142,15 @@
       }
     </style>
     <script>
+      // A password setup or reset link that lands on the home page (Supabase's
+      // default email template) goes to the page that opens "Set password".
+      if (
+        /^#access_token=/.test(location.hash) &&
+        /[&#]type=(recovery|invite)(&|$)/.test(location.hash)
+      ) {
+        location.replace("/auth-callback.html" + location.hash);
+      }
+
       // Automatically clean up stale service workers in development to prevent stuck caches
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker

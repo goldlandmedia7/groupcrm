@@ -78,5 +78,7 @@ export function authRedirectUrl(req: Request): string | undefined {
     (origin.startsWith("https://") &&
       (host.endsWith(".goldlandcontracting.ae") ||
         host.endsWith(".groupcrm.ae")));
-  return isOurs ? `${origin}/auth-callback.html` : undefined;
+  // The site address only: the email template adds "/auth-callback.html",
+  // and a link that lands on the home page is forwarded there too.
+  return isOurs ? origin : undefined;
 }

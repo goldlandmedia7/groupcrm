@@ -29,7 +29,7 @@ export const ForgotPasswordPage = () => {
       await resetPassword({
         email: values.email,
         // Open the reset link on this site, not the project's default URL.
-        redirectTo: `${window.location.origin}/auth-callback.html`,
+        redirectTo: window.location.origin,
       });
     } catch (error: any) {
       notify(
