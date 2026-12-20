@@ -177,18 +177,13 @@ export async function moderateMeeting(
   participantIdentity?: string,
 ): Promise<void> {
   assertBackend("Moderation is unavailable.");
-  const { error } = await getSupabaseClient().functions.invoke(
-    "meeting-moderate",
-    {
-      method: "POST",
-      body: {
-        meeting_id: String(meetingId),
-        action,
-        participant_identity: participantIdentity,
-      },
-    },
-  );
-  if (error) throw error;
+  // Errors carry the server's reason (e.g. "The video service rejected the
+  // request") instead of supabase-js's generic "non-2xx status code".
+  await invokeMeetingFunction<{ ok: boolean }>("meeting-moderate", {
+    meeting_id: String(meetingId),
+    action,
+    participant_identity: participantIdentity,
+  });
 }
 
 export interface GuestRequestResponse {
