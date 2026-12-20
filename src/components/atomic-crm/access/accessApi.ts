@@ -11,7 +11,9 @@ export type UserRow = {
   /** Null until the person has signed in for the first time. */
   last_sign_in_at?: string | null;
   phone?: string;
+  employee_code?: string | null;
   designation?: string;
+  department?: string;
   memberships: Array<{
     tenant_id: number;
     is_default: boolean;

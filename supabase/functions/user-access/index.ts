@@ -10,6 +10,7 @@ import {
 import { createErrorResponse } from "../_shared/utils.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
+import { updateUserDetails } from "./updateUserDetails.ts";
 import {
   can,
   isSuperAdmin,
@@ -679,6 +680,10 @@ async function handleRequest(req: Request, actor: Actor, aal: string | null) {
         });
       case "set_user_status":
         return Response.json(await setUserStatus(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "update_user_details":
+        return Response.json(await updateUserDetails(actor, body), {
           headers: getCorsHeaders(req),
         });
       case "offboarding_preview":
