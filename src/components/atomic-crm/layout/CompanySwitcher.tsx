@@ -54,7 +54,7 @@ export const CompanySwitcher = () => {
             )}
             {tenant?.branding.logo || "ALL"}
           </span>
-          <span className="font-semibold max-w-[90px] md:max-w-[140px] xl:max-w-[180px] truncate hidden sm:inline-block">
+          <span className="font-semibold max-w-[90px] md:max-w-[140px] xl:max-w-[180px] truncate hidden lg:inline-block">
             {tenant?.name || "Group Overview"}
           </span>
           <ChevronDown className="h-3 w-3 opacity-60 ml-0.5 shrink-0" />

@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { memoryStore, type AuthProvider } from "ra-core";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ComponentType, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import cloneDeep from "lodash/cloneDeep";
 import { toast } from "sonner";
@@ -138,6 +138,7 @@ export const StoryWrapper = ({
   dealStages,
   dealCategories,
   companySectors,
+  layout: Layout,
 }: {
   authProvider?: Partial<AuthProvider>;
   children: ReactNode;
@@ -148,6 +149,8 @@ export const StoryWrapper = ({
   dealStages?: ConfigurationContextValue["dealStages"];
   dealCategories?: ConfigurationContextValue["dealCategories"];
   companySectors?: ConfigurationContextValue["companySectors"];
+  // Wraps every page, e.g. the real mobile shell; defaults to a bare frame.
+  layout?: ComponentType<{ children: ReactNode }>;
 }) => {
   const authProvider = useMemo(
     () => ({ ...createTestAuthProvider(), ...authProviderOverrides }),
@@ -188,7 +191,7 @@ export const StoryWrapper = ({
         companySectors={companySectors}
         layout={({ children }) => (
           <DataImportProvider>
-            {children}
+            {Layout ? <Layout>{children}</Layout> : children}
             <Notification />
           </DataImportProvider>
         )}

@@ -239,11 +239,11 @@ export function UserAccessPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-7xl space-y-5 md:p-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-sm text-muted-foreground">Administration</p>
-          <h1 className="text-2xl font-semibold">Users & access</h1>
+          <h1 className="text-xl md:text-2xl font-semibold">Users & access</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Manage team accounts, company membership, and permission roles.
           </p>

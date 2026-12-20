@@ -181,7 +181,7 @@ export const ProjectList = () => {
       {/* Header & Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">
             Projects &amp; Operations
           </h1>
           <p className="text-sm text-muted-foreground">
