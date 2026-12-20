@@ -235,7 +235,7 @@ export const GuestWaitingRoomPage = () => {
             <Video className="h-5 w-5" />
           </div>
           <CardTitle className="text-xl font-bold">
-            Group CRM Meeting Room
+            Connect Meeting Room
           </CardTitle>
           <CardDescription className="text-xs">
             Passcode:{" "}

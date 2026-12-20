@@ -542,6 +542,7 @@ const MobileAdmin = (
             }
           />
           <Route path="/request-access" element={<RequestAccessPage />} />
+          <Route path={ProfilePage.path} element={<ProfilePage />} />
           <Route path="/my-day" element={<MyDayPage />} />
           <Route
             path="/quotes"

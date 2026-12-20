@@ -14,18 +14,18 @@ const Wrapper = ({ children }: { children: React.ReactNode }) => {
   return (
     <>
       <MobileHeader>
-        <div className="flex items-center gap-2 text-secondary-foreground no-underline py-3">
+        <div className="flex min-w-0 items-center gap-2 text-secondary-foreground no-underline py-3">
           <img
-            className="[.light_&]:hidden h-6"
+            className="[.light_&]:hidden h-6 shrink-0"
             src={darkModeLogo}
             alt={title}
           />
           <img
-            className="[.dark_&]:hidden h-6"
+            className="[.dark_&]:hidden h-6 shrink-0"
             src={lightModeLogo}
             alt={title}
           />
-          <h1 className="text-xl font-semibold">{title}</h1>
+          <h1 className="truncate text-xl font-semibold">{title}</h1>
         </div>
       </MobileHeader>
       <MobileContent>{children}</MobileContent>

@@ -1,136 +1,70 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { z } from "npm:zod@^3.23.8";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
-import { OptionsMiddleware, getCorsHeaders } from "../_shared/cors.ts";
+import {
+  DEVICE_TRUST_HEADER,
+  OptionsMiddleware,
+  authRedirectUrl,
+  getCorsHeaders,
+} from "../_shared/cors.ts";
 import { createErrorResponse } from "../_shared/utils.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
+import { updateUserDetails } from "./updateUserDetails.ts";
+import {
+  can,
+  isSuperAdmin,
+  requireCanManageTarget,
+  requirePermission,
+  type Actor,
+} from "./permissions.ts";
+import {
+  effectiveAccess,
+  lastSignIns,
+  resendSetup,
+  setupLink,
+} from "./employeeSetup.ts";
+import {
+  roleSchema,
+  assignmentSchema,
+  inviteSchema,
+  overrideSchema,
+  offboardSchema,
+  decisionSchema,
+  statusSchema,
+  resetMfaSchema,
+} from "./schemas.ts";
+import { readBearerToken } from "../_shared/authToken.ts";
+import {
+  MFA_REQUIRED_MESSAGE,
+  isMfaSatisfied,
+  readTokenAal,
+} from "../_shared/mfaPolicy.ts";
 
-// own / team / department are accepted for record-scoped modules; the database
-// (crm_save_access_role, crm_save_user_permission_override) enforces which.
-const scopeSchema = z.enum(["own", "team", "department", "tenant", "group"]);
-const permissionSchema = z.object({
-  permission_key: z
-    .string()
-    .regex(
-      /^[a-z][a-z0-9_-]*\.(list|show|view|create|edit|delete|export|manage)$/,
-    ),
-  allowed: z.boolean(),
-  data_scope: scopeSchema,
-});
-const roleSchema = z.object({
-  role_id: z.number().int().positive().optional(),
-  tenant_id: z.number().int().min(1).max(3).nullable().optional(),
-  role_key: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z][a-z0-9_]{1,39}$/),
-  label: z.string().trim().min(2).max(80),
-  description: z.string().trim().max(500).default(""),
-  permissions: z.array(permissionSchema).max(300),
-});
-const MAX_TEMPORARY_DAYS = 180;
-const effectiveToSchema = z
-  .string()
-  .datetime({ offset: true })
-  .nullable()
-  .optional()
-  .refine((value) => {
-    if (!value) return true;
-    const end = new Date(value).getTime();
-    return (
-      end > Date.now() && end <= Date.now() + MAX_TEMPORARY_DAYS * 86_400_000
-    );
-  }, `Temporary access must end within the next ${MAX_TEMPORARY_DAYS} days`);
-const assignmentSchema = z.object({
-  effective_to: effectiveToSchema,
-  user_id: z.string().uuid(),
-  access_role_id: z.number().int().positive(),
-  tenant_ids: z
-    .array(z.number().int().min(1).max(3))
-    .min(1)
-    .max(3)
-    .refine((ids) => new Set(ids).size === ids.length),
-  default_tenant_id: z.number().int().min(1).max(3),
-});
-const inviteSchema = z
-  .object({
-    email: z
-      .string()
-      .trim()
-      .email()
-      .transform((value) => value.toLowerCase()),
-    first_name: z.string().trim().min(1).max(100),
-    last_name: z.string().trim().min(1).max(100),
-    phone: z.string().trim().max(40).optional().default(""),
-    employee_code: z.string().trim().max(40).optional().default(""),
-    designation: z.string().trim().max(100).optional().default(""),
-    department: z.string().trim().max(100).optional().default(""),
-    access_role_id: z.number().int().positive(),
-    tenant_ids: z
-      .array(z.number().int().min(1).max(3))
-      .min(1)
-      .max(3)
-      .refine((ids) => new Set(ids).size === ids.length),
-    default_tenant_id: z.number().int().min(1).max(3),
-  })
-  .refine((value) => value.tenant_ids.includes(value.default_tenant_id), {
-    message: "The default company must be assigned",
-    path: ["default_tenant_id"],
-  });
-const overrideSchema = z.object({
-  user_id: z.string().uuid(),
-  tenant_id: z.number().int().min(1).max(3).nullable().optional(),
-  permission_key: permissionSchema.shape.permission_key,
-  effect: z.enum(["allow", "deny"]),
-  data_scope: scopeSchema,
-  reason: z.string().trim().min(5).max(500),
-  expires_at: z.string().datetime().nullable().optional(),
-});
-const offboardSchema = z.object({
-  user_id: z.string().uuid(),
-  handover_to: z.string().uuid(),
-  reason: z.string().trim().min(5).max(500),
-});
-const decisionSchema = z.object({
-  request_id: z.number().int().positive(),
-  approve: z.boolean(),
-  note: z.string().trim().max(500).optional().default(""),
-  granted_until: effectiveToSchema,
-});
-const statusSchema = z.object({
-  user_id: z.string().uuid(),
-  status: z.enum(["active", "suspended", "deactivated"]),
-});
-
-type Actor = { id: string; email?: string };
-
-async function can(
-  actorId: string,
-  permission: string,
-  tenantId: number | null,
+/**
+ * Admins (anyone who can manage users or roles, or read the access audit)
+ * must have passed the second sign-in step before any privileged action.
+ */
+async function requireStrongAuth(
+  actor: Actor,
+  aal: string | null,
+  deviceToken: string | null,
 ) {
-  const { data, error } = await supabaseAdmin.rpc("crm_has_permission", {
-    _user_id: actorId,
-    _permission_key: permission,
-    _tenant_id: tenantId,
+  const { data, error } = await supabaseAdmin.rpc("crm_requires_mfa", {
+    _user_id: actor.id,
   });
   if (error) throw error;
-  return data === true;
-}
-
-async function requirePermission(
-  actor: Actor,
-  permission: string,
-  tenantId: number | null,
-) {
-  if (!(await can(actor.id, permission, tenantId))) {
-    throw Object.assign(
-      new Error("You do not have permission to manage this access."),
-      { status: 403 },
+  if (isMfaSatisfied(data === true, aal)) return;
+  // A browser the person trusted after entering their code (30 days max).
+  if (deviceToken) {
+    const { data: trusted, error: trustError } = await supabaseAdmin.rpc(
+      "crm_trusted_device_valid",
+      { _user_id: actor.id, _token: deviceToken },
     );
+    if (trustError) throw trustError;
+    if (trusted === true) return;
   }
+  throw Object.assign(new Error(MFA_REQUIRED_MESSAGE), { status: 403 });
 }
 
 async function accessContext(actor: Actor) {
@@ -175,10 +109,15 @@ async function accessContext(actor: Actor) {
       manageable[0] ??
       null,
     can_manage_roles: canManageRoles,
+    is_super_admin: await isSuperAdmin(actor.id),
   };
 }
 
-async function inviteUser(actor: Actor, raw: unknown) {
+async function inviteUser(
+  actor: Actor,
+  raw: unknown,
+  redirectTo: string | undefined,
+) {
   const input = inviteSchema.parse(raw);
   for (const tenantId of input.tenant_ids)
     await requirePermission(actor, "users.manage", tenantId);
@@ -195,6 +134,13 @@ async function inviteUser(actor: Actor, raw: unknown) {
       { status: 409 },
     );
 
+  // Named in the setup email (see supabase/templates/recovery.html).
+  const { data: company } = await supabaseAdmin
+    .from("tenants")
+    .select("name")
+    .eq("id", input.default_tenant_id)
+    .maybeSingle();
+
   const userId = crypto.randomUUID();
   const { error: invitationError } = await supabaseAdmin
     .from("user_invitations")
@@ -204,10 +150,15 @@ async function inviteUser(actor: Actor, raw: unknown) {
     await supabaseAdmin.auth.admin.createUser({
       id: userId,
       email: input.email,
-      email_confirm: false,
+      // With a password set by the admin the person can sign in at once.
+      ...(input.password
+        ? { password: input.password, email_confirm: true }
+        : { email_confirm: false }),
       user_metadata: {
         first_name: input.first_name,
         last_name: input.last_name,
+        ...(company?.name ? { company_name: company.name } : {}),
+        ...(input.password ? { must_change_password: true } : {}),
       },
     });
   if (createError || !created.user) {
@@ -260,8 +211,12 @@ async function inviteUser(actor: Actor, raw: unknown) {
       .eq("user_id", userId);
     throw assignmentError;
   }
+  if (!input.send_setup_email) {
+    return { user_id: userId, email_sent: false, password_set: true };
+  }
   const { error: emailError } = await supabaseAdmin.auth.resetPasswordForEmail(
     input.email,
+    { redirectTo },
   );
   if (emailError) {
     return {
@@ -271,7 +226,11 @@ async function inviteUser(actor: Actor, raw: unknown) {
         "The account was created, but the password setup email could not be sent. Resend it from the user record.",
     };
   }
-  return { user_id: userId, email_sent: true };
+  return {
+    user_id: userId,
+    email_sent: true,
+    password_set: Boolean(input.password),
+  };
 }
 
 async function listUsers(actor: Actor, search: string) {
@@ -362,9 +321,11 @@ async function listUsers(actor: Actor, search: string) {
     });
     membershipsByUser.set(membership.user_id, current);
   }
+  const signInByUser = await lastSignIns();
   return {
     data: (users || []).map((user) => ({
       ...user,
+      last_sign_in_at: signInByUser.get(user.user_id) ?? null,
       memberships: membershipsByUser.get(user.user_id) || [],
     })),
     total: users?.length || 0,
@@ -492,6 +453,13 @@ async function revokeSessions(userId: string, removeFactors = false) {
     _remove_factors: removeFactors,
   });
   if (error) throw error;
+  // Signed out everywhere also means no browser skips the code any more.
+  const { error: deviceError } = await supabaseAdmin
+    .from("mfa_trusted_devices")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .is("revoked_at", null);
+  if (deviceError) throw deviceError;
 }
 
 async function offboardingPreview(actor: Actor, raw: unknown) {
@@ -514,6 +482,7 @@ async function offboardUser(actor: Actor, raw: unknown) {
       status: 403,
     });
   }
+  await requireCanManageTarget(actor, input.user_id);
   // The database does the permission checks, the handover and the status
   // change in one transaction; only then is the auth account locked.
   const { data, error } = await supabaseAdmin.rpc("crm_offboard_user", {
@@ -596,19 +565,7 @@ async function setUserStatus(actor: Actor, raw: unknown) {
   if (targetError) throw targetError;
   if (!target)
     throw Object.assign(new Error("User not found."), { status: 404 });
-  const { data: memberships, error: membershipsError } = await supabaseAdmin
-    .from("tenant_memberships")
-    .select("tenant_id")
-    .eq("user_id", input.user_id)
-    .eq("status", "active");
-  if (membershipsError) throw membershipsError;
-  if (memberships?.length) {
-    for (const membership of memberships) {
-      await requirePermission(actor, "users.manage", membership.tenant_id);
-    }
-  } else {
-    await requirePermission(actor, "users.manage", null);
-  }
+  await requireCanManageTarget(actor, input.user_id);
   const wasDisabled =
     target.disabled ||
     target.status === "suspended" ||
@@ -634,12 +591,47 @@ async function setUserStatus(actor: Actor, raw: unknown) {
   return { success: true };
 }
 
-async function handleRequest(req: Request, actor: Actor) {
+/**
+ * Removes a person's authenticator and signs them out everywhere, so they
+ * can enrol again at their next sign-in (lost or replaced phone).
+ */
+async function resetMfa(actor: Actor, raw: unknown) {
+  const input = resetMfaSchema.parse(raw);
+  if (input.user_id === actor.id) {
+    throw Object.assign(
+      new Error(
+        "You cannot reset your own two-step login here. Use Profile, Security instead.",
+      ),
+      { status: 403 },
+    );
+  }
+  await requireCanManageTarget(actor, input.user_id);
+  await revokeSessions(input.user_id, true);
+  const { error } = await supabaseAdmin
+    .from("user_access_audit_events")
+    .insert({
+      actor_user_id: actor.id,
+      target_user_id: input.user_id,
+      tenant_id: null,
+      action: "mfa_reset",
+      details: {},
+    });
+  if (error) throw error;
+  return { success: true };
+}
+
+async function handleRequest(req: Request, actor: Actor, aal: string | null) {
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object" || typeof body.action !== "string") {
     return createErrorResponse(400, "Invalid access management request.");
   }
   try {
+    if (body.action !== "context")
+      await requireStrongAuth(
+        actor,
+        aal,
+        req.headers.get(DEVICE_TRUST_HEADER)?.slice(0, 128) ?? null,
+      );
     switch (body.action) {
       case "context":
         return Response.json(await accessContext(actor), {
@@ -653,9 +645,12 @@ async function handleRequest(req: Request, actor: Actor) {
         return Response.json(result, { headers: getCorsHeaders(req) });
       }
       case "invite_user":
-        return Response.json(await inviteUser(actor, body), {
-          headers: getCorsHeaders(req),
-        });
+        return Response.json(
+          await inviteUser(actor, body, authRedirectUrl(req)),
+          {
+            headers: getCorsHeaders(req),
+          },
+        );
       case "list_roles": {
         const tenantId =
           body.tenant_id == null
@@ -687,6 +682,10 @@ async function handleRequest(req: Request, actor: Actor) {
         return Response.json(await setUserStatus(actor, body), {
           headers: getCorsHeaders(req),
         });
+      case "update_user_details":
+        return Response.json(await updateUserDetails(actor, body), {
+          headers: getCorsHeaders(req),
+        });
       case "offboarding_preview":
         return Response.json(await offboardingPreview(actor, body), {
           headers: getCorsHeaders(req),
@@ -697,6 +696,28 @@ async function handleRequest(req: Request, actor: Actor) {
         });
       case "decide_access_request":
         return Response.json(await decideAccessRequest(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "effective_access":
+        return Response.json(await effectiveAccess(actor, body), {
+          headers: getCorsHeaders(req),
+        });
+      case "resend_setup":
+        return Response.json(
+          await resendSetup(actor, body, authRedirectUrl(req)),
+          {
+            headers: getCorsHeaders(req),
+          },
+        );
+      case "setup_link":
+        return Response.json(
+          await setupLink(actor, body, authRedirectUrl(req)),
+          {
+            headers: getCorsHeaders(req),
+          },
+        );
+      case "reset_mfa":
+        return Response.json(await resetMfa(actor, body), {
           headers: getCorsHeaders(req),
         });
       case "save_override":
@@ -776,7 +797,7 @@ async function handleRequest(req: Request, actor: Actor) {
 Deno.serve((req: Request) =>
   OptionsMiddleware(req, async (request) =>
     AuthMiddleware(request, async (authenticatedRequest) =>
-      UserMiddleware(authenticatedRequest, async (user) => {
+      UserMiddleware(authenticatedRequest, async (_req, user) => {
         const actor = await getUserSale(user);
         if (
           !actor ||
@@ -786,7 +807,12 @@ Deno.serve((req: Request) =>
         ) {
           return createErrorResponse(403, "Active CRM account required.");
         }
-        return handleRequest(authenticatedRequest, user);
+        // AuthMiddleware has verified this token with the Auth API.
+        const bearer = readBearerToken(
+          authenticatedRequest.headers.get("Authorization"),
+        );
+        const aal = bearer.ok ? readTokenAal(bearer.token) : null;
+        return handleRequest(authenticatedRequest, user, aal);
       }),
     ),
   ),

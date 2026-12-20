@@ -45,7 +45,11 @@ export interface TaskActivity {
     | "status_changed"
     | "commented"
     | "due_changed"
-    | "reviewed";
+    | "reviewed"
+    | "checklist_added"
+    | "checklist_done"
+    | "checklist_reopened"
+    | "checklist_removed";
   from_value: string | null;
   to_value: string | null;
   comment: string | null;
@@ -95,7 +99,12 @@ export interface WorkNotification {
   notification_type: string;
   title: string;
   body: string | null;
-  payload: { task_id?: number; report_id?: number };
+  payload: {
+    task_id?: number;
+    report_id?: number;
+    lead_id?: number;
+    call_id?: number;
+  };
   read_at: string | null;
   created_at: string;
 }

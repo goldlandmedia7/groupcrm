@@ -56,6 +56,50 @@ export async function mintLiveKitJwt({
     },
   };
 
+  return {
+    token: await signHs256(header, payload, apiSecret),
+    expiresAt: new Date((nowSeconds + ttlSeconds) * 1000).toISOString(),
+  };
+}
+
+export interface LiveKitAdminTokenOptions {
+  apiKey: string;
+  apiSecret: string;
+  room: string;
+  ttlSeconds?: number;
+  nowSeconds?: number;
+}
+
+/**
+ * Short-lived token for LiveKit's server API (RoomService: DeleteRoom,
+ * RemoveParticipant). LiveKit accepts only "Authorization: Bearer <this>"
+ * there. RemoveParticipant needs roomAdmin on the room and DeleteRoom needs
+ * roomCreate: without it LiveKit refuses to end the room. It cannot join.
+ */
+export async function mintLiveKitAdminJwt({
+  apiKey,
+  apiSecret,
+  room,
+  ttlSeconds = 60,
+  nowSeconds = Math.floor(Date.now() / 1000),
+}: LiveKitAdminTokenOptions): Promise<string> {
+  return signHs256(
+    { alg: "HS256", typ: "JWT" },
+    {
+      iss: apiKey,
+      nbf: nowSeconds,
+      exp: nowSeconds + ttlSeconds,
+      video: { roomAdmin: true, roomCreate: true, room },
+    },
+    apiSecret,
+  );
+}
+
+async function signHs256(
+  header: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  apiSecret: string,
+): Promise<string> {
   const encodedHeader = toBase64Url(JSON.stringify(header));
   const encodedPayload = toBase64Url(JSON.stringify(payload));
   const signingInput = `${encodedHeader}.${encodedPayload}`;
@@ -75,8 +119,5 @@ export async function mintLiveKitJwt({
   );
 
   const encodedSignature = toBase64Url(new Uint8Array(signature));
-  return {
-    token: `${signingInput}.${encodedSignature}`,
-    expiresAt: new Date((nowSeconds + ttlSeconds) * 1000).toISOString(),
-  };
+  return `${signingInput}.${encodedSignature}`;
 }

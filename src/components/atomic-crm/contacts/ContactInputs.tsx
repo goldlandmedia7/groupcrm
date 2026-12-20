@@ -22,6 +22,7 @@ import { isLinkedinUrl } from "../misc/isLinkedInUrl";
 import { StatusSelector } from "../notes";
 import type { Sale, Contact } from "../types";
 import { Avatar } from "./Avatar";
+import { ContactDuplicateWarning } from "./ContactDuplicateWarning";
 import { AutocompleteCompanyInput } from "../companies/AutocompleteCompanyInput.tsx";
 import {
   contactGender,
@@ -205,6 +206,7 @@ const ContactPersonalInformationInputs = () => {
           />
         </SimpleFormIterator>
       </ArrayInput>
+      <ContactDuplicateWarning />
       <TextInput
         source="linkedin_url"
         helperText={false}

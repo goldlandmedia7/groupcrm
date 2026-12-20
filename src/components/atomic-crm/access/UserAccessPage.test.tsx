@@ -171,4 +171,181 @@ describe("UserAccessPage", () => {
       { permission_key: "projects.create", allowed: false, data_scope: "team" },
     ]);
   });
+
+  describe("role-based user management", () => {
+    const ADMIN_ROLE = {
+      id: 2,
+      role_key: "company_admin",
+      label: "Company Admin",
+      description: "",
+      tenant_id: null,
+      is_system: true,
+      permissions: [
+        { permission_key: "users.manage", allowed: true, data_scope: "tenant" },
+      ],
+    };
+    const SALES_ROLE = {
+      id: 6,
+      role_key: "sales",
+      label: "Sales",
+      description: "",
+      tenant_id: null,
+      is_system: true,
+      permissions: [
+        { permission_key: "contacts.list", allowed: true, data_scope: "own" },
+        { permission_key: "contacts.create", allowed: true, data_scope: "own" },
+      ],
+    };
+    const NEW_HIRE = {
+      user_id: "00000000-0000-4000-8000-000000000003",
+      first_name: "Omar",
+      last_name: "Saeed",
+      email: "omar@example.com",
+      status: "active",
+      administrator: false,
+      last_sign_in_at: null,
+      memberships: [
+        {
+          tenant_id: 1,
+          is_default: true,
+          access_role_id: 6,
+          access_role: { label: "Sales", role_key: "sales" },
+        },
+      ],
+    };
+    const OTHER_ADMIN = {
+      ...NEW_HIRE,
+      user_id: "00000000-0000-4000-8000-000000000004",
+      first_name: "Huda",
+      last_name: "Admin",
+      email: "huda@example.com",
+      last_sign_in_at: "2026-12-01T08:00:00Z",
+      memberships: [
+        {
+          tenant_id: 1,
+          is_default: true,
+          access_role_id: 2,
+          access_role: { label: "Company Admin", role_key: "company_admin" },
+        },
+      ],
+    };
+    const companyAdminServer = (
+      extra: Partial<Record<string, () => Promise<unknown>>> = {},
+    ) =>
+      mockServer({
+        context: () =>
+          Promise.resolve({
+            actor_user_id: "00000000-0000-4000-8000-000000000001",
+            tenants: [{ id: 1, name: "Goldland Contracting LLC" }],
+            default_tenant_id: 1,
+            can_manage_roles: true,
+            is_super_admin: false,
+          }),
+        list_users: () => Promise.resolve({ data: [NEW_HIRE, OTHER_ADMIN] }),
+        list_roles: () =>
+          Promise.resolve({
+            roles: [ADMIN_ROLE, SALES_ROLE],
+            permissions: PERMISSIONS,
+          }),
+        ...extra,
+      });
+
+    it("lets a Company Admin add staff but not grant an admin role", async () => {
+      companyAdminServer();
+      const screen = await render(<UserAccessPage />);
+
+      await screen.getByRole("button", { name: "Add user" }).click();
+      const dialog = screen.getByRole("dialog");
+      const role = dialog.getByLabelText("Role *");
+
+      await expect.element(role).toHaveValue("6");
+      await expect
+        .element(
+          dialog.getByRole("option", {
+            name: "Company Admin (Only a Super Admin can grant this role)",
+          }),
+        )
+        .toBeDisabled();
+      await expect
+        .element(dialog.getByText("view, add · Own records"))
+        .toBeVisible();
+      await expect.element(dialog.getByText(/Sales executive/)).toBeVisible();
+    });
+
+    it("does not let a Company Admin change another admin", async () => {
+      companyAdminServer();
+      const screen = await render(<UserAccessPage />);
+
+      await expect.element(screen.getByText("Huda Admin")).toBeVisible();
+      const manageButtons = screen
+        .getByRole("button", { name: "Manage access" })
+        .all();
+      await expect.element(manageButtons[0]).toBeEnabled();
+      await expect.element(manageButtons[1]).toBeDisabled();
+    });
+
+    it("shows what a person can actually do, per company", async () => {
+      companyAdminServer({
+        effective_access: () =>
+          Promise.resolve({
+            data: [
+              {
+                tenant_id: 1,
+                permission_key: "contacts.list",
+                data_scope: "own",
+                source: "role",
+              },
+              {
+                tenant_id: 1,
+                permission_key: "deals.list",
+                data_scope: "own",
+                source: "exception",
+              },
+            ],
+            overrides: [
+              {
+                tenant_id: 1,
+                permission_key: "deals.list",
+                effect: "allow",
+                data_scope: "own",
+                reason: "Covering for a colleague",
+                expires_at: null,
+              },
+            ],
+          }),
+      });
+      const screen = await render(<UserAccessPage />);
+
+      await screen.getByRole("button", { name: "View access" }).first().click();
+      const dialog = screen.getByRole("dialog", { name: "Access: Omar Saeed" });
+
+      await expect
+        .element(dialog.getByText("Goldland Contracting LLC · Sales"))
+        .toBeVisible();
+      await expect.element(dialog.getByText("Deals")).toBeVisible();
+      await expect
+        .element(dialog.getByText(/Covering for a colleague/))
+        .toBeVisible();
+    });
+
+    it("gives a one-time setup link for someone who never signed in", async () => {
+      companyAdminServer({
+        setup_link: () =>
+          Promise.resolve({ link: "https://example.invalid/verify?token=abc" }),
+      });
+      const screen = await render(<UserAccessPage />);
+
+      await expect.element(screen.getByText("Never signed in")).toBeVisible();
+      await screen.getByRole("button", { name: "Setup link" }).click();
+      const dialog = screen.getByRole("dialog");
+      await expect
+        .element(dialog.getByText(/send it only through a private chat/))
+        .toBeVisible();
+      await dialog.getByRole("button", { name: "Create link" }).click();
+
+      await expect
+        .element(dialog.getByLabelText("One-time link"))
+        .toHaveValue("https://example.invalid/verify?token=abc");
+    });
+  });
 });

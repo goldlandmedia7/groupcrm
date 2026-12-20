@@ -13,6 +13,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { availableActions, type ActionSpec } from "./taskActions";
+import { TaskChecklist } from "./TaskChecklist";
 import { formatDue } from "./taskGroups";
 import { WORK_KEY } from "./useWorkData";
 import { addTaskComment, listTaskActivity } from "./workApi";
@@ -57,6 +58,14 @@ function describe(
       return "commented";
     case "status_changed":
       return `moved it to ${statusLabel(entry.to_value)}`;
+    case "checklist_added":
+      return "added a checklist step";
+    case "checklist_done":
+      return "ticked a checklist step";
+    case "checklist_reopened":
+      return "unticked a checklist step";
+    case "checklist_removed":
+      return "removed a checklist step";
   }
 }
 
@@ -160,6 +169,8 @@ export function TaskDrawer({
               </Button>
             ))}
           </div>
+
+          <TaskChecklist task={task} />
 
           <section className="space-y-3">
             <h3 className="flex items-center gap-2 text-sm font-semibold">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useGetIdentity, useNotify, useTranslate } from "ra-core";
 import {
   Card,
@@ -8,8 +8,11 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { useTenantContext } from "@/hooks/useTenant";
-import { Shield } from "lucide-react";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
+import { DuplicateWarning } from "../duplicates/DuplicateWarning";
+import { useDuplicateCheck } from "../duplicates/useDuplicateCheck";
+import { useQuery } from "@tanstack/react-query";
+import { ruleForNewLead } from "./leadRulesApi";
 
 const supabase = getSupabaseClient();
 
@@ -28,12 +31,8 @@ interface LeadFormData {
   company_id?: string;
 }
 
-/** No filter in the group view: row security limits rows to member companies. */
-const companyMatch = (tenantNumber: number | null): Record<string, number> =>
-  tenantNumber != null ? { tenant_id: tenantNumber } : {};
-
 export const LeadCreate = () => {
-  const { tenant, activeTenantId } = useTenantContext();
+  const { tenant } = useTenantContext();
   // Leads belong to one company: the numeric id of the selected company, or
   // null in the group view, where a company must be picked before saving.
   const tenantNumber = tenant?.tenant_id ?? null;
@@ -54,116 +53,24 @@ export const LeadCreate = () => {
     notes: "",
   });
 
-  // Initialize form from URL params or defaults on mount
-  useEffect(() => {
-    // Form is already initialized with defaults above
-  }, []);
+  // Same phone or email already on a lead or contact of this company
+  // (every company the person may add to in the group view).
+  const { matches: duplicates } = useDuplicateCheck({
+    tenantId: tenantNumber,
+    phone: form.normalized_phone,
+    email: form.normalized_email,
+  });
 
-  const [_leads, setLeads] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [duplicateCheck, setDuplicateCheck] = useState<{
-    isDuplicate: boolean;
-    matches: any[];
-  }>({ isDuplicate: false, matches: [] });
-
-  // Fetch existing leads for duplicate check
-  useEffect(() => {
-    let mounted = true;
-
-    const fetchLeads = async () => {
-      if (!activeTenantId) {
-        setIsLoading(false);
-        return;
-      }
-
-      try {
-        const { data, error } = await supabase
-          .from("leads")
-          .select(
-            "id, normalized_phone, normalized_email, source, company_id, stage",
-          )
-          .match(companyMatch(tenantNumber));
-
-        if (error) throw error;
-
-        if (data && mounted) {
-          setLeads(data);
-        }
-      } catch (err) {
-        console.error("Error fetching leads for duplicate check:", err);
-      } finally {
-        if (mounted) setIsLoading(false);
-      }
-    };
-
-    fetchLeads();
-
-    return () => {
-      mounted = false;
-    };
-  }, [activeTenantId, tenantNumber]);
-
-  // Check for duplicates based on phone or email
-  useEffect(() => {
-    const checkDuplicates = async () => {
-      if (
-        !activeTenantId ||
-        (!form.normalized_phone && !form.normalized_email)
-      ) {
-        setDuplicateCheck({ isDuplicate: false, matches: [] });
-        return;
-      }
-
-      try {
-        const matches: any[] = [];
-
-        if (form.normalized_phone) {
-          const { data: phoneMatches } = await supabase
-            .from("leads")
-            .select("*")
-            .match(companyMatch(tenantNumber))
-            .eq("normalized_phone", form.normalized_phone.toLowerCase());
-
-          if (phoneMatches && phoneMatches.length > 0) {
-            matches.push(...phoneMatches);
-          }
-        }
-
-        if (form.normalized_email) {
-          const { data: emailMatches } = await supabase
-            .from("leads")
-            .select("*")
-            .match(companyMatch(tenantNumber))
-            .eq("normalized_email", form.normalized_email.toLowerCase());
-
-          if (emailMatches && emailMatches.length > 0) {
-            matches.push(...emailMatches);
-          }
-        }
-
-        // Remove current lead if editing
-        const uniqueMatches = matches.filter(
-          (m: any) => m.id !== (form.id || ""),
-        );
-
-        setDuplicateCheck({
-          isDuplicate: uniqueMatches.length > 0,
-          matches: uniqueMatches,
-        });
-      } catch (err) {
-        console.error("Error checking duplicates:", err);
-        setDuplicateCheck({ isDuplicate: false, matches: [] });
-      }
-    };
-
-    checkDuplicates();
-  }, [
-    activeTenantId,
-    tenantNumber,
-    form.normalized_phone,
-    form.normalized_email,
-    form.id,
-  ]);
+  // Whether a company assignment rule would place this lead. When one does,
+  // the person can let it choose the owner (the default) or keep the lead.
+  const { data: ruleName = null } = useQuery({
+    queryKey: ["lead-rule-for", tenantNumber, form.source || "manual"],
+    queryFn: () => ruleForNewLead(tenantNumber as number, form.source),
+    enabled: tenantNumber != null,
+    retry: false,
+  });
+  const [useRule, setUseRule] = useState(true);
+  const assignByRule = ruleName != null && useRule;
 
   // Create lead
   const handleCreate = async (values: LeadFormData) => {
@@ -195,7 +102,12 @@ export const LeadCreate = () => {
           next_followup_at: values.next_followup_at,
           source_meta: {},
           stage: "NEW",
-          owner_id: typeof identity?.id === "number" ? identity.id : null,
+          // No owner lets the company's assignment rule pick one.
+          owner_id: assignByRule
+            ? null
+            : typeof identity?.id === "number"
+              ? identity.id
+              : null,
           normalized_phone: values.normalized_phone?.toLowerCase() || null,
           normalized_email: values.normalized_email?.toLowerCase() || null,
           company_id: values.company_id ? Number(values.company_id) : null,
@@ -228,16 +140,7 @@ export const LeadCreate = () => {
     }
   };
 
-  // Duplicate warning UI
-  const duplicateWarning =
-    duplicateCheck.isDuplicate && duplicateCheck.matches.length > 0;
-  const warningMessage =
-    duplicateCheck.matches
-      .map(
-        (m: any) =>
-          `Duplicate lead found: ${m.normalized_phone || m.normalized_email || m.id}`,
-      )
-      .join("; ") || translate("crm.lead.no_duplicates");
+  const hasDuplicates = duplicates.length > 0;
 
   return (
     <div className="space-y-4">
@@ -247,18 +150,9 @@ export const LeadCreate = () => {
         </CardHeader>
 
         <CardContent>
-          {/* Duplicate Warning */}
-          {duplicateWarning && (
-            <div className="p-3 rounded-md bg-red-50 text-red-800 mb-4 flex items-start gap-3">
-              <Shield className="h-4 w-4 mt-1" />
-              <div>
-                <p className="font-medium">Duplicate Lead Detected</p>
-                <p className="text-sm mt-1">{warningMessage}</p>
-                <p className="text-xs text-red-600 mt-1">
-                  A lead with the same phone or email already exists in{" "}
-                  {tenant?.name || "the system"}.
-                </p>
-              </div>
+          {hasDuplicates && (
+            <div className="mb-4">
+              <DuplicateWarning matches={duplicates} />
             </div>
           )}
 
@@ -479,7 +373,17 @@ export const LeadCreate = () => {
           </div>
         </CardContent>
 
-        <CardFooter className="flex justify-end gap-3">
+        <CardFooter className="flex flex-wrap items-center justify-end gap-3">
+          {ruleName != null && (
+            <label className="mr-auto flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={useRule}
+                onChange={(e) => setUseRule(e.target.checked)}
+              />
+              Assign automatically ({ruleName})
+            </label>
+          )}
           <button
             type="button"
             onClick={() => window.history.back()}
@@ -490,18 +394,9 @@ export const LeadCreate = () => {
           <button
             type="button"
             onClick={() => handleCreate(form)}
-            disabled={isLoading || duplicateWarning}
             className="py-2 px-4 rounded-md text-sm font-medium transition-colors bg-primary/90 text-white hover:bg-primary/95"
           >
-            {isLoading ? (
-              <span className="spinner spinner-sm mr-1" />
-            ) : duplicateWarning ? (
-              <span className="text-sm text-red-600">
-                {translate("crm.lead.duplicate_warning")}
-              </span>
-            ) : (
-              translate("crm.lead.create")
-            )}
+            {hasDuplicates ? "Save anyway" : translate("crm.lead.create")}
           </button>
         </CardFooter>
       </Card>

@@ -96,13 +96,13 @@ export const NewChannelModal = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-channel-title"
-        className="w-full max-w-lg bg-card rounded-2xl border border-border shadow-2xl p-6 space-y-5 animate-in zoom-in-95 duration-150"
+        className="w-full max-w-lg bg-card rounded-2xl border border-border shadow-2xl p-4 sm:p-6 space-y-5 animate-in zoom-in-95 duration-150"
       >
         <div className="flex items-start justify-between">
           <div className="space-y-0.5">

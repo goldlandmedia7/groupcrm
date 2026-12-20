@@ -59,6 +59,14 @@ export const userAccessAssignmentSchema = z
     path: ["default_tenant_id"],
   });
 
+/** The same rule the server applies to a password an admin sets. */
+export const initialPasswordSchema = z
+  .string()
+  .min(10, "Use at least 10 characters")
+  .max(72, "Use at most 72 characters")
+  .regex(/[A-Za-z]/, "Use at least one letter")
+  .regex(/\d/, "Use at least one number");
+
 export const inviteUserAccessSchema = z.object({
   first_name: z.string().trim().min(1, "First name is required").max(100),
   last_name: z.string().trim().min(1, "Last name is required").max(100),
@@ -79,7 +87,21 @@ export const inviteUserAccessSchema = z.object({
     .refine((tenantIds) => new Set(tenantIds).size === tenantIds.length, {
       message: "Operating companies must be unique",
     }),
+  password: initialPasswordSchema.optional(),
+  send_setup_email: z.boolean().default(true),
 });
+
+/** Profile details an admin can edit after creating the user (not email). */
+export const userDetailsSchema = inviteUserAccessSchema
+  .pick({
+    first_name: true,
+    last_name: true,
+    phone: true,
+    employee_code: true,
+    designation: true,
+    department: true,
+  })
+  .extend({ user_id: z.string().uuid() });
 
 export const userAccessOverrideSchema = z
   .object({
@@ -101,4 +123,5 @@ export const userAccessOverrideSchema = z
   });
 
 export type InviteUserAccessInput = z.infer<typeof inviteUserAccessSchema>;
+export type UserDetailsInput = z.infer<typeof userDetailsSchema>;
 export type UserAccessOverrideInput = z.infer<typeof userAccessOverrideSchema>;

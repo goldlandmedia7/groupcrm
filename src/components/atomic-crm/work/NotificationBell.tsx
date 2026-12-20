@@ -27,11 +27,15 @@ const timeAgo = (iso: string): string => {
 };
 
 const targetOf = (item: WorkNotification): string =>
-  item.payload?.task_id
-    ? `/my-day?task=${item.payload.task_id}`
-    : item.payload?.report_id
-      ? "/my-day?tab=reports"
-      : "/my-day";
+  item.payload?.call_id
+    ? "/messages"
+    : item.payload?.lead_id
+      ? `/leads/${item.payload.lead_id}/show`
+      : item.payload?.task_id
+        ? `/my-day?task=${item.payload.task_id}`
+        : item.payload?.report_id
+          ? "/my-day?tab=reports"
+          : "/my-day";
 
 /** Task and report alerts for the signed-in person, updated live. */
 export function NotificationBell() {

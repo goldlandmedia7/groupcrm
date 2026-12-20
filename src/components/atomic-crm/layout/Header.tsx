@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Keyboard,
   KeyRound,
+  Menu,
 } from "lucide-react";
 import { CanAccess, useTranslate, useUserMenu } from "ra-core";
 import { Link, matchPath, useLocation } from "react-router";
@@ -33,6 +34,8 @@ import { ImportPage } from "../misc/ImportPage";
 import { ChangelogPage } from "../misc/ChangelogPage";
 import { GlobalSearchButton } from "../search/GlobalSearchButton";
 import { NotificationBell } from "../work/NotificationBell";
+import { CallButton } from "../calls/CallButton";
+import { MOBILE_NAV_ITEMS, isNavItemActive } from "./mobileNavItems";
 
 const Header = () => {
   const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
@@ -145,13 +148,16 @@ const Header = () => {
                   src={lightModeLogo}
                   alt={title}
                 />
-                <h1 className="text-base sm:text-lg font-bold shrink-0 hidden md:inline-block tracking-tight">
+                <h1 className="text-base sm:text-lg font-bold shrink-0 hidden xl:inline-block tracking-tight">
                   {title}
                 </h1>
               </Link>
 
-              <div className="flex-1 flex justify-center min-w-0 px-1">
-                <nav className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar py-0.5">
+              <div className="flex-1 flex justify-start lg:justify-center min-w-0 px-1">
+                {/* Tablets: the tabs do not fit next to the actions, so every
+                    module is listed in one menu instead. */}
+                <TabletNavigationMenu />
+                <nav className="hidden lg:flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar py-0.5">
                   <NavigationTab
                     label={translate("ra.page.dashboard")}
                     to="/"
@@ -250,15 +256,18 @@ const Header = () => {
                       new CustomEvent("groupcrm:open-shortcuts"),
                     )
                   }
-                  className="p-1.5 sm:p-2 rounded-lg text-secondary-foreground/70 hover:text-secondary-foreground hover:bg-secondary/60 transition-colors focus:outline-none"
+                  className="hidden xl:inline-flex p-1.5 sm:p-2 rounded-lg text-secondary-foreground/70 hover:text-secondary-foreground hover:bg-secondary/60 transition-colors focus:outline-none"
                   title="Keyboard Shortcuts (?)"
                   aria-label="Keyboard shortcuts"
                 >
                   <Keyboard className="w-4 h-4" />
                 </button>
+                <CallButton />
                 <NotificationBell />
                 <ThemeModeToggle />
-                <RefreshButton />
+                <div className="hidden xl:block">
+                  <RefreshButton />
+                </div>
                 <CompanySwitcher />
                 <UserMenu>
                   <ProfileMenu />
@@ -278,6 +287,54 @@ const Header = () => {
         </header>
       </nav>
     </>
+  );
+};
+
+const TabletNavigationMenu = () => {
+  const { pathname } = useLocation();
+  const active = MOBILE_NAV_ITEMS.find((item) =>
+    isNavItemActive(item.to, pathname),
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Open navigation menu"
+        className="lg:hidden flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-secondary-foreground hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+      >
+        <Menu className="size-5 shrink-0" />
+        <span className="truncate">{active?.label ?? "Menu"}</span>
+        <ChevronDown className="size-3.5 shrink-0 opacity-70" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        sideOffset={8}
+        className="z-50 w-56 max-h-[calc(100dvh-5rem)] overflow-y-auto p-1"
+      >
+        {MOBILE_NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = item === active;
+          return (
+            <DropdownMenuItem
+              key={item.to}
+              className={`cursor-pointer rounded-md ${
+                isActive
+                  ? "bg-primary/10 text-primary font-bold"
+                  : "text-foreground hover:bg-muted"
+              }`}
+              render={
+                <Link
+                  to={item.to}
+                  className="flex items-center gap-2.5 w-full px-2.5 py-2 text-sm"
+                />
+              }
+            >
+              <Icon className="size-4 text-muted-foreground shrink-0" />
+              <span>{item.label}</span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };
 

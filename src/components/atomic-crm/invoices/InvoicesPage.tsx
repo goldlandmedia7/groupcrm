@@ -142,7 +142,7 @@ export const InvoicesPage = () => {
   };
 
   return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto animate-in fade-in">
+    <div className="space-y-6 md:p-6 max-w-7xl mx-auto animate-in fade-in">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -151,8 +151,8 @@ export const InvoicesPage = () => {
               <Receipt className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                GroupCRM Commercial Invoices & Retention
+              <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
+                Commercial Invoices & Retention
               </h2>
               <p className="text-xs text-muted-foreground">
                 Progressive UAE Tax Invoices with 5% VAT, 10% DLP contract
@@ -307,14 +307,14 @@ export const InvoicesPage = () => {
           </div>
 
           {/* Status Filters */}
-          <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-border/60 text-xs font-medium">
+          <div className="flex max-w-full items-center overflow-x-auto no-scrollbar bg-muted/60 p-1 rounded-xl border border-border/60 text-xs font-medium">
             {["all", "pending", "partially_paid", "paid", "overdue"].map(
               (st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`px-2.5 py-1.5 rounded-lg capitalize transition-all ${
+                  className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg capitalize transition-all ${
                     statusFilter === st
                       ? "bg-background text-foreground shadow"
                       : "text-muted-foreground hover:text-foreground"

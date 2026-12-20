@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { CoreAdminContext, memoryStore, type AuthProvider } from "ra-core";
 import { ME } from "./workFixtures";
 
@@ -78,5 +78,38 @@ describe("NotificationBell", () => {
     await expect
       .poll(() => api.markNotificationsRead.mock.calls[0])
       .toEqual([[1]]);
+  });
+
+  it("opens the lead when a new-lead alert is clicked", async () => {
+    api.listWorkNotifications.mockResolvedValue([
+      {
+        id: 3,
+        user_id: ME,
+        notification_type: "lead_assigned",
+        title: "New lead assigned to you",
+        body: "Villa fit-out",
+        payload: { lead_id: 41 },
+        read_at: null,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    const CurrentPath = () => <p>Path: {useLocation().pathname}</p>;
+    const screen = await render(
+      <MemoryRouter>
+        <CoreAdminContext authProvider={authProvider} store={memoryStore()}>
+          <NotificationBell />
+          <CurrentPath />
+        </CoreAdminContext>
+      </MemoryRouter>,
+    );
+
+    await screen
+      .getByRole("button", { name: "Notifications, 1 unread" })
+      .click();
+    await screen.getByText("New lead assigned to you").click();
+
+    await expect
+      .element(screen.getByText("Path: /leads/41/show"))
+      .toBeVisible();
   });
 });

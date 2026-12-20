@@ -1,6 +1,11 @@
 import { DragDropContext, type OnDragEndResponder } from "@hello-pangea/dnd";
 import isEqual from "lodash/isEqual";
-import { useDataProvider, useListContext, type DataProvider } from "ra-core";
+import {
+  useDataProvider,
+  useListContext,
+  useNotify,
+  type DataProvider,
+} from "ra-core";
 import { useEffect, useState } from "react";
 
 import { useConfigurationContext } from "../root/ConfigurationContext";
@@ -9,11 +14,13 @@ import { DealColumn } from "./DealColumn";
 import type { DealsByStage } from "./stages";
 import { getDealsByStage } from "./stages";
 import { ConvertLeadToProjectModal } from "./ConvertLeadToProjectModal";
+import { checkDealStage } from "./stageRulesApi";
 
 export const DealListContent = () => {
   const { dealStages } = useConfigurationContext();
   const { data: unorderedDeals, isPending, refetch } = useListContext<Deal>();
   const dataProvider = useDataProvider();
+  const notify = useNotify();
 
   const [dealsByStage, setDealsByStage] = useState<DealsByStage>(
     getDealsByStage([], dealStages),
@@ -32,7 +39,7 @@ export const DealListContent = () => {
 
   if (isPending) return null;
 
-  const onDragEnd: OnDragEndResponder = (result) => {
+  const onDragEnd: OnDragEndResponder = async (result) => {
     const { destination, source } = result;
 
     if (!destination) {
@@ -56,6 +63,25 @@ export const DealListContent = () => {
       index: undefined, // undefined if dropped after the last item
     };
 
+    // A company stage rule may require details first: ask before moving, so
+    // a refused move never shows the card in the wrong column.
+    if (sourceStage !== destinationStage) {
+      try {
+        const missing = await checkDealStage(sourceDeal.id, destinationStage);
+        if (missing.length > 0) {
+          const label =
+            dealStages.find((stage) => stage.value === destinationStage)
+              ?.label ?? destinationStage;
+          notify(`To move this deal to ${label}, add: ${missing.join(", ")}`, {
+            type: "warning",
+          });
+          return;
+        }
+      } catch {
+        // The check is a courtesy; the database still enforces the rule.
+      }
+    }
+
     // compute local state change synchronously
     setDealsByStage(
       updateDealStageLocal(
@@ -67,9 +93,18 @@ export const DealListContent = () => {
     );
 
     // persist the changes
-    updateDealStage(sourceDeal, destinationDeal, dataProvider).then(() => {
-      refetch();
-    });
+    updateDealStage(sourceDeal, destinationDeal, dataProvider)
+      .catch((error: unknown) => {
+        notify(
+          error instanceof Error && error.message
+            ? error.message
+            : "Could not move the deal",
+          { type: "error" },
+        );
+      })
+      .finally(() => {
+        refetch();
+      });
 
     if (destinationStage.toLowerCase() === "won") {
       setDealToConvert(sourceDeal);
@@ -79,7 +114,9 @@ export const DealListContent = () => {
   return (
     <>
       <DragDropContext onDragEnd={onDragEnd}>
-        <div className="flex gap-4">
+        {/* Columns keep a readable width; the board scrolls sideways with
+            snap points when they do not all fit (phones, tablets). */}
+        <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-2 md:snap-none">
           {dealStages.map((stage) => (
             <DealColumn
               stage={stage.value}

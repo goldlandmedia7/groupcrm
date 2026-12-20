@@ -3,6 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslate } from "ra-core";
 import { useTenantContext } from "@/hooks/useTenant";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { canManageLeadRules } from "./leadRulesApi";
+import { LeadAssignmentRulesDialog } from "./LeadAssignmentRulesDialog";
 
 const supabase = getSupabaseClient();
 
@@ -40,6 +44,14 @@ export const LeadList = () => {
   const translate = useTranslate();
 
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [isRulesOpen, setIsRulesOpen] = useState(false);
+  // Assignment rules are per company, so only offered with a company selected.
+  const { data: canManageRules = false } = useQuery({
+    queryKey: ["lead-rules-can-manage", tenantNumber],
+    queryFn: () => canManageLeadRules(tenantNumber as number),
+    enabled: tenantNumber != null,
+    retry: false,
+  });
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -126,11 +138,27 @@ export const LeadList = () => {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle>
             {translate("resources.leads.name", { smart_count: leads.length })}
           </CardTitle>
+          {canManageRules && tenantNumber != null && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsRulesOpen(true)}
+            >
+              Assignment rules
+            </Button>
+          )}
         </CardHeader>
+        {isRulesOpen && tenantNumber != null && (
+          <LeadAssignmentRulesDialog
+            tenantId={tenantNumber}
+            companyName={tenant?.name ?? "this company"}
+            onClose={() => setIsRulesOpen(false)}
+          />
+        )}
         <CardContent>
           {isLoading ? (
             <div className="h-64 flex items-center justify-center text-muted-foreground">

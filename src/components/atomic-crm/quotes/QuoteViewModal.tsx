@@ -111,9 +111,9 @@ Please reply to this WhatsApp message to confirm approval or request any revisio
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
     >
-      <div className="w-full max-w-4xl bg-card rounded-2xl border border-border shadow-2xl p-6 space-y-6 my-6 animate-in zoom-in-95 duration-150 print:border-none print:shadow-none print:p-0 print:my-0">
+      <div className="w-full max-w-4xl bg-card rounded-2xl border border-border shadow-2xl p-4 sm:p-6 space-y-6 my-2 sm:my-6 animate-in zoom-in-95 duration-150 print:border-none print:shadow-none print:p-0 print:my-0">
         {/* Top Action Bar (hidden when printing) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border print:hidden">
           <div className="flex items-center gap-2">

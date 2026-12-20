@@ -22,9 +22,23 @@ Effort: S (≤1 day), M (2-4 days), L (a week or more).
 | 7 | Scheduled jobs (Supabase Cron / pg_cron on QA): membership expiry, recurring tasks, follow-up reminders, overdue invoices | platform enablement | M |
 | 8 | Receivables report: invoices by status, aging, payments received per company | finance (done) | M |
 | 9 | Subtasks and checklists on tasks | task workflow (done) | M |
-| 10 | Meeting outcomes: notes and action items that create tasks | meetings, tasks | M |
+| 10 | ~~Meeting outcomes~~ Done 2026-12-19: notes, decisions and action items on the meeting page; action items become tasks | meetings, tasks | M |
 | 11 | Shared calendar (meetings + task due dates + leave later) | — | M-L |
 | 12 | Arabic catalogue and RTL layout | polyglot i18n (present) | L |
+| 13 | ~~Direct calls~~ Done 2026-12-19: ring one colleague (voice or video) with Accept / Decline, missed-call notice, "Calls" permission in Users & access | meetings, RBAC | M |
+
+## Zoho CRM ideas (written 2026-12-19, one PR each, in this order)
+
+| # | Item | Effort |
+|---|---|---|
+| Z1 | ~~Duplicate check~~ Done 2026-12-19: same phone or email on a lead or contact of the company, details only when the person may open the record | S |
+| Z2 | Lead assignment rules (by source or round-robin, only to assignable people) | M |
+| Z3 | ~~Stage rules~~ Done 2026-12-19 for deals: required details before a stage, enforced in the database (approval step later, with generic approvals) | M |
+| Z4 | Email and WhatsApp templates with merge fields, per company | M |
+| Z5 | Web-to-lead forms for the three company websites (captcha, rate limit, duplicate check) | M |
+| Z6 | Workflow rules and reminders (needs scheduled jobs, item 7) | M |
+| Z7 | Sales targets and forecast (numbers only, no rankings that decide pay or awards) | M |
+| Z8 | Record timeline: who changed stage, amount or owner, from the audit log | M |
 
 ## Later
 

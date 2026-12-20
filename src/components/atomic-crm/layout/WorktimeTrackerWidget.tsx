@@ -170,7 +170,7 @@ export const WorktimeTrackerWidget = () => {
                   ? "bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
                   : "bg-muted/40 border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted"
             }`}
-            title="GroupCRM Live Worktime Tracker"
+            title="Live worktime tracker"
           />
         }
       >

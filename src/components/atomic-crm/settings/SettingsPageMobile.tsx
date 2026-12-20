@@ -548,7 +548,7 @@ const InboundEmailSection = () => {
       <SectionLabel>{translate("crm.profile.inbound.title")}</SectionLabel>
       <p className="text-sm text-muted-foreground mb-2 px-1">
         {translate("crm.profile.inbound.description", {
-          _: "You can start sending emails to your server's inbound email address, e.g. by adding it to the Cc: field. GroupCRM will process the emails and add notes to the corresponding contacts.",
+          _: "You can start sending emails to your server's inbound email address, e.g. by adding it to the Cc: field. Connect will process the emails and add notes to the corresponding contacts.",
           field: "Cc:",
         })}
       </p>
@@ -631,7 +631,9 @@ const CopyPasteRow = ({ value }: { value: string }) => {
           }
         >
           <ItemContent className="overflow-hidden">
-            <ItemTitle className="font-normal truncate">{value}</ItemTitle>
+            <ItemTitle className="block w-full font-normal truncate">
+              {value}
+            </ItemTitle>
           </ItemContent>
           <ItemActions className="shrink-0">
             {copied ? (
