@@ -35,7 +35,7 @@ export const AttachProjectModal = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
     >
       <div className="w-full max-w-md bg-card rounded-2xl border border-border shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-2 border-b border-border">

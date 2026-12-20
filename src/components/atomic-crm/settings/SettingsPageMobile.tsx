@@ -631,7 +631,9 @@ const CopyPasteRow = ({ value }: { value: string }) => {
           }
         >
           <ItemContent className="overflow-hidden">
-            <ItemTitle className="font-normal truncate">{value}</ItemTitle>
+            <ItemTitle className="block w-full font-normal truncate">
+              {value}
+            </ItemTitle>
           </ItemContent>
           <ItemActions className="shrink-0">
             {copied ? (

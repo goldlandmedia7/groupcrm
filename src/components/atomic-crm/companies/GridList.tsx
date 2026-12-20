@@ -7,7 +7,7 @@ const times = (nbChildren: number, fn: (key: number) => any) =>
   Array.from({ length: nbChildren }, (_, key) => fn(key));
 
 const LoadingGridList = () => (
-  <div className="flex flex-wrap w-[1008px] gap-1">
+  <div className="flex w-full max-w-[1008px] flex-wrap gap-1">
     {times(15, (key) => (
       <div
         className="h-[200px] w-[194px] flex flex-col bg-gray-200"
@@ -27,7 +27,8 @@ const LoadedGridList = () => {
     <div
       className="w-full gap-2 grid"
       style={{
-        gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+        // Two cards per row on a phone, more as the screen widens.
+        gridTemplateColumns: "repeat(auto-fill, minmax(min(150px, 100%), 1fr))",
       }}
     >
       {data.map((record) => (

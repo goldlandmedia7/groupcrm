@@ -153,7 +153,7 @@ function WorkWorkspace() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-5 p-3 sm:p-6">
+    <main className="mx-auto w-full max-w-7xl space-y-5 md:p-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground">
@@ -163,7 +163,7 @@ function WorkWorkspace() {
               month: "long",
             })}
           </p>
-          <h1 className="text-2xl font-semibold">My Day</h1>
+          <h1 className="text-xl md:text-2xl font-semibold">My Day</h1>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button

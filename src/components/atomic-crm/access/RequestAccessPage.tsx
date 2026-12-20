@@ -129,9 +129,9 @@ export function RequestAccessPage() {
   });
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-6 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-2xl space-y-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold">Request access</h1>
+        <h1 className="text-xl md:text-2xl font-semibold">Request access</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Ask for a permission you need for your work. An administrator of that
           company approves or declines it.

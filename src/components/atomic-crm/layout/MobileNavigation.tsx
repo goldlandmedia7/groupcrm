@@ -7,39 +7,32 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import {
+  CalendarCheck,
   Home,
   ListTodo,
+  Menu,
+  MessageSquare,
   Plus,
-  Settings,
   StickyNote,
   UserPlus,
-  Users,
 } from "lucide-react";
 import { useTranslate } from "ra-core";
-import { Link, matchPath, useLocation, useMatch } from "react-router";
+import { Link, useLocation, useMatch } from "react-router";
 import { ContactCreateSheet } from "../contacts/ContactCreateSheet";
 import { useState } from "react";
 import { NoteCreateSheet } from "../notes/NoteCreateSheet";
 import { TaskCreateSheet } from "../tasks/TaskCreateSheet";
+import { MobileMoreSheet } from "./MobileMoreSheet";
+import { isNavItemActive } from "./mobileNavItems";
 
 export const MobileNavigation = () => {
-  const location = useLocation();
+  const { pathname } = useLocation();
   const translate = useTranslate();
-
-  let currentPath: string | boolean = "/";
-  if (matchPath("/", location.pathname)) {
-    currentPath = "/";
-  } else if (matchPath("/contacts/*", location.pathname)) {
-    currentPath = "/contacts";
-  } else if (matchPath("/companies/*", location.pathname)) {
-    currentPath = "/companies";
-  } else if (matchPath("/tasks/*", location.pathname)) {
-    currentPath = "/tasks";
-  } else if (matchPath("/deals/*", location.pathname)) {
-    currentPath = "/deals";
-  } else {
-    currentPath = false;
-  }
+  const [moreOpen, setMoreOpen] = useState(false);
+  const isActive = (to: string) => isNavItemActive(to, pathname);
+  // "More" is highlighted when the current page is not one of the tabs.
+  const isMoreActive =
+    !["/", "/my-day", "/messages"].some(isActive) || moreOpen;
 
   // Check if the app is running as a PWA (standalone mode)
   const isPwa = window.matchMedia("(display-mode: standalone)").matches;
@@ -58,31 +51,41 @@ export const MobileNavigation = () => {
       }}
     >
       <div className="mx-auto flex h-14 max-w-md items-center justify-around px-2">
-        <>
-          <NavigationButton
-            href="/"
-            Icon={Home}
-            label={translate("ra.page.dashboard")}
-            isActive={currentPath === "/"}
-          />
-          <NavigationButton
-            href="/contacts"
-            Icon={Users}
-            label={translate("resources.contacts.name", {
-              smart_count: 2,
-            })}
-            isActive={currentPath === "/contacts"}
-          />
-          <CreateButton />
-          <NavigationButton
-            href="/tasks"
-            Icon={ListTodo}
-            label={translate("resources.tasks.name", { smart_count: 2 })}
-            isActive={currentPath === "/tasks"}
-          />
-          <SettingsButton />
-        </>
+        <NavigationButton
+          href="/"
+          Icon={Home}
+          label={translate("ra.page.dashboard")}
+          isActive={isActive("/")}
+        />
+        <NavigationButton
+          href="/my-day"
+          Icon={CalendarCheck}
+          label="My Day"
+          isActive={isActive("/my-day")}
+        />
+        <CreateButton />
+        <NavigationButton
+          href="/messages"
+          Icon={MessageSquare}
+          label="Messages"
+          isActive={isActive("/messages")}
+        />
+        <button
+          type="button"
+          onClick={() => setMoreOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          className={cn(
+            buttonVariants({ variant: "ghost" }),
+            "flex h-14 min-w-0 flex-1 flex-col gap-1 rounded-md px-1 py-2",
+            isMoreActive ? null : "text-muted-foreground",
+          )}
+        >
+          <Menu className="size-6" />
+          <span className="text-[0.6rem] font-medium">More</span>
+        </button>
       </div>
+      <MobileMoreSheet open={moreOpen} onOpenChange={setMoreOpen} />
     </nav>
   );
 };
@@ -178,20 +181,5 @@ const CreateButton = () => {
         </DropdownMenuContent>
       </DropdownMenu>
     </>
-  );
-};
-
-const SettingsButton = () => {
-  const translate = useTranslate();
-  const location = useLocation();
-  const isActive = !!matchPath("/settings", location.pathname);
-
-  return (
-    <NavigationButton
-      href="/settings"
-      Icon={Settings}
-      label={translate("crm.settings.title")}
-      isActive={isActive}
-    />
   );
 };

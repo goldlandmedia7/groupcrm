@@ -86,7 +86,7 @@ export const KeyboardShortcutsModal = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
     >
       <div className="relative w-full max-w-2xl bg-card text-card-foreground border border-border/80 rounded-2xl shadow-2xl overflow-hidden my-8 animate-in zoom-in-95 duration-150">
         {/* Header */}
