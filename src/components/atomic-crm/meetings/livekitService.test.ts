@@ -126,6 +126,25 @@ describe("meeting admission service", () => {
     vi.clearAllMocks();
   });
 
+  it("shows the server's reason when ending the room fails instead of a generic error", async () => {
+    // Arrange
+    stubBackend();
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: null,
+      error: httpError(502, {
+        message: "The video service rejected the request",
+      }),
+    });
+
+    // Act
+    const ending = moderateMeeting(10, "end_room");
+
+    // Assert
+    await expect(ending).rejects.toThrow(
+      "The video service rejected the request",
+    );
+  });
+
   it("surfaces the server's refusal reason when a waiting user asks for a token", async () => {
     stubBackend();
     mockSupabase.auth.getSession.mockResolvedValue({
