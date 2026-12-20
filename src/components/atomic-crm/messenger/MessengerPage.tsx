@@ -455,14 +455,26 @@ export const MessengerPage = () => {
   }, [identity]);
 
   // Opening a conversation (or receiving messages while it is open) marks
-  // its notifications read.
+  // its notifications read. Only conversations the caller belongs to are
+  // listed (RLS), and only those may be marked read: the default id from the
+  // URL can point at a conversation the caller is not a member of, which the
+  // database rejects with 403.
   const currentMessageCount = localMessages.filter(
     (m) => m.conversation_id === selectedConvId,
   ).length;
+  const isMemberOfSelected = localConversations.some(
+    (c) => c.id === selectedConvId,
+  );
   useEffect(() => {
-    if (!authUserId || !selectedConvId || !isSupabaseBackendAvailable()) return;
+    if (
+      !authUserId ||
+      !selectedConvId ||
+      !isMemberOfSelected ||
+      !isSupabaseBackendAvailable()
+    )
+      return;
     void markConversationRead(selectedConvId, authUserId);
-  }, [authUserId, selectedConvId, currentMessageCount]);
+  }, [authUserId, selectedConvId, isMemberOfSelected, currentMessageCount]);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
