@@ -27,6 +27,7 @@ import { AssignmentDialog } from "./AssignmentDialog";
 import { OverrideDialog } from "./OverrideDialog";
 import { OrganisationTab } from "./OrganisationTab";
 import { OffboardDialog } from "./OffboardDialog";
+import { EditUserDialog } from "./EditUserDialog";
 import { RoleAccessSummary } from "./RoleAccessSummary";
 import { displayName, grantsAdminPowers } from "./roleSummary";
 import { SetupLinkDialog } from "./SetupLinkDialog";
@@ -71,6 +72,7 @@ export function UserAccessPage() {
   const [assignmentUser, setAssignmentUser] = useState<UserRow | null>(null);
   const [overrideUser, setOverrideUser] = useState<UserRow | null>(null);
   const [offboardUser, setOffboardUser] = useState<UserRow | null>(null);
+  const [editUser, setEditUser] = useState<UserRow | null>(null);
   const [accessUser, setAccessUser] = useState<UserRow | null>(null);
   const [setupLinkUser, setSetupLinkUser] = useState<UserRow | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -239,11 +241,11 @@ export function UserAccessPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6">
+    <main className="mx-auto w-full max-w-7xl space-y-5 md:p-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-sm text-muted-foreground">Administration</p>
-          <h1 className="text-2xl font-semibold">Users & access</h1>
+          <h1 className="text-xl md:text-2xl font-semibold">Users & access</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Manage team accounts, company membership, and permission roles.
           </p>
@@ -373,6 +375,19 @@ export function UserAccessPage() {
                       onClick={() => setAssignmentUser(user)}
                     >
                       Manage access
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={lockedFor(user)}
+                      title={
+                        lockedFor(user)
+                          ? "Only a Super Admin can edit an administrator"
+                          : undefined
+                      }
+                      onClick={() => setEditUser(user)}
+                    >
+                      Edit details
                     </Button>
                     {!user.last_sign_in_at &&
                       user.status === "active" &&
@@ -683,6 +698,17 @@ export function UserAccessPage() {
         <SetupLinkDialog
           user={setupLinkUser}
           onClose={() => setSetupLinkUser(null)}
+        />
+      )}
+      {editUser && (
+        <EditUserDialog
+          user={editUser}
+          onClose={() => setEditUser(null)}
+          onSaved={() => {
+            setEditUser(null);
+            setNotice("User details saved.");
+            void load();
+          }}
         />
       )}
       {offboardUser && (

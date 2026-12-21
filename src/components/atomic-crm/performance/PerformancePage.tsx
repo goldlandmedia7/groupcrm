@@ -232,7 +232,7 @@ export const PerformancePage = () => {
     <div className="w-full space-y-6 pb-12">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-xl md:text-2xl font-bold tracking-tight">
           Performance &amp; Balanced Contribution Score
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -371,19 +371,21 @@ export const PerformancePage = () => {
 
       {/* Role Family Filter & Rankings Table */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
           <div>
             <CardTitle className="text-base">Contribution Rankings</CardTitle>
             <CardDescription className="text-xs">
               Live normalized ratings computed from active CRM records
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Job Family:</span>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 text-xs text-muted-foreground">
+              Job Family:
+            </span>
             <select
               value={selectedFamily}
               onChange={(e) => setSelectedFamily(e.target.value)}
-              className="h-8 rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
             >
               <option value="all">All Families</option>
               <option value="engineering">Engineering &amp; Drafting</option>

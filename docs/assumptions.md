@@ -164,3 +164,12 @@ Each entry names the decision, why, and how to reverse it.
 1. Password setup and reset emails use one template (`supabase/templates/recovery.html`) headed with the employee's company: the default company chosen when the admin adds them (`company_name` in the account data). Accounts made before this show "Goldland Group".
 2. The sender (address and display name) comes from the SMTP settings in Supabase Authentication, which hold one sender for the whole project. A different sender name per company would need the CRM to send these emails itself; not built.
 3. SMTP credentials are entered only in the Supabase dashboard, never in the repository or the frontend.
+
+## Mobile and tablet layout (feat/mobile-responsive)
+
+1. Below 768 px every page sits in one mobile frame: a top bar with the page title, search, calls and notifications, padded content, and the bottom bar. Pages built only for desktop (Quotes, Invoices, Projects, Messages, Feed, Meetings, Performance, Portals, Users & access) were shown before with no header, no menu and content touching the screen edge. A page that renders its own `MobileHeader` still controls its header; the others get their module's title, and a back button on detail pages.
+2. The bottom bar is Dashboard, My Day, the create button, Messages and More. Contacts, Tasks and Settings moved into More, which lists every module plus Profile, Request access, Changelog, the operating-company switcher, theme and Log out.
+3. Before this, on a phone the company switcher, theme and Log out existed only on the Settings page, which needs the admin `configuration: edit` permission, so other employees could not log out from a phone. More now offers them to everyone. The Settings route keeps its permission check unchanged; "Users & access" and "Settings" in More use the same checks as the desktop menu.
+4. `/leads` is not in any menu: nothing in the app linked to it and the deals pages are already called "Leads". The menu item "Leads" opens `/deals`, as on desktop.
+5. Tablets (768 to 1023 px) use the desktop layout, where the module tabs did not fit and disappeared. There the tabs collapse into one menu, and keyboard shortcuts, refresh and the app name show from 1280 px.
+6. The Leads (deals) board keeps columns readable and scrolls sideways with snap points when they do not fit, on any screen size. Modals that are taller than the screen now scroll from their top, so the title and close button can always be reached.

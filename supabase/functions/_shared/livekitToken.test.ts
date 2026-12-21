@@ -65,7 +65,7 @@ describe("mintLiveKitJwt", () => {
 });
 
 describe("mintLiveKitAdminJwt", () => {
-  it("signs a short-lived, room-limited admin token LiveKit's server API accepts", async () => {
+  it("signs a short-lived admin token that may remove participants and end the room", async () => {
     const now = 1700000000;
     const secret = "super-secret-livekit-key-32-chars!!";
     const token = await mintLiveKitAdminJwt({
@@ -81,7 +81,8 @@ describe("mintLiveKitAdminJwt", () => {
       iss: "devkey",
       nbf: now,
       exp: now + 60,
-      video: { roomAdmin: true, room: "GL-ROOM-abc" },
+      // roomCreate is what LiveKit's DeleteRoom (End Room) requires.
+      video: { roomAdmin: true, roomCreate: true, room: "GL-ROOM-abc" },
     });
     const expected = createHmac("sha256", secret)
       .update(`${header}.${payload}`)

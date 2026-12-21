@@ -91,6 +91,18 @@ export const inviteUserAccessSchema = z.object({
   send_setup_email: z.boolean().default(true),
 });
 
+/** Profile details an admin can edit after creating the user (not email). */
+export const userDetailsSchema = inviteUserAccessSchema
+  .pick({
+    first_name: true,
+    last_name: true,
+    phone: true,
+    employee_code: true,
+    designation: true,
+    department: true,
+  })
+  .extend({ user_id: z.string().uuid() });
+
 export const userAccessOverrideSchema = z
   .object({
     user_id: z.string().uuid(),
@@ -111,4 +123,5 @@ export const userAccessOverrideSchema = z
   });
 
 export type InviteUserAccessInput = z.infer<typeof inviteUserAccessSchema>;
+export type UserDetailsInput = z.infer<typeof userDetailsSchema>;
 export type UserAccessOverrideInput = z.infer<typeof userAccessOverrideSchema>;

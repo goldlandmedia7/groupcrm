@@ -228,13 +228,13 @@ const QuoteForm = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${FORM_ID}-title`}
-        className="w-full max-w-4xl bg-card rounded-2xl border border-border shadow-2xl p-6 space-y-6 my-8 animate-in zoom-in-95 duration-150"
+        className="w-full max-w-4xl bg-card rounded-2xl border border-border shadow-2xl p-4 sm:p-6 space-y-6 my-2 sm:my-8 animate-in zoom-in-95 duration-150"
       >
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <div className="space-y-0.5">

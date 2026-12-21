@@ -455,14 +455,26 @@ export const MessengerPage = () => {
   }, [identity]);
 
   // Opening a conversation (or receiving messages while it is open) marks
-  // its notifications read.
+  // its notifications read. Only conversations the caller belongs to are
+  // listed (RLS), and only those may be marked read: the default id from the
+  // URL can point at a conversation the caller is not a member of, which the
+  // database rejects with 403.
   const currentMessageCount = localMessages.filter(
     (m) => m.conversation_id === selectedConvId,
   ).length;
+  const isMemberOfSelected = localConversations.some(
+    (c) => c.id === selectedConvId,
+  );
   useEffect(() => {
-    if (!authUserId || !selectedConvId || !isSupabaseBackendAvailable()) return;
+    if (
+      !authUserId ||
+      !selectedConvId ||
+      !isMemberOfSelected ||
+      !isSupabaseBackendAvailable()
+    )
+      return;
     void markConversationRead(selectedConvId, authUserId);
-  }, [authUserId, selectedConvId, currentMessageCount]);
+  }, [authUserId, selectedConvId, isMemberOfSelected, currentMessageCount]);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -706,16 +718,16 @@ export const MessengerPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Company filter */}
-          <div className="flex items-center gap-1 p-1 bg-muted/40 rounded-xl border border-border text-xs">
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar p-1 bg-muted/40 rounded-xl border border-border text-xs">
             {(["all", "goldland", "abbadi", "casavera"] as const).map(
               (comp) => (
                 <button
                   key={comp}
                   type="button"
                   onClick={() => setCompanyFilter(comp)}
-                  className={`px-3 py-1 font-semibold rounded-lg capitalize transition-colors ${
+                  className={`shrink-0 whitespace-nowrap px-3 py-1 font-semibold rounded-lg capitalize transition-colors ${
                     companyFilter === comp
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"

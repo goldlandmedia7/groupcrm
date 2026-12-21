@@ -73,7 +73,8 @@ export interface LiveKitAdminTokenOptions {
 /**
  * Short-lived token for LiveKit's server API (RoomService: DeleteRoom,
  * RemoveParticipant). LiveKit accepts only "Authorization: Bearer <this>"
- * there, with a roomAdmin grant limited to the one room; it cannot join.
+ * there. RemoveParticipant needs roomAdmin on the room and DeleteRoom needs
+ * roomCreate: without it LiveKit refuses to end the room. It cannot join.
  */
 export async function mintLiveKitAdminJwt({
   apiKey,
@@ -88,7 +89,7 @@ export async function mintLiveKitAdminJwt({
       iss: apiKey,
       nbf: nowSeconds,
       exp: nowSeconds + ttlSeconds,
-      video: { roomAdmin: true, room },
+      video: { roomAdmin: true, roomCreate: true, room },
     },
     apiSecret,
   );
