@@ -16,7 +16,8 @@ export const AddPortalModal = ({
   onClose,
   onAdd,
 }: AddPortalModalProps) => {
-  const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
+  const { handleBackdropClick, requestClose, discardPrompt } =
+    useModalShortcuts({ isOpen, onClose, guardUnsavedChanges: true });
   const [name, setName] = useState("");
   const [acronym, setAcronym] = useState("");
   const [url, setUrl] = useState("");
@@ -98,6 +99,7 @@ export const AddPortalModal = ({
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
     >
+      {discardPrompt}
       <div className="bg-card border border-border/80 text-card-foreground rounded-2xl max-w-lg w-full shadow-2xl p-4 sm:p-6 animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-border/60 mb-4">
           <div className="flex items-center gap-3">
@@ -119,7 +121,7 @@ export const AddPortalModal = ({
             </kbd>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
               title="Close (Esc)"
             >

@@ -80,7 +80,8 @@ const QuoteForm = ({
   projects,
   onCreateQuote,
 }: CreateQuoteModalProps) => {
-  const { handleBackdropClick } = useModalShortcuts({ isOpen: true, onClose });
+  const { handleBackdropClick, requestClose, discardPrompt } =
+    useModalShortcuts({ isOpen: true, onClose, guardUnsavedChanges: true });
   const { tenant, tenants } = useActiveTenant();
   const companies = useMemo(
     () => tenants.filter((t) => t.tenant_id != null),
@@ -230,6 +231,7 @@ const QuoteForm = ({
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
     >
+      {discardPrompt}
       <div
         role="dialog"
         aria-modal="true"
@@ -252,7 +254,7 @@ const QuoteForm = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
             aria-label="Close"
           >

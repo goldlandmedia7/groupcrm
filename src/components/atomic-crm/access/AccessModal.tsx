@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import { LoaderCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -11,20 +11,18 @@ export function Modal({
   close: () => void;
   children: React.ReactNode;
 }) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [close]);
+  const { requestClose, discardPrompt } = useModalShortcuts({
+    isOpen: true,
+    onClose: close,
+    guardUnsavedChanges: true,
+  });
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <section
@@ -38,7 +36,7 @@ export function Modal({
           <button
             type="button"
             className="-mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-            onClick={close}
+            onClick={requestClose}
             aria-label="Close"
           >
             <X className="size-5" />
@@ -46,6 +44,7 @@ export function Modal({
         </header>
         {children}
       </section>
+      {discardPrompt}
     </div>
   );
 }

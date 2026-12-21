@@ -36,7 +36,8 @@ export const NewChannelModal = ({
   currentUserId,
   onCreateChannel,
 }: NewChannelModalProps) => {
-  const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
+  const { handleBackdropClick, requestClose, discardPrompt } =
+    useModalShortcuts({ isOpen, onClose, guardUnsavedChanges: true });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<"channel" | "project">("channel");
@@ -98,6 +99,7 @@ export const NewChannelModal = ({
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
     >
+      {discardPrompt}
       <div
         role="dialog"
         aria-modal="true"
@@ -119,7 +121,7 @@ export const NewChannelModal = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
             aria-label="Close"
           >
