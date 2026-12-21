@@ -180,3 +180,11 @@ Each entry names the decision, why, and how to reverse it.
 2. Automatic ends are audited as `meeting.auto_ended`. The audit log requires an actor: the sweep records the signed-in caller, the webhook records the meeting's host with `automatic: true`. Meetings without a host are ended but not audited (logged server-side instead).
 3. Reminders are in-app notifications 15 minutes before a scheduled meeting, for the host and colleagues whose invitation is `invited` or `admitted`, once per person per meeting (`meeting_reminders_sent`). Disabled, suspended or deleted accounts get none. Email reminders are not sent yet: no email provider is configured on QA.
 4. Reminder times are shown in the meeting's time zone; an unknown zone name falls back to Asia/Dubai rather than failing the job.
+
+## Realtime notifications, phase 1 (feat/realtime-notifications)
+
+1. Leads board alerts come from a trigger on `deals` (the table behind the board). The new owner is told when a lead is created for them or reassigned to them; when a lead moves into Won, its owner and its account manager (`sales_id`) are told. The person who made the change is never told about their own action. "Company managers" are not alerted on every win, to avoid noise; that can be added if wanted.
+2. Access requests notify everyone who can decide them: group administrators, company members whose role grants `users.manage`, and holders of a `users.manage` allow exception, minus anyone with a live deny exception. This mirrors `crm_has_permission`, which cannot be asked about another user from inside the function.
+3. Unanswered calls expire on the server every minute (`expire-direct-calls` cron job), not only when a browser runs the check.
+4. Read notifications are deleted 90 days after they were read (`purge-read-notifications`, 02:30 Dubai time). Unread ones are kept however old.
+5. In-app alerts only. Nothing reaches a person while no Connect tab is open: Web Push is a separate phase that needs keys and a service worker.
