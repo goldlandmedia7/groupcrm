@@ -6,6 +6,7 @@ import { invokeAccess, type AccessTenant, type UserRow } from "./accessApi";
 import { Modal } from "./AccessModal";
 import { errorMessage } from "./errorMessage";
 import { RoleAccessSummary } from "./RoleAccessSummary";
+import { permissionName } from "./permissionNames";
 import { displayName } from "./roleSummary";
 
 export interface EffectiveAccessRow {
@@ -116,7 +117,7 @@ export function UserAccessPanel({
                 >
                   <span className="font-medium">
                     {item.effect === "allow" ? "Allowed" : "Blocked"}:{" "}
-                    {item.permission_key}
+                    {permissionName(item.permission_key)}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {companyName(item.tenant_id)} · {item.reason}

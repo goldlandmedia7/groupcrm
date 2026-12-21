@@ -116,10 +116,11 @@ do $$
 declare perm text; req bigint;
 begin
   perform pg_temp.act('R');
-  select p.permission_key into perm from public.access_permissions p
-   where not public.crm_has_permission(pg_temp.uid('R'), p.permission_key, 1)
-     and p.permission_key <> 'users.manage'
-   order by p.permission_key limit 1;
+  -- Requests name a task from the catalogue (migration 20261221180000).
+  select t.task_key into perm from public.access_tasks t
+   where exists (select 1 from unnest(t.includes) k
+                  where not public.crm_has_permission(pg_temp.uid('R'), k, 1))
+   order by t.sort_order limit 1;
   req := public.crm_request_access(1, perm, 'Testing the approver list', null);
   perform pg_temp.done();
 

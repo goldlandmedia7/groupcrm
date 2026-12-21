@@ -183,6 +183,16 @@ Each entry names the decision, why, and how to reverse it.
 
 ## Company email shortcut (feat/portals-zoho-mail)
 
-1. Company email moved from Outlook to Zoho Mail. The domain's MX records point at `mx.zoho.com` (Zoho's US data centre), so the shortcut opens `https://mail.zoho.com/`. If an account ever moves to another Zoho data centre (for example `.eu` or `.in`), change `ZOHO_MAIL_URL` in `portals/portalData.ts`.
-2. The shortcut is shown for all three operating companies. Only `goldlandcontracting.ae` was confirmed on Zoho; remove a company from the entry if it uses a different mail system.
-3. The CRM only links to Zoho. People sign in on Zoho itself; no mail password, token or single sign-on is stored or brokered by the CRM.
+1. Leads board alerts come from a trigger on `deals` (the table behind the board). The new owner is told when a lead is created for them or reassigned to them; when a lead moves into Won, its owner and its account manager (`sales_id`) are told. The person who made the change is never told about their own action. "Company managers" are not alerted on every win, to avoid noise; that can be added if wanted.
+2. Access requests notify everyone who can decide them: group administrators, company members whose role grants `users.manage`, and holders of a `users.manage` allow exception, minus anyone with a live deny exception. This mirrors `crm_has_permission`, which cannot be asked about another user from inside the function.
+3. Unanswered calls expire on the server every minute (`expire-direct-calls` cron job), not only when a browser runs the check.
+4. Read notifications are deleted 90 days after they were read (`purge-read-notifications`, 02:30 Dubai time). Unread ones are kept however old.
+5. In-app alerts only. Nothing reaches a person while no Connect tab is open: Web Push is a separate phase that needs keys and a service worker.
+
+## Plain-language access requests (feat/plain-language-permissions)
+
+1. Staff request an everyday task from `access_tasks` (34 tasks such as "See quotations" or "Add leads"), not a raw permission key. The database refuses any other key.
+2. Approving a task grants every key it includes (seeing a page needs list, show and view; Quotes also needs the `quotations` keys its table checks). The approver must hold every one of those keys. Keys the requester's role already gives are skipped, so an "own records" exception never narrows the role. The audit event lists every key granted.
+3. Administrator powers (users, roles, settings, audit log) are never requestable; the migration refuses to seed a task that includes them. They stay with the Super Admin.
+4. Requests made before tasks existed still show (in plain words) and approve as a single key.
+5. Permission descriptions were rewritten in plain words ("Open a quotation") wherever they still had the generated text; hand-written ones were kept. Screens use the menu's names: deals are "Leads", companies are "Organizations".

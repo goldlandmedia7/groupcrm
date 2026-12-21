@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { friendlyErrorMessage } from "@/lib/friendlyError";
 import { useGetIdentity } from "ra-core";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useActiveTenant } from "@/hooks/useTenant";
-import { getSupabaseClient } from "../providers/supabase/supabase";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { getAuthUserId } from "../providers/commons/canAccess";
 import {
   cancelAccessRequest,
   listAccessRequests,
   listMyPermissions,
-  permissionLabel,
-  permissionsToRequest,
   subscribeToAccessRequests,
   requestAccess,
   type AccessRequest,
 } from "./lifecycleApi";
+import {
+  groupByArea,
+  requestedAccessLabel,
+  tasksToRequest,
+  useAccessTasks,
+} from "./accessTasks";
+import { permissionName } from "./permissionNames";
 import { accessRequestSchema, MAX_TEMPORARY_DAYS } from "./lifecycleSchemas";
 import { errorMessage } from "./errorMessage";
 import { FieldMessage } from "./OffboardDialog";
@@ -31,13 +34,13 @@ const STATUS_LABEL: Record<AccessRequest["status"], string> = {
   cancelled: "Cancelled",
 };
 
-/** Staff ask for a permission they lack; company admins decide in Users & access. */
+/** Staff ask for an everyday task they cannot do yet; company admins decide in Users & access. */
 export function RequestAccessPage() {
   const { identity } = useGetIdentity();
   const userId = getAuthUserId(identity);
   const { tenant, tenants } = useActiveTenant();
   const companies = tenants.filter((t) => t.tenant_id != null);
-  const [permissions, setPermissions] = useState<string[]>([]);
+  const tasks = useAccessTasks();
   const [held, setHeld] = useState<
     Array<{ tenant_id: number | null; permission_key: string }>
   >([]);
@@ -80,14 +83,6 @@ export function RequestAccessPage() {
     listMyPermissions()
       .then(setHeld)
       .catch(() => setHeld([]));
-    getSupabaseClient()
-      .from("access_permissions")
-      .select("permission_key")
-      .order("permission_key")
-      .then(({ data, error: loadError }) => {
-        if (loadError) setError(friendlyErrorMessage(loadError.message));
-        else setPermissions((data ?? []).map((row) => row.permission_key));
-      });
     loadMine().catch((cause) =>
       setError(errorMessage(cause, "Could not load your requests.")),
     );
@@ -150,8 +145,9 @@ export function RequestAccessPage() {
   // Only offer access the person does not already have in that company:
   // asking for something they hold is refused by the server anyway.
   const requestable = tenantId
-    ? permissionsToRequest(permissions, held, Number(tenantId))
+    ? tasksToRequest(tasks, held, Number(tenantId))
     : [];
+  const chosen = tasks.find((task) => task.task_key === permissionKey);
 
   const field = (name: Field) => ({
     id: `request-${name}`,
@@ -164,8 +160,9 @@ export function RequestAccessPage() {
       <header>
         <h1 className="text-xl md:text-2xl font-semibold">Request access</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Ask for a permission you need for your work. An administrator of that
-          company approves or declines it.
+          Ask for something you need to do your work, like seeing quotations or
+          adding leads. An administrator of that company approves or declines
+          it.
         </p>
       </header>
       <form
@@ -191,23 +188,34 @@ export function RequestAccessPage() {
           <FieldMessage id="request-tenantId-error" message={errors.tenantId} />
         </div>
         <div>
-          <Label htmlFor="request-permissionKey">Access needed *</Label>
+          <Label htmlFor="request-permissionKey">
+            What do you need to do? *
+          </Label>
           <select
             {...field("permissionKey")}
             className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
             value={permissionKey}
             onChange={(event) => setPermissionKey(event.target.value)}
           >
-            <option value="">Choose the access</option>
-            {requestable.map((key) => (
-              <option key={key} value={key}>
-                {permissionLabel(key)}
-              </option>
+            <option value="">Choose what you need</option>
+            {groupByArea(requestable).map((group) => (
+              <optgroup key={group.area} label={group.area}>
+                {group.tasks.map((task) => (
+                  <option key={task.task_key} value={task.task_key}>
+                    {task.label}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
-          {tenantId && permissions.length > 0 && requestable.length === 0 && (
+          {chosen && (
             <p className="mt-1 text-xs text-muted-foreground">
-              You already have every permission in this company.
+              Includes: {chosen.includes.map(permissionName).join(", ")}
+            </p>
+          )}
+          {tenantId && tasks.length > 0 && requestable.length === 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              You can already do everything on this list in this company.
             </p>
           )}
           <FieldMessage
@@ -265,7 +273,7 @@ export function RequestAccessPage() {
                 className="flex flex-wrap items-center justify-between gap-2 p-3"
               >
                 <span>
-                  {permissionLabel(request.permission_key)}
+                  {requestedAccessLabel(request.permission_key, tasks)}
                   {request.decision_note ? ` · ${request.decision_note}` : ""}
                 </span>
                 <span className="flex items-center gap-2 text-muted-foreground">
