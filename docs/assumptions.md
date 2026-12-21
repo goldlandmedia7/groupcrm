@@ -180,3 +180,16 @@ Each entry names the decision, why, and how to reverse it.
 2. Automatic ends are audited as `meeting.auto_ended`. The audit log requires an actor: the sweep records the signed-in caller, the webhook records the meeting's host with `automatic: true`. Meetings without a host are ended but not audited (logged server-side instead).
 3. Reminders are in-app notifications 15 minutes before a scheduled meeting, for the host and colleagues whose invitation is `invited` or `admitted`, once per person per meeting (`meeting_reminders_sent`). Disabled, suspended or deleted accounts get none. Email reminders are not sent yet: no email provider is configured on QA.
 4. Reminder times are shown in the meeting's time zone; an unknown zone name falls back to Asia/Dubai rather than failing the job.
+
+## Projects import (feat/projects-import, migration 20261221210000)
+
+1. Projects gain `authorities` (codes such as DM, DCD, DEWA, in the order written), `completed_authorities` and `permit_expiry_date`. Existing projects default to no authorities and no permit date.
+2. The import reads the projects sheet saved as CSV (NO, PROJECT NAME, LOCATION, AUTHORITIES, PERMIT EXPIRY DATE, COMPLETION, GENERAL NOTE, DRAWINGS SIDE PENDINGS). Title, section and repeated header rows are ignored. The sheet's NO is kept as the project reference instead of a generated GL-PRJ number.
+3. A project is matched on its reference (case ignored) within the chosen operating company. A match is updated and anything new is created, so importing the same sheet again never duplicates. On a match the sheet overwrites the imported fields (name, location, authorities, completion, permit date, start month, status, stage, progress, summary); contract value, due date, engineer, team, logs, documents and milestones are left as they are.
+4. COMPLETION names the authorities a completion certificate is still needed from; it only means "received" when it says DONE or the project is completed. For an ongoing project nothing is marked received and the cell's text is kept in the summary.
+5. Status and stage are read from GENERAL NOTE with simple keyword rules (cancelled, hold, expired, inspection or completion pending, comments, submitted, approved, completed, drawings). Anything unclear becomes In progress at New Project, so a person can correct it in the CRM.
+6. The start date is the month in the reference (GLP-01-JAN-2025 becomes 2025-01-01). A year before 2020 or after next year is treated as a typing slip: the start date is left empty and the row is flagged.
+7. Placeholder rows ("NUMBER IS MISSING", or a name in brackets with nothing else) are left out and listed. Rows with no reference or name, or a reference used twice in the file, are refused and listed with their line.
+8. Cells that are not a known authority or a readable date are kept word for word in the project summary and shown as "worth checking" in the preview. Nothing typed in the sheet is lost.
+9. Inserts and updates go through the normal projects permissions (RLS `projects.create` / `projects.edit`). The audit trigger now also records `project.created`; this redefinition of `crm_projects_audit` supersedes the one in 20261221200000 and keeps its update and delete logging.
+10. Not built yet: reminders before a permit expires. The list highlights permits that are expired or end within 30 days.
