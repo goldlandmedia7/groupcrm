@@ -199,5 +199,7 @@ verify_jwt = true
 verify_jwt = true
 [functions.meeting-sweep]
 verify_jwt = true
+[functions.meeting-livekit-webhook]
+verify_jwt = false
 [functions.mcp]
 verify_jwt = false
