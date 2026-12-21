@@ -1,4 +1,5 @@
 import { invokeEdgeFunction } from "../providers/supabase/invokeEdgeFunction";
+import { deviceTrustHeaders } from "../mfa/trustedDevice";
 
 export type UserRow = {
   user_id: string;
@@ -7,6 +8,8 @@ export type UserRow = {
   email: string;
   status: string;
   administrator: boolean;
+  /** Null until the person has signed in for the first time. */
+  last_sign_in_at?: string | null;
   phone?: string;
   designation?: string;
   memberships: Array<{
@@ -50,7 +53,7 @@ export async function invokeAccess<T>(
   // "non-2xx status code".
   const data = await invokeEdgeFunction<
     T & { error?: string; message?: string }
-  >("user-access", { action, ...payload });
+  >("user-access", { action, ...payload }, await deviceTrustHeaders());
   if (data.error) throw new Error(data.message || data.error);
   return data;
 }

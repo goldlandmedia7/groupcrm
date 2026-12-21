@@ -15,15 +15,18 @@ import {
 } from "./lifecycleSchemas";
 import { errorMessage } from "./errorMessage";
 import { FieldMessage } from "./OffboardDialog";
+import { RoleSelect } from "./RoleSelect";
 
 export function AssignmentDialog({
   user,
   roles,
   tenants: companyOptions,
   onLoadRoles,
+  isSuperAdmin,
   onClose,
   onSaved,
 }: {
+  isSuperAdmin: boolean;
   user: UserRow;
   roles: AccessRole[];
   tenants: AccessTenant[];
@@ -131,21 +134,13 @@ export function AssignmentDialog({
             First selected company is the default workspace.
           </p>
         </div>
-        <div>
-          <Label>Role</Label>
-          <select
-            className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
-            value={roleId}
-            required
-            onChange={(event) => setRoleId(event.target.value)}
-          >
-            {allowedRoles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <RoleSelect
+          id="assignment-role"
+          roles={allowedRoles}
+          value={roleId}
+          isSuperAdmin={isSuperAdmin}
+          onChange={setRoleId}
+        />
         <fieldset className="space-y-2 rounded-md border p-3">
           <legend className="px-1 text-sm font-medium">Duration</legend>
           <label className="flex items-center gap-2 text-sm">

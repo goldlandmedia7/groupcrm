@@ -27,6 +27,7 @@ import { DealEdit } from "./DealEdit";
 import { DealEmpty } from "./DealEmpty";
 import { DealListContent } from "./DealListContent";
 import { DealShow } from "./DealShow";
+import { DealStageRulesButton } from "./DealStageRulesButton";
 import { OnlyMineInput } from "./OnlyMineInput";
 
 const DealList = () => {
@@ -132,6 +133,7 @@ const DealActions = () => (
     <FilterButton />
     <DataImportButton resource="deals" />
     <ExportButton />
+    <DealStageRulesButton />
     <CreateButton label="resources.deals.action.new" />
   </TopToolbar>
 );

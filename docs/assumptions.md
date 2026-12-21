@@ -113,3 +113,54 @@ Each entry names the decision, why, and how to reverse it.
 5. Access requests: any active person can ask for one permission in a company they belong to, with a reason and an optional end date (at most 10 requests a day, one pending request per permission). The company's user managers are notified. Approving creates a permission exception through the existing checks: no self-approval, no scope wider than the approver's own, no changes to group administrators. Record-scoped modules are granted with "own" scope, so a wider scope needs an explicit exception from Users & access. Declining needs a reason.
 6. Access reviews: a company is "Review due" when it has never been reviewed or the last review is over 90 days old. A review snapshots the people with live access. Each person is kept or revoked (revoking needs a note and ends that company membership). Reviewers cannot revoke themselves or a Super Admin there; those changes go through the Users tab. The review completes when every person is decided.
 7. Database checks for all of this live in `supabase/tests/user_lifecycle.sql` (80 checks, rolled back).
+
+## Duplicate check (feat/duplicate-check, migration 20261219120000)
+
+1. Phone numbers are compared as digits only. A leading 00 is dropped, and UAE local forms get the 971 prefix (050…, 04…, and 9-digit mobiles starting with 5), so "+971 50 123 4567", "00971501234567", "050-123-4567" and "501234567" match. Numbers under 7 or over 15 digits are ignored. Emails are compared trimmed and lower-cased.
+2. Only people who may add leads or contacts in a company can run the check there. Matches they may open show the name, owner and a link. Matches outside their record scope show only that a record exists and which field matched, never its name, owner or id. This is a deliberate, small disclosure inside one company, so a salesperson does not add a colleague's buyer again unknowingly.
+3. The check is advisory: saving is never blocked ("Save anyway"). Archived leads are ignored. When a contact is edited, the contact itself is excluded.
+4. Leads keep their stored phone exactly as typed; normalisation happens at lookup time (expression indexes), so no existing data changes.
+5. Database checks: `supabase/tests/duplicate_check.sql` (21 checks, rolled back).
+
+## Deal stage rules (feat/stage-rules, migration 20261219180000)
+
+1. Stage rules cover deals, the sales pipeline on the board. No screen changes a lead's stage today, so leads have no rules yet.
+2. Per company and stage, a rule lists what a deal needs before it can enter that stage. The choices are amount (above 0), expected closing date, client organisation, at least one contact, description, reason, and a quotation linked to the deal. One rule per stage; it can be paused.
+3. The database checks a deal when its stage changes and when it is created, whether the change comes from the board, the edit form, an import or the API. The error lists what is missing. Deals already in a stage are not re-checked when other details change, so a rule added later never locks existing deals.
+4. The board asks the database before moving a card. When details are missing, it shows "To move this deal to Won, add: …" and the card stays where it was. If the server refuses a move anyway, the error is shown and the board reloads (before, a failed move was silent).
+5. Rules are managed by people who can edit every deal of the company (deals.edit at company or group scope) or who hold deals.manage. No role permission changed. Everyone else, including other companies and anonymous visitors, cannot read them.
+6. Approval before a stage (Zoho's "approval transition") is not built. It belongs with the generic approvals item on the roadmap. The existing `stage_transitions` seed table is left unused and unchanged.
+7. Database checks: `supabase/tests/deal_stage_rules.sql` (22 checks, rolled back).
+
+## Direct calls (feat/direct-calls, migration 20261219210000)
+
+1. A new permission, Calls ("calls.create" to start calls, "calls.list" for one's own history), is granted to every built-in role except Viewer, at company scope (Super Admin: group). Admins change it per role in Roles or per person in Exceptions; a "deny" exception removes calling from one person. Its scope decides whom you may ring: company, or narrower (team, department, own) when an admin sets it.
+2. Anyone active can receive a call, Viewers included, but only in a company they share with the caller. Suspended or disabled people cannot be called. Calls across companies need group scope (Super Admin by default).
+3. A call is a LiveKit room of kind "call", created by the database, closed to guests. Accepting admits the callee to that room, so the existing meeting-token function lets them in unchanged.
+4. A call rings for 45 seconds, then it is "missed" and the callee gets a bell notification. If the caller cancels while it rings, the callee also gets "Missed call". Expiry runs whenever either side acts or the ring timer ends, so no scheduled job is needed. Answered calls left open over 2 hours are closed.
+5. One ringing call per person at a time; someone on another call shows as busy. A caller can start at most 10 calls in 10 minutes.
+6. Only the two people on a call can see it. There is no recording, no online or presence status, and no call analytics (rule 7). The ring tone is generated in the browser; browsers may keep it silent until the person has clicked the page once, and the ringing card still shows.
+7. In the Messenger, the call buttons of a one-to-one chat now ring the other person. Group chats keep starting a group call room as before. The Call button in the top bar is shown only to people with the Calls permission; the database checks it again on every call.
+8. Database checks: `supabase/tests/direct_calls.sql` (30 checks, rolled back).
+
+## Adding employees with a password (fix/user-setup-password)
+
+1. When adding a user, the admin chooses how they sign in: "Set a password now" (default) or "Email them a setup link". With a password, the account is confirmed at once and the person can sign in straight away; emailing a setup link as well is an optional tick box.
+2. An admin-set password needs at least 10 characters with a letter and a number, is checked by the server too, and is never stored by the CRM, logged or audited. A "Generate" button creates a random 14-character one without look-alike characters.
+3. At first sign-in the person is asked to choose their own password before the CRM opens. This prompt is a convenience (the flag sits in the person's own account data), not a security boundary.
+4. Setup and reset emails now say which site to open: the CRM site the admin or person is using, accepted only for our own domains. The email template adds `/auth-callback.html`; a link that lands on the home page instead (Supabase's default template) is forwarded there. Supabase still refuses a link address that is not on the project's Redirect URLs list and falls back to its Site URL, so QA's Authentication settings must list the QA site (see the PR notes).
+
+## Trusted devices for two-step login (feat/trusted-devices, migration 20261219230000)
+
+1. After entering the authenticator code, "Trust this device for 30 days" (ticked by default, with a warning for shared computers) lets that browser skip the code at later sign-ins for 30 days. Other browsers and phones still ask.
+2. The browser keeps a random 256-bit token; the database stores only its SHA-256 hash, which users cannot read. A token works only for the person it was issued to, and only from a session that entered the code (aal2) can a browser be trusted. At most 10 trusted browsers per person.
+3. The session on a trusted browser stays at Supabase level aal1. The access-management function accepts the trusted-device token in place of aal2 for admin actions, checked on the server each time.
+4. People see their trusted browsers in Profile, Security and can forget them all. Suspending, offboarding or an admin's two-step reset also forgets them. Removing an authenticator still needs a fresh code (Supabase requires aal2 for that).
+5. Risk accepted: anyone who can use that browser profile within 30 days skips the code, as with "remember me" elsewhere. The token sits in the browser's local storage, so a script running inside the CRM page could read it; such a script could already act as the signed-in person.
+6. Database checks: `supabase/tests/mfa_trusted_devices.sql` (16 checks, rolled back).
+
+## Branded account emails (feat/branded-auth-emails)
+
+1. Password setup and reset emails use one template (`supabase/templates/recovery.html`) headed with the employee's company: the default company chosen when the admin adds them (`company_name` in the account data). Accounts made before this show "Goldland Group".
+2. The sender (address and display name) comes from the SMTP settings in Supabase Authentication, which hold one sender for the whole project. A different sender name per company would need the CRM to send these emails itself; not built.
+3. SMTP credentials are entered only in the Supabase dashboard, never in the repository or the frontend.

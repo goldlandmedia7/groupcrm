@@ -1,18 +1,26 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { inviteUserAccessSchema } from "./accessSchemas";
 import { invokeAccess, type AccessRole, type AccessTenant } from "./accessApi";
 import { Modal, ModalActions } from "./AccessModal";
+import { RoleSelect } from "./RoleSelect";
+import { grantsAdminPowers } from "./roleSummary";
 import { errorMessage } from "../misc/validation/formErrors";
+import { generatePassword } from "./generatePassword";
+
+type SignInMethod = "password" | "email";
 
 export function InviteDialog({
   roles,
   tenants: companyOptions,
   defaultTenantId,
+  isSuperAdmin,
   onClose,
   onSaved,
 }: {
+  isSuperAdmin: boolean;
   roles: AccessRole[];
   tenants: AccessTenant[];
   defaultTenantId: number;
@@ -24,6 +32,9 @@ export function InviteDialog({
   const [selectedCompanies, setSelectedCompanies] = useState<number[]>([
     defaultTenantId,
   ]);
+  const [method, setMethod] = useState<SignInMethod>("password");
+  const [password, setPassword] = useState("");
+  const [alsoEmail, setAlsoEmail] = useState(false);
   const [form, setForm] = useState({
     first_name: "",
     last_name: "",
@@ -41,10 +52,14 @@ export function InviteDialog({
         selectedCompanies.includes(role.tenant_id)),
   );
   useEffect(() => {
-    if (!form.access_role_id && availableRoles[0])
+    // Start from the first ordinary job role, never an admin role.
+    const firstJobRole = availableRoles.find(
+      (role) => !grantsAdminPowers(role.permissions),
+    );
+    if (!form.access_role_id && firstJobRole)
       setForm((value) => ({
         ...value,
-        access_role_id: String(availableRoles[0].id),
+        access_role_id: String(firstJobRole.id),
       }));
   }, [availableRoles, form.access_role_id]);
   const submit = async (event: FormEvent) => {
@@ -52,20 +67,19 @@ export function InviteDialog({
     setBusy(true);
     setError("");
     try {
+      const usePassword = method === "password";
       const payload = inviteUserAccessSchema.parse({
         ...form,
         access_role_id: Number(form.access_role_id),
         tenant_ids: selectedCompanies,
+        password: usePassword ? password : undefined,
+        send_setup_email: usePassword ? alsoEmail : true,
       });
       const result = await invokeAccess<{ email_sent: boolean }>(
         "invite_user",
         { ...payload, default_tenant_id: selectedCompanies[0] },
       );
-      onSaved(
-        result.email_sent
-          ? "Invitation sent. The user can set a password from the email."
-          : "Account created. Password setup email failed; resend it after checking the email configuration.",
-      );
+      onSaved(createdMessage(usePassword, payload.send_setup_email, result));
     } catch (cause) {
       setError(errorMessage(cause, "Could not invite user."));
     } finally {
@@ -73,7 +87,7 @@ export function InviteDialog({
     }
   };
   return (
-    <Modal title="Invite a user" close={onClose}>
+    <Modal title="Add a user" close={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           {(
@@ -133,24 +147,70 @@ export function InviteDialog({
             ))}
           </div>
         </div>
-        <div>
-          <Label htmlFor="invite-role">Role *</Label>
-          <select
-            id="invite-role"
-            className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
-            value={form.access_role_id}
-            required
-            onChange={(event) =>
-              setForm({ ...form, access_role_id: event.target.value })
-            }
-          >
-            {availableRoles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">
+            How will they sign in?
+          </legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="invite-method"
+              checked={method === "password"}
+              onChange={() => setMethod("password")}
+            />
+            Set a password now
+          </label>
+          {method === "password" && (
+            <div className="space-y-2 pl-6">
+              <Label htmlFor="invite-password">Password *</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="invite-password"
+                  type="text"
+                  autoComplete="new-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPassword(generatePassword())}
+                >
+                  Generate
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                At least 10 characters with a letter and a number. Share it
+                privately; they choose their own at first sign-in.
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={alsoEmail}
+                  onChange={(event) => setAlsoEmail(event.target.checked)}
+                />
+                Also email them a link to set their own password
+              </label>
+            </div>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="invite-method"
+              checked={method === "email"}
+              onChange={() => setMethod("email")}
+            />
+            Email them a setup link
+          </label>
+        </fieldset>
+        <RoleSelect
+          id="invite-role"
+          roles={availableRoles}
+          value={form.access_role_id}
+          isSuperAdmin={isSuperAdmin}
+          onChange={(roleId) => setForm({ ...form, access_role_id: roleId })}
+        />
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -159,9 +219,29 @@ export function InviteDialog({
         <ModalActions
           onClose={onClose}
           busy={busy}
-          submitLabel="Send invitation"
+          submitLabel={
+            method === "password" ? "Create user" : "Send invitation"
+          }
         />
       </form>
     </Modal>
   );
+}
+
+function createdMessage(
+  usedPassword: boolean,
+  wantedEmail: boolean,
+  result: { email_sent: boolean },
+): string {
+  if (wantedEmail && !result.email_sent) {
+    return usedPassword
+      ? "User created and can sign in with the password you set. The setup email could not be sent."
+      : "Account created. Password setup email failed; resend it after checking the email configuration.";
+  }
+  if (usedPassword) {
+    return result.email_sent
+      ? "User created. They can sign in with the password you set, or use the link in their email."
+      : "User created. Share the password privately; they will choose their own at first sign-in.";
+  }
+  return "Invitation sent. The user can set a password from the email.";
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mintLiveKitJwt } from "./livekitToken";
+import { createHmac } from "node:crypto";
+import { mintLiveKitAdminJwt, mintLiveKitJwt } from "./livekitToken";
 
 function decodeJwtPart(part: string) {
   const padded = part.replace(/-/g, "+").replace(/_/g, "/");
@@ -60,5 +61,31 @@ describe("mintLiveKitJwt", () => {
     expect(payload.video.roomAdmin).toBe(false);
     expect(payload.video.roomJoin).toBe(true);
     expect(payload.video.room).toBe("AT-ROOM-999");
+  });
+});
+
+describe("mintLiveKitAdminJwt", () => {
+  it("signs a short-lived, room-limited admin token LiveKit's server API accepts", async () => {
+    const now = 1700000000;
+    const secret = "super-secret-livekit-key-32-chars!!";
+    const token = await mintLiveKitAdminJwt({
+      apiKey: "devkey",
+      apiSecret: secret,
+      room: "GL-ROOM-abc",
+      nowSeconds: now,
+    });
+
+    const [header, payload, signature] = token.split(".");
+    expect(decodeJwtPart(header)).toEqual({ alg: "HS256", typ: "JWT" });
+    expect(decodeJwtPart(payload)).toEqual({
+      iss: "devkey",
+      nbf: now,
+      exp: now + 60,
+      video: { roomAdmin: true, room: "GL-ROOM-abc" },
+    });
+    const expected = createHmac("sha256", secret)
+      .update(`${header}.${payload}`)
+      .digest("base64url");
+    expect(signature).toBe(expected);
   });
 });

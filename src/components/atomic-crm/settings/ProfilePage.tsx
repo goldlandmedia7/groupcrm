@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/tooltip";
 
 import ImageEditorField from "../misc/ImageEditorField";
+import { SecuritySection } from "../mfa/SecuritySection";
 import type { CrmDataProvider } from "../providers/types";
 import { getSalesErrorNotification } from "../sales/salesErrorNotification";
 import type { Sale, SalesFormData } from "../types";
@@ -246,6 +247,7 @@ const ProfileForm = ({
           </div>
         </CardContent>
       </Card>
+      <SecuritySection />
       {import.meta.env.VITE_INBOUND_EMAIL && (
         <Card>
           <CardContent>
@@ -255,7 +257,7 @@ const ProfileForm = ({
               </h2>
               <p className="text-sm text-muted-foreground">
                 {translate("crm.profile.inbound.description", {
-                  _: "You can start sending emails to your server's inbound email address, e.g. by adding it to the Cc: field. GroupCRM will process the emails and add notes to the corresponding contacts.",
+                  _: "You can start sending emails to your server's inbound email address, e.g. by adding it to the Cc: field. Connect will process the emails and add notes to the corresponding contacts.",
                   field: "Cc:",
                 })}
               </p>

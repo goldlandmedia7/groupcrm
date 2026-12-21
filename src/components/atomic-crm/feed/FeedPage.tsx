@@ -208,7 +208,7 @@ export const FeedPage = () => {
           </div>
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-foreground">
-              GroupCRM Company Feed & Recognitions
+              Company Feed & Recognitions
             </h2>
             <p className="text-xs text-muted-foreground">
               Live group pulse, project milestone celebrations, and peer
@@ -372,7 +372,7 @@ export const FeedPage = () => {
                     </div>
                     <div>
                       <span className="text-[10px] font-bold tracking-wider uppercase text-amber-400">
-                        GroupCRM Appreciation Award
+                        Appreciation Award
                       </span>
                       <p className="text-sm font-bold text-foreground">
                         Awarded to:{" "}
