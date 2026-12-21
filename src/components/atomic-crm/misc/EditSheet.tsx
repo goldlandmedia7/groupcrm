@@ -73,6 +73,11 @@ export interface EditSheetProps extends EditBaseProps {
  * );
  * ```
  */
+// When the record reloads in the background (a list elsewhere refreshed it,
+// or someone else saved it), keep the fields the person already changed
+// instead of resetting them. Module-level so the reset effect stays stable.
+const KEEP_TYPED_VALUES = { keepDirtyValues: true } as const;
+
 export const EditSheet = ({
   children,
   open,
@@ -115,6 +120,7 @@ export const EditSheet = ({
       >
         <Form
           defaultValues={defaultValues}
+          resetOptions={KEEP_TYPED_VALUES}
           className="min-h-0 flex-1 flex flex-col"
         >
           <div className="box-content h-14 shrink-0 flex items-center pl-4 pr-13 border-b">

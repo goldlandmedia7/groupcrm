@@ -195,6 +195,7 @@ export const englishCrmMessages = {
         amount: "Budget",
         expected_closing_date: "Expected closing date",
         stage: "Stage",
+        owner_id: "Account manager",
       },
       action: {
         back_to_deal: "Back to deal",
@@ -447,6 +448,12 @@ export const englishCrmMessages = {
       complete:
         "Import complete. Imported %{importCount} records, with %{errorCount} errors",
       csv_file: "CSV File",
+      failures: {
+        title: "Some rows were not imported",
+        description:
+          "%{errorCount} row(s) were skipped. Fix them in the file and import only those rows again; the others are already saved.",
+        lines: "%{count} row(s), file line %{lines}",
+      },
       error:
         "Failed to import this file, please make sure you provided a valid CSV file.",
       in_progress: "Import in progress…",
