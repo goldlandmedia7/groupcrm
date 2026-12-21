@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const edge = vi.hoisted(() => ({ invoke: vi.fn() }));
 const lifecycle = vi.hoisted(() => ({
@@ -24,9 +25,11 @@ import { UserAccessPage } from "./UserAccessPage";
 
 const renderPage = (url = "/users-access") =>
   render(
-    <MemoryRouter initialEntries={[url]}>
-      <UserAccessPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[url]}>
+        <UserAccessPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 const ROLE = {
@@ -230,10 +233,12 @@ describe("UserAccessPage", () => {
     const dialog = screen.getByRole("dialog");
     await expect.element(dialog).toBeVisible();
     await expect
-      .element(dialog.getByRole("checkbox", { name: "Allow projects.list" }))
+      .element(
+        dialog.getByRole("checkbox", { name: "Allow Projects · See list" }),
+      )
       .toBeChecked();
     await expect
-      .element(dialog.getByRole("checkbox", { name: "Allow projects.create" }))
+      .element(dialog.getByRole("checkbox", { name: "Allow Projects · Add" }))
       .not.toBeChecked();
 
     await userEvent.keyboard("{Escape}");
@@ -247,7 +252,7 @@ describe("UserAccessPage", () => {
     await screen.getByRole("button", { name: "Edit permissions" }).click();
     const dialog = screen.getByRole("dialog");
     const scope = dialog.getByRole("combobox", {
-      name: "projects records visible",
+      name: "Projects records visible",
     });
     await expect.element(scope).toHaveValue("tenant");
 
@@ -423,7 +428,7 @@ describe("UserAccessPage", () => {
       await expect
         .element(dialog.getByText("Goldland Contracting LLC · Sales"))
         .toBeVisible();
-      await expect.element(dialog.getByText("Deals")).toBeVisible();
+      await expect.element(dialog.getByText("Leads")).toBeVisible();
       await expect
         .element(dialog.getByText(/Covering for a colleague/))
         .toBeVisible();

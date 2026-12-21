@@ -7,9 +7,10 @@ import {
   decideAccessRequest,
   listAccessRequests,
   subscribeToAccessRequests,
-  permissionLabel,
   type AccessRequest,
 } from "./lifecycleApi";
+import { requestedAccessLabel, useAccessTasks } from "./accessTasks";
+import { permissionName } from "./permissionNames";
 import { requestDecisionSchema, toGulfDate } from "./lifecycleSchemas";
 import { errorMessage } from "./errorMessage";
 import { FieldMessage } from "./OffboardDialog";
@@ -34,6 +35,7 @@ export function RequestsTab({
   actorUserId: string;
   onChanged: (message: string) => void;
 }) {
+  const tasks = useAccessTasks();
   const [requests, setRequests] = useState<AccessRequest[] | null>(null);
   const [error, setError] = useState("");
   const [deciding, setDeciding] = useState<{
@@ -86,7 +88,7 @@ export function RequestsTab({
               <div className="min-w-0 text-sm">
                 <p className="font-medium">
                   {nameOf(request.requester_user_id)} ·{" "}
-                  {permissionLabel(request.permission_key)}
+                  {requestedAccessLabel(request.permission_key, tasks)}
                 </p>
                 <p className="text-muted-foreground">
                   {companyOf(request.tenant_id)}
@@ -132,7 +134,7 @@ export function RequestsTab({
               >
                 <span>
                   {nameOf(request.requester_user_id)} ·{" "}
-                  {permissionLabel(request.permission_key)} ·{" "}
+                  {requestedAccessLabel(request.permission_key, tasks)} ·{" "}
                   {companyOf(request.tenant_id)}
                 </span>
                 <span className="capitalize text-muted-foreground">
@@ -176,6 +178,8 @@ function DecisionDialog({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
+  const tasks = useAccessTasks();
+  const task = tasks.find((t) => t.task_key === request.permission_key);
   const [note, setNote] = useState("");
   const [until, setUntil] = useState(
     request.requested_until ? toGulfDate(request.requested_until) : "",
@@ -221,10 +225,16 @@ function DecisionDialog({
 
   return (
     <Modal
-      title={`${approve ? "Approve" : "Decline"}: ${permissionLabel(request.permission_key)}`}
+      title={`${approve ? "Approve" : "Decline"}: ${requestedAccessLabel(request.permission_key, tasks)}`}
       close={onClose}
     >
       <form onSubmit={submit} noValidate className="space-y-4">
+        {approve && task && (
+          <p className="text-sm text-muted-foreground">
+            Approving gives {requesterName}:{" "}
+            {task.includes.map(permissionName).join(", ")}.
+          </p>
+        )}
         {approve && (
           <div>
             <Label htmlFor="decision-until">Access ends on</Label>

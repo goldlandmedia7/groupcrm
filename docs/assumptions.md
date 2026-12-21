@@ -188,3 +188,11 @@ Each entry names the decision, why, and how to reverse it.
 3. Unanswered calls expire on the server every minute (`expire-direct-calls` cron job), not only when a browser runs the check.
 4. Read notifications are deleted 90 days after they were read (`purge-read-notifications`, 02:30 Dubai time). Unread ones are kept however old.
 5. In-app alerts only. Nothing reaches a person while no Connect tab is open: Web Push is a separate phase that needs keys and a service worker.
+
+## Plain-language access requests (feat/plain-language-permissions)
+
+1. Staff request an everyday task from `access_tasks` (34 tasks such as "See quotations" or "Add leads"), not a raw permission key. The database refuses any other key.
+2. Approving a task grants every key it includes (seeing a page needs list, show and view; Quotes also needs the `quotations` keys its table checks). The approver must hold every one of those keys. Keys the requester's role already gives are skipped, so an "own records" exception never narrows the role. The audit event lists every key granted.
+3. Administrator powers (users, roles, settings, audit log) are never requestable; the migration refuses to seed a task that includes them. They stay with the Super Admin.
+4. Requests made before tasks existed still show (in plain words) and approve as a single key.
+5. Permission descriptions were rewritten in plain words ("Open a quotation") wherever they still had the generated text; hand-written ones were kept. Screens use the menu's names: deals are "Leads", companies are "Organizations".
