@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { friendlyErrorMessage } from "@/lib/friendlyError";
 import { useGetIdentity } from "ra-core";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -60,7 +61,7 @@ export function RequestAccessPage() {
       .select("permission_key")
       .order("permission_key")
       .then(({ data, error: loadError }) => {
-        if (loadError) setError(loadError.message);
+        if (loadError) setError(friendlyErrorMessage(loadError.message));
         else setPermissions((data ?? []).map((row) => row.permission_key));
       });
     loadMine().catch((cause) =>
