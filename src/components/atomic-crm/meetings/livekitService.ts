@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { getSupabaseClient } from "../providers/supabase/supabase";
 import type { MeetingInviteStatus } from "../types";
+import { MEETING_BRAND } from "./meetingBrand";
 
 export interface LiveKitConnectionInfo {
   url: string;
@@ -100,7 +101,7 @@ async function invokeMeetingFunction<T>(
 export async function fetchMeetingLiveKitToken(
   meetingId: string | number,
 ): Promise<LiveKitConnectionInfo> {
-  assertBackend("LiveKit room tokens must be issued by the server.");
+  assertBackend(`${MEETING_BRAND} needs the server to be set up.`);
 
   const supabase = getSupabaseClient();
   const { data: sessionData, error: sessionError } =
@@ -111,9 +112,7 @@ export async function fetchMeetingLiveKitToken(
     );
   }
   if (!sessionData.session) {
-    throw new LiveKitConfigError(
-      "Sign in before connecting to a LiveKit meeting.",
-    );
+    throw new LiveKitConfigError(`Sign in before joining a ${MEETING_BRAND}.`);
   }
 
   const data = await invokeMeetingFunction<LiveKitConnectionInfo>(
@@ -122,7 +121,7 @@ export async function fetchMeetingLiveKitToken(
   );
   if (!data.token || !data.url || !data.room) {
     throw new LiveKitConfigError(
-      "The meeting-token service returned incomplete LiveKit connection details.",
+      `${MEETING_BRAND} could not start. Please try again.`,
     );
   }
   return data;
