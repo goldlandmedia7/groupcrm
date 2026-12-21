@@ -3,6 +3,7 @@ import { useCallback, useEffect } from "react";
 import type { ToasterProps } from "sonner";
 import { Toaster, toast } from "sonner";
 import { useTheme } from "@/components/admin/use-theme";
+import { friendlyErrorMessage } from "@/lib/friendlyError";
 import {
   CloseNotificationContext,
   useNotificationContext,
@@ -74,9 +75,16 @@ export const Notification = (props: ToasterProps) => {
           window.removeEventListener("beforeunload", beforeunload);
         };
 
-        const finalMessage = message
-          ? typeof message === "string"
+        const translated =
+          typeof message === "string"
             ? translate(message, messageArgs)
+            : undefined;
+        const finalMessage = message
+          ? typeof translated === "string"
+            ? // Errors and warnings in plain words, never raw technical text.
+              type === "error" || type === "warning"
+              ? friendlyErrorMessage(translated)
+              : translated
             : React.isValidElement(message)
               ? message
               : undefined
