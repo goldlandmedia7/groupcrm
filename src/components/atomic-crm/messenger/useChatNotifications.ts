@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
-
-interface NotificationRow {
-  conversation_id: number | null;
-  notification_type: string;
-}
+import {
+  fetchUnreadMessageRows,
+  unreadMessagesQueryKey,
+  type NotificationRow,
+} from "./unreadMessages";
 
 interface UseChatNotificationsOptions {
   /** Called when the user is added to a conversation (new chat to list). */
@@ -27,26 +27,13 @@ export function useChatNotifications(
 ): Map<number, number> {
   const queryClient = useQueryClient();
   const isEnabled = Boolean(userId) && isSupabaseBackendAvailable();
-  const queryKey = useMemo(
-    () => ["chat-notifications", "unread", userId],
-    [userId],
-  );
+  const queryKey = useMemo(() => unreadMessagesQueryKey(userId), [userId]);
 
   const { data: unreadRows = [] } = useQuery({
     queryKey,
     enabled: isEnabled,
     meta: { persist: false },
-    queryFn: async () => {
-      const { data, error } = await getSupabaseClient()
-        .from("user_notifications")
-        .select("conversation_id,notification_type")
-        .eq("user_id", userId as string)
-        .eq("notification_type", "message")
-        .is("read_at", null)
-        .limit(1000);
-      if (error) throw error;
-      return (data as NotificationRow[] | null) ?? [];
-    },
+    queryFn: () => fetchUnreadMessageRows(userId as string),
   });
 
   const callbacksRef = useRef({ onConversationAdded, onMessage });
