@@ -28,6 +28,7 @@ import { OverrideDialog } from "./OverrideDialog";
 import { OrganisationTab } from "./OrganisationTab";
 import { OffboardDialog } from "./OffboardDialog";
 import { EditUserDialog } from "./EditUserDialog";
+import { useConfirmDialog } from "../misc/useConfirmDialog";
 import { RoleAccessSummary } from "./RoleAccessSummary";
 import { displayName, grantsAdminPowers } from "./roleSummary";
 import { SetupLinkDialog } from "./SetupLinkDialog";
@@ -66,6 +67,7 @@ export function UserAccessPage() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { confirm, confirmDialog } = useConfirmDialog();
   const [notice, setNotice] = useState("");
   const [showInvite, setShowInvite] = useState(false);
   const [roleDraft, setRoleDraft] = useState<AccessRole | null>(null);
@@ -150,6 +152,16 @@ export function UserAccessPage() {
 
   const updateUserStatus = async (user: UserRow) => {
     const nextStatus = user.status === "active" ? "suspended" : "active";
+    if (
+      nextStatus === "suspended" &&
+      !(await confirm({
+        title: `Suspend ${user.first_name} ${user.last_name}?`,
+        body: "They will be signed out and cannot sign in until you reactivate them. Nothing they created is deleted.",
+        confirmLabel: "Suspend account",
+        cancelLabel: "Keep active",
+      }))
+    )
+      return;
     setStatusSavingUserId(user.user_id);
     setError("");
     try {
@@ -197,9 +209,11 @@ export function UserAccessPage() {
   };
   const resetTwoStep = async (user: UserRow) => {
     if (
-      !window.confirm(
-        "Remove this person's authenticator app and sign them out everywhere? They will set up a new one at their next sign-in.",
-      )
+      !(await confirm({
+        title: `Reset two-step login for ${user.first_name} ${user.last_name}?`,
+        body: "This removes their authenticator app and signs them out everywhere. They will set up a new one the next time they sign in.",
+        confirmLabel: "Reset two-step login",
+      }))
     )
       return;
     setStatusSavingUserId(user.user_id);
@@ -242,6 +256,7 @@ export function UserAccessPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-5 md:p-6">
+      {confirmDialog}
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-sm text-muted-foreground">Administration</p>
@@ -399,7 +414,7 @@ export function UserAccessPage() {
                             disabled={statusSavingUserId === user.user_id}
                             onClick={() => void resendSetup(user)}
                           >
-                            Resend email
+                            Resend setup email
                           </Button>
                           <Button
                             size="sm"
@@ -422,9 +437,10 @@ export function UserAccessPage() {
                             membership.access_role?.role_key === "super_admin",
                         )
                       }
+                      title="Give this person one extra permission for a limited time"
                       onClick={() => setOverrideUser(user)}
                     >
-                      Exception
+                      Extra access
                     </Button>
                     {user.user_id !== actorUserId && !lockedFor(user) && (
                       <Button
@@ -448,7 +464,7 @@ export function UserAccessPage() {
                         disabled={statusSavingUserId === user.user_id}
                         onClick={() => void resetTwoStep(user)}
                       >
-                        Reset 2-step
+                        Reset two-step login
                       </Button>
                     )}
                     {user.user_id !== actorUserId &&

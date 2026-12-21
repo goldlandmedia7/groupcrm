@@ -155,6 +155,9 @@ describe("ConversationMembersDialog", () => {
     );
 
     await screen.getByRole("button", { name: "Remove Mia Member" }).click();
+    await screen
+      .getByRole("button", { name: "Remove from conversation" })
+      .click();
 
     expect(api.removeConversationParticipant).toHaveBeenCalledWith(7, MEMBER);
     expect(
@@ -183,6 +186,7 @@ describe("ConversationMembersDialog", () => {
     expect(screen.getByRole("button", { name: /^Remove / }).query()).toBeNull();
 
     await screen.getByRole("button", { name: "Leave" }).click();
+    await screen.getByRole("button", { name: "Leave conversation" }).click();
 
     await expect.poll(() => onLeft.mock.calls.length).toBe(1);
     expect(api.removeConversationParticipant).toHaveBeenCalledWith(7, MEMBER);

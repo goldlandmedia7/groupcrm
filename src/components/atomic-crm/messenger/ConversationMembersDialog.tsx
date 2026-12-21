@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Conversation } from "../types";
 import { TenantMemberPicker } from "../misc/TenantMemberPicker";
+import { useConfirmDialog } from "../misc/useConfirmDialog";
 import {
   addConversationParticipants,
   removeConversationParticipant,
@@ -46,6 +47,7 @@ export const ConversationMembersDialog = ({
   const [selected, setSelected] = useState<string[]>([]);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   const { participants, isPending, error, refetch } =
     useConversationParticipants([conversation.id], open);
@@ -93,6 +95,23 @@ export const ConversationMembersDialog = ({
   };
 
   const handleRemove = async (userId: string) => {
+    const isLeaving = userId === currentUserId;
+    const person = participants.find((p) => p.user_id === userId);
+    const confirmed = await confirm(
+      isLeaving
+        ? {
+            title: "Leave this conversation?",
+            body: "You will stop getting its messages. Someone in it will have to add you back if you want to return.",
+            confirmLabel: "Leave conversation",
+            cancelLabel: "Stay",
+          }
+        : {
+            title: `Remove ${person?.displayName ?? "this person"}?`,
+            body: "They will stop seeing this conversation and its messages. You can add them back later.",
+            confirmLabel: "Remove from conversation",
+          },
+    );
+    if (!confirmed) return;
     setBusyUserId(userId);
     try {
       await removeConversationParticipant(conversation.id, userId);
@@ -217,6 +236,7 @@ export const ConversationMembersDialog = ({
             </Button>
           )}
         </DialogFooter>
+        {confirmDialog}
       </DialogContent>
     </Dialog>
   );

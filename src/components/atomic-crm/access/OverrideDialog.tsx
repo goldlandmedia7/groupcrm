@@ -59,14 +59,14 @@ export function OverrideDialog({
       await invokeAccess("save_override", payload);
       onSaved();
     } catch (cause) {
-      setError(errorMessage(cause, "Could not save the permission exception."));
+      setError(errorMessage(cause, "Could not save the extra access."));
     } finally {
       setBusy(false);
     }
   };
   return (
     <Modal
-      title={`Permission exception · ${user.first_name} ${user.last_name}`}
+      title={`Extra access · ${user.first_name} ${user.last_name}`}
       close={onClose}
     >
       <form onSubmit={save} className="space-y-4">
@@ -117,9 +117,9 @@ export function OverrideDialog({
             </select>
           </div>
           <div>
-            <Label>Data scope</Label>
+            <Label>Which records</Label>
             <select
-              aria-label="Data scope"
+              aria-label="Which records"
               className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
               value={effectiveScope}
               onChange={(event) =>
@@ -142,11 +142,11 @@ export function OverrideDialog({
             required
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Why is this exception needed?"
+            placeholder="Why does this person need it?"
           />
         </div>
         <div>
-          <Label>Expires at (optional)</Label>
+          <Label>Ends on (optional)</Label>
           <Input
             type="datetime-local"
             value={expiresAt}
@@ -165,7 +165,7 @@ export function OverrideDialog({
         <ModalActions
           onClose={onClose}
           busy={busy}
-          submitLabel="Save exception"
+          submitLabel="Save extra access"
         />
       </form>
     </Modal>
