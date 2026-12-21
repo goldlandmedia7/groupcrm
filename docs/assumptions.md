@@ -181,18 +181,15 @@ Each entry names the decision, why, and how to reverse it.
 3. Reminders are in-app notifications 15 minutes before a scheduled meeting, for the host and colleagues whose invitation is `invited` or `admitted`, once per person per meeting (`meeting_reminders_sent`). Disabled, suspended or deleted accounts get none. Email reminders are not sent yet: no email provider is configured on QA.
 4. Reminder times are shown in the meeting's time zone; an unknown zone name falls back to Asia/Dubai rather than failing the job.
 
-## Company email shortcut (feat/portals-zoho-mail)
+## Projects import (feat/projects-import, migration 20261221210000)
 
-1. Leads board alerts come from a trigger on `deals` (the table behind the board). The new owner is told when a lead is created for them or reassigned to them; when a lead moves into Won, its owner and its account manager (`sales_id`) are told. The person who made the change is never told about their own action. "Company managers" are not alerted on every win, to avoid noise; that can be added if wanted.
-2. Access requests notify everyone who can decide them: group administrators, company members whose role grants `users.manage`, and holders of a `users.manage` allow exception, minus anyone with a live deny exception. This mirrors `crm_has_permission`, which cannot be asked about another user from inside the function.
-3. Unanswered calls expire on the server every minute (`expire-direct-calls` cron job), not only when a browser runs the check.
-4. Read notifications are deleted 90 days after they were read (`purge-read-notifications`, 02:30 Dubai time). Unread ones are kept however old.
-5. In-app alerts only. Nothing reaches a person while no Connect tab is open: Web Push is a separate phase that needs keys and a service worker.
-
-## Plain-language access requests (feat/plain-language-permissions)
-
-1. Staff request an everyday task from `access_tasks` (34 tasks such as "See quotations" or "Add leads"), not a raw permission key. The database refuses any other key.
-2. Approving a task grants every key it includes (seeing a page needs list, show and view; Quotes also needs the `quotations` keys its table checks). The approver must hold every one of those keys. Keys the requester's role already gives are skipped, so an "own records" exception never narrows the role. The audit event lists every key granted.
-3. Administrator powers (users, roles, settings, audit log) are never requestable; the migration refuses to seed a task that includes them. They stay with the Super Admin.
-4. Requests made before tasks existed still show (in plain words) and approve as a single key.
-5. Permission descriptions were rewritten in plain words ("Open a quotation") wherever they still had the generated text; hand-written ones were kept. Screens use the menu's names: deals are "Leads", companies are "Organizations".
+1. Projects gain `authorities` (codes such as DM, DCD, DEWA, in the order written), `completed_authorities` and `permit_expiry_date`. Existing projects default to no authorities and no permit date.
+2. The import reads the projects sheet saved as CSV (NO, PROJECT NAME, LOCATION, AUTHORITIES, PERMIT EXPIRY DATE, COMPLETION, GENERAL NOTE, DRAWINGS SIDE PENDINGS). Title, section and repeated header rows are ignored. The sheet's NO is kept as the project reference instead of a generated GL-PRJ number.
+3. A project is matched on its reference (case ignored) within the chosen operating company. A match is updated and anything new is created, so importing the same sheet again never duplicates. On a match the sheet overwrites the imported fields (name, location, authorities, completion, permit date, start month, status, stage, progress, summary); contract value, due date, engineer, team, logs, documents and milestones are left as they are.
+4. COMPLETION names the authorities a completion certificate is still needed from; it only means "received" when it says DONE or the project is completed. For an ongoing project nothing is marked received and the cell's text is kept in the summary.
+5. Status and stage are read from GENERAL NOTE with simple keyword rules (cancelled, hold, expired, inspection or completion pending, comments, submitted, approved, completed, drawings). Anything unclear becomes In progress at New Project, so a person can correct it in the CRM.
+6. The start date is the month in the reference (GLP-01-JAN-2025 becomes 2025-01-01). A year before 2020 or after next year is treated as a typing slip: the start date is left empty and the row is flagged.
+7. Placeholder rows ("NUMBER IS MISSING", or a name in brackets with nothing else) are left out and listed. Rows with no reference or name, or a reference used twice in the file, are refused and listed with their line.
+8. Cells that are not a known authority or a readable date are kept word for word in the project summary and shown as "worth checking" in the preview. Nothing typed in the sheet is lost.
+9. Inserts and updates go through the normal projects permissions (RLS `projects.create` / `projects.edit`). The audit trigger now also records `project.created`; this redefinition of `crm_projects_audit` supersedes the one in 20261221200000 and keeps its update and delete logging.
+10. Not built yet: reminders before a permit expires. The list highlights permits that are expired or end within 30 days.

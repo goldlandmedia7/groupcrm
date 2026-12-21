@@ -192,7 +192,7 @@ export interface ProjectMilestone {
   title: string;
   completed: boolean;
   completed_at?: string;
-  due_date?: string;
+  due_date?: string | null;
   authority?: string;
   notes?: string;
 }
@@ -257,9 +257,17 @@ export type Project = {
   current_stage: string;
   progress_percent: number;
   contract_value: number;
-  start_date: string;
-  target_completion_date: string;
+  /** Null for projects imported without a start month */
+  start_date: string | null;
+  /** Null when no handover date is set (imported projects) */
+  target_completion_date: string | null;
   actual_completion_date?: string;
+  /** Authorities whose approval the project needs, e.g. ["DM", "DCD"] */
+  authorities?: string[];
+  /** Authorities that have issued completion */
+  completed_authorities?: string[];
+  /** Expiry of the current permit (YYYY-MM-DD) */
+  permit_expiry_date?: string | null;
   milestones: ProjectMilestone[];
   site_location: string;
   scope_summary: string;
@@ -921,7 +929,7 @@ export type Task = {
   task_date?: string;
   type?: string;
   text: string;
-  due_date?: string;
+  due_date?: string | null;
   done_date?: string | null;
   priority?: string; // 'normal' | 'high' | 'urgent' | 'critical'
   checklist?: any; // default '[]'::jsonb
