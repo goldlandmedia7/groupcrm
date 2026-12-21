@@ -95,6 +95,29 @@ export async function mintLiveKitAdminJwt({
   );
 }
 
+/**
+ * Short-lived token that can only list rooms (RoomService.ListRooms): used
+ * to learn which meeting rooms still have people in them. It cannot join,
+ * create, end or moderate any room.
+ */
+export async function mintLiveKitRoomListJwt({
+  apiKey,
+  apiSecret,
+  ttlSeconds = 60,
+  nowSeconds = Math.floor(Date.now() / 1000),
+}: Omit<LiveKitAdminTokenOptions, "room">): Promise<string> {
+  return signHs256(
+    { alg: "HS256", typ: "JWT" },
+    {
+      iss: apiKey,
+      nbf: nowSeconds,
+      exp: nowSeconds + ttlSeconds,
+      video: { roomList: true },
+    },
+    apiSecret,
+  );
+}
+
 async function signHs256(
   header: Record<string, unknown>,
   payload: Record<string, unknown>,

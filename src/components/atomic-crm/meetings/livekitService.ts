@@ -170,6 +170,25 @@ export async function requestMeetingEntry(
   });
 }
 
+/**
+ * Asks the server to end meetings that say "live" but whose video room is
+ * empty. Returns how many were ended; never throws, because the meetings
+ * list must still load if this housekeeping step fails.
+ */
+export async function sweepEmptyMeetings(): Promise<number> {
+  if (!isSupabaseBackendAvailable()) return 0;
+  try {
+    const result = await invokeMeetingFunction<{ ended: number }>(
+      "meeting-sweep",
+      {},
+    );
+    return Number(result.ended ?? 0);
+  } catch (error) {
+    console.warn("Could not tidy up finished meetings", error);
+    return 0;
+  }
+}
+
 /** Host-only LiveKit moderation action, enforced by the Edge Function. */
 export async function moderateMeeting(
   meetingId: string | number,
