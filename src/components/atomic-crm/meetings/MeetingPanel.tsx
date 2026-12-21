@@ -39,6 +39,7 @@ import {
   type LiveKitConnectionInfo,
   isSupabaseBackendAvailable,
 } from "./livekitService";
+import { MEETING_BRAND } from "./meetingBrand";
 import { useMeetingParticipants } from "./useMeetingParticipants";
 import {
   addOutcome,
@@ -60,13 +61,11 @@ interface MeetingPanelProps {
 }
 
 const LiveKitStage = ({
-  meeting,
   mode,
   onLeave,
   canModerate,
   onModerate,
 }: {
-  meeting: Meeting;
   mode: "video" | "audio";
   onLeave: () => void;
   canModerate: boolean;
@@ -212,7 +211,7 @@ const LiveKitStage = ({
             {participants.length === 0 && (
               <div className="text-center text-xs text-muted-foreground space-y-1">
                 <Radio className="h-6 w-6 mx-auto text-emerald-500 animate-pulse" />
-                <p>Connected to LiveKit room: {meeting.room_name}</p>
+                <p>Connected to {MEETING_BRAND}</p>
               </div>
             )}
           </div>
@@ -355,7 +354,9 @@ export const MeetingPanel = ({
       setConnection(info);
     } catch (err) {
       setConnectError(
-        err instanceof Error ? err.message : "Failed to connect to LiveKit",
+        err instanceof Error
+          ? err.message
+          : `Could not connect to ${MEETING_BRAND}. Please try again.`,
       );
     } finally {
       setIsConnecting(false);
@@ -496,7 +497,7 @@ export const MeetingPanel = ({
             <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
               <p className="text-xs text-muted-foreground font-medium">
-                Connecting to LiveKit room...
+                Connecting to {MEETING_BRAND}…
               </p>
             </div>
           ) : connection ? (
@@ -510,7 +511,6 @@ export const MeetingPanel = ({
               className="flex-1 flex flex-col min-h-0"
             >
               <LiveKitStage
-                meeting={meeting}
                 mode={mode}
                 onLeave={handleLeave}
                 canModerate={canModerate && !isGuest}
