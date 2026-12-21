@@ -88,6 +88,23 @@ describe("UserAccessPage", () => {
     edge.invoke.mockReset();
   });
 
+  it("asks before suspending someone and suspends only after the admin confirms", async () => {
+    const setStatus = vi.fn(() => Promise.resolve({ ok: true }));
+    mockServer({ set_user_status: setStatus });
+    const screen = await render(<UserAccessPage />);
+
+    await screen.getByRole("button", { name: "Suspend" }).click();
+    await expect
+      .element(screen.getByText("Suspend Mariam Haddad-Al-Mansouri?"))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Keep active" }).click();
+    expect(setStatus).not.toHaveBeenCalled();
+
+    await screen.getByRole("button", { name: "Suspend" }).click();
+    await screen.getByRole("button", { name: "Suspend account" }).click();
+    await expect.poll(() => setStatus.mock.calls.length).toBe(1);
+  });
+
   it("fits a 375px phone screen with tappable user actions", async () => {
     await page.viewport(375, 812);
     mockServer();
