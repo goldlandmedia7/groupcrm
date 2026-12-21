@@ -468,7 +468,58 @@ describe("DataImportButton", () => {
       )
       .toBeVisible();
 
+    // The person is told which line failed and why, not just a count
+    await expect
+      .element(screen.getByText("Some rows were not imported"))
+      .toBeVisible();
+    await expect
+      .element(screen.getByText("null value in column name"))
+      .toBeVisible();
+    await expect
+      .element(screen.getByText("1 row(s), file line 3"))
+      .toBeVisible();
+
     const { data: companies } = await listAll(dataProvider, "companies");
     expect(companies.map(({ name }) => name)).toEqual(["Acme", "Globex"]);
+  });
+
+  it("names the empty column when a lead file does not use the sample headers", async () => {
+    const dataProvider = createDataProvider({
+      db: createCrmDb(),
+      latency: 0,
+      silent: true,
+    });
+    const screen = await render(
+      <StoryWrapper dataProvider={dataProvider}>
+        <DataImportButton resource="deals" />
+      </StoryWrapper>,
+    );
+    const { total: dealsBefore } = await listAll(dataProvider, "deals");
+
+    await screen.getByRole("button", { name: "Import CSV" }).click();
+    await screen
+      .getByLabelText("CSV File")
+      .upload(
+        csvFile("leads.csv", [
+          "Lead Name,Company",
+          "Villa joinery,Al Futtaim",
+          "MEP upgrade,Nakheel",
+        ]),
+      );
+    await screen.getByRole("button", { name: "Start import" }).click();
+
+    await expect
+      .element(
+        screen.getByText(
+          'The "name" column is empty. Every lead needs a name: use the column headers of the CSV sample.',
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(screen.getByText("2 row(s), file line 2, 3"))
+      .toBeVisible();
+
+    const { total: dealsAfter } = await listAll(dataProvider, "deals");
+    expect(dealsAfter).toBe(dealsBefore);
   });
 });

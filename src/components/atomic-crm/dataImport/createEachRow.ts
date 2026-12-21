@@ -1,5 +1,9 @@
+import { describeImportError } from "./describeImportError";
+import type { ImportBatchResult } from "./types";
+
 /**
- * Creates one record per row and reports how many actually landed.
+ * Creates one record per row and reports how many actually landed, and why
+ * the others were refused.
  *
  * `Promise.all` would reject on the first row the database refuses while the
  * other creates have already fired, so `usePapaParse` counted a whole batch as
@@ -9,13 +13,12 @@
  */
 export const createEachRow = async (
   creates: Promise<unknown>[],
-): Promise<number> => {
+): Promise<ImportBatchResult> => {
   const results = await Promise.allSettled(creates);
-  const rejected = results.filter(
-    (result): result is PromiseRejectedResult => result.status === "rejected",
+  const failures = results.flatMap((result, index) =>
+    result.status === "rejected"
+      ? [{ index, message: describeImportError(result.reason) }]
+      : [],
   );
-  for (const { reason } of rejected) {
-    console.error("Failed to import a row", reason);
-  }
-  return results.length - rejected.length;
+  return { created: results.length - failures.length, failures };
 };

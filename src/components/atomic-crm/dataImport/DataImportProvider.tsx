@@ -13,6 +13,8 @@ import { useNotify, useRefresh } from "ra-core";
 import { usePapaParse } from "../misc/usePapaParse";
 import { DataImportDialog } from "./DataImportDialog";
 import { DataImportProgressToast } from "./DataImportProgressToast";
+import { ImportFailuresDialog } from "./ImportFailuresDialog";
+import type { ImportFailure } from "../misc/usePapaParse";
 import type { ImportableResource, ImportRow } from "./types";
 import type { ImportableResourceName } from "./useImportableResources";
 import { useImportableResources } from "./useImportableResources";
@@ -47,6 +49,10 @@ export const DataImportProvider = ({ children }: { children: ReactNode }) => {
   );
   const [resourceName, setResourceName] =
     useState<ImportableResourceName | null>(null);
+  const [failureReport, setFailureReport] = useState<{
+    failures: ImportFailure[];
+    errorCount: number;
+  } | null>(null);
 
   // The resource is read from `resources` on every render, keeping only the
   // selected name in state: `useConfigurationLoader` fills the configuration
@@ -75,6 +81,13 @@ export const DataImportProvider = ({ children }: { children: ReactNode }) => {
           errorCount: importer.errorCount,
         },
       });
+      // The toast only counts errors; the dialog says which lines and why.
+      if (importer.failures.length > 0) {
+        setFailureReport({
+          failures: importer.failures,
+          errorCount: importer.errorCount,
+        });
+      }
     }
     if (importer.state === "error") {
       notify("crm.data_import.error", { type: "error" });
@@ -148,6 +161,13 @@ export const DataImportProvider = ({ children }: { children: ReactNode }) => {
         />
       )}
       <DataImportProgressToast importer={importer} onStop={stopImport} />
+      {failureReport && (
+        <ImportFailuresDialog
+          failures={failureReport.failures}
+          errorCount={failureReport.errorCount}
+          onClose={() => setFailureReport(null)}
+        />
+      )}
     </DataImportContext.Provider>
   );
 };
