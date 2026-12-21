@@ -124,7 +124,7 @@ describe("NotificationBell", () => {
       "access_request",
       "Sara requested access",
       { request_id: 46 },
-      "/users-access",
+      "/users-access?tab=requests",
     ],
   ])(
     "opens the right screen for a %s alert",
@@ -141,7 +141,15 @@ describe("NotificationBell", () => {
           created_at: new Date().toISOString(),
         },
       ]);
-      const CurrentPath = () => <p>Path: {useLocation().pathname}</p>;
+      const CurrentPath = () => {
+        const location = useLocation();
+        return (
+          <p>
+            Path: {location.pathname}
+            {location.search}
+          </p>
+        );
+      };
       const screen = await render(
         <MemoryRouter>
           <CoreAdminContext authProvider={authProvider} store={memoryStore()}>
@@ -159,4 +167,41 @@ describe("NotificationBell", () => {
       await expect.element(screen.getByText(`Path: ${path}`)).toBeVisible();
     },
   );
+
+  it("sends staff told of a decision to their own requests, not the admin page", async () => {
+    api.listWorkNotifications.mockResolvedValue([
+      {
+        id: 5,
+        user_id: ME,
+        notification_type: "access_request",
+        title: "Your access request was approved",
+        body: "projects.create",
+        payload: { request_id: 46 },
+        read_at: null,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    const staffAuth: AuthProvider = {
+      ...authProvider,
+      canAccess: async ({ resource }) => resource !== "users",
+    };
+    const CurrentPath = () => <p>Path: {useLocation().pathname}</p>;
+    const screen = await render(
+      <MemoryRouter>
+        <CoreAdminContext authProvider={staffAuth} store={memoryStore()}>
+          <NotificationBell />
+          <CurrentPath />
+        </CoreAdminContext>
+      </MemoryRouter>,
+    );
+
+    await screen
+      .getByRole("button", { name: "Notifications, 1 unread" })
+      .click();
+    await screen.getByText("Your access request was approved").click();
+
+    await expect
+      .element(screen.getByText("Path: /request-access"))
+      .toBeVisible();
+  });
 });

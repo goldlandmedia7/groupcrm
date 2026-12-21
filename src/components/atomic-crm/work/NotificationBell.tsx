@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
+import { useCanAccess } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,11 +27,16 @@ const timeAgo = (iso: string): string => {
   return new Date(iso).toLocaleDateString();
 };
 
-const targetOf = (item: WorkNotification): string =>
+// An access-request alert reaches two people: the administrator who decides it
+// (sent to the Requests tab) and the requester told of the decision (sent to
+// their own requests, since Users & access is closed to them).
+const targetOf = (item: WorkNotification, canManageUsers: boolean): string =>
   item.payload?.meeting_id
     ? `/meetings/${item.payload.meeting_id}/show`
     : item.payload?.request_id
-      ? "/users-access"
+      ? canManageUsers
+        ? "/users-access?tab=requests"
+        : "/request-access"
       : item.payload?.call_id
         ? "/messages"
         : item.payload?.lead_id
@@ -51,6 +57,10 @@ export function NotificationBell() {
 function LiveNotificationBell({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { canAccess: canManageUsers = false } = useCanAccess({
+    resource: "users",
+    action: "manage",
+  });
   const queryKey = ["work-notifications", userId];
   const { data: items = [] } = useQuery({
     queryKey,
@@ -108,7 +118,7 @@ function LiveNotificationBell({ userId }: { userId: string }) {
       await markNotificationsRead([item.id]);
       void queryClient.invalidateQueries({ queryKey });
     }
-    navigate(targetOf(item));
+    navigate(targetOf(item, canManageUsers));
   };
 
   return (
