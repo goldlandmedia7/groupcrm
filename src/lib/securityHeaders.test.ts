@@ -37,7 +37,7 @@ describe("hosting security headers", () => {
 
   it("forces HTTPS and blocks content sniffing", () => {
     expect(headerValue("Strict-Transport-Security")).toMatch(
-      /max-age=\d{7,}/,
+      /max-age=63072000/,
     );
     expect(headerValue("X-Content-Type-Options")).toBe("nosniff");
   });
