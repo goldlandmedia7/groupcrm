@@ -104,6 +104,8 @@ export interface WorkNotification {
     report_id?: number;
     lead_id?: number;
     call_id?: number;
+    meeting_id?: number;
+    request_id?: number;
   };
   read_at: string | null;
   created_at: string;

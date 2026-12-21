@@ -173,3 +173,10 @@ Each entry names the decision, why, and how to reverse it.
 4. `/leads` is not in any menu: nothing in the app linked to it and the deals pages are already called "Leads". The menu item "Leads" opens `/deals`, as on desktop.
 5. Tablets (768 to 1023 px) use the desktop layout, where the module tabs did not fit and disappeared. There the tabs collapse into one menu, and keyboard shortcuts, refresh and the app name show from 1280 px.
 6. The Leads (deals) board keeps columns readable and scrolls sideways with snap points when they do not fit, on any screen size. Modals that are taller than the screen now scroll from their top, so the title and close button can always be reached.
+
+## Meeting lifecycle and reminders (fix/meetings-auto-end-empty, feat/meetings-livekit-webhook, feat/meeting-reminders)
+
+1. A meeting is "live" only while its LiveKit room has people in it. LiveKit is the source of truth: the `meeting-livekit-webhook` function ends a meeting on `room_finished`, and `meeting-sweep` (run when the Meetings page opens) ends live meetings whose room is empty after a 10-minute start grace. If LiveKit cannot be reached, nothing is ended. Leaving a call never ends it for the others; only the host's "End for everyone" does.
+2. Automatic ends are audited as `meeting.auto_ended`. The audit log requires an actor: the sweep records the signed-in caller, the webhook records the meeting's host with `automatic: true`. Meetings without a host are ended but not audited (logged server-side instead).
+3. Reminders are in-app notifications 15 minutes before a scheduled meeting, for the host and colleagues whose invitation is `invited` or `admitted`, once per person per meeting (`meeting_reminders_sent`). Disabled, suspended or deleted accounts get none. Email reminders are not sent yet: no email provider is configured on QA.
+4. Reminder times are shown in the meeting's time zone; an unknown zone name falls back to Asia/Dubai rather than failing the job.
