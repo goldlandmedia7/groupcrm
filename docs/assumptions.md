@@ -180,3 +180,9 @@ Each entry names the decision, why, and how to reverse it.
 2. Automatic ends are audited as `meeting.auto_ended`. The audit log requires an actor: the sweep records the signed-in caller, the webhook records the meeting's host with `automatic: true`. Meetings without a host are ended but not audited (logged server-side instead).
 3. Reminders are in-app notifications 15 minutes before a scheduled meeting, for the host and colleagues whose invitation is `invited` or `admitted`, once per person per meeting (`meeting_reminders_sent`). Disabled, suspended or deleted accounts get none. Email reminders are not sent yet: no email provider is configured on QA.
 4. Reminder times are shown in the meeting's time zone; an unknown zone name falls back to Asia/Dubai rather than failing the job.
+
+## Company email shortcut (feat/portals-zoho-mail)
+
+1. Company email moved from Outlook to Zoho Mail. The domain's MX records point at `mx.zoho.com` (Zoho's US data centre), so the shortcut opens `https://mail.zoho.com/`. If an account ever moves to another Zoho data centre (for example `.eu` or `.in`), change `ZOHO_MAIL_URL` in `portals/portalData.ts`.
+2. The shortcut is shown for all three operating companies. Only `goldlandcontracting.ae` was confirmed on Zoho; remove a company from the entry if it uses a different mail system.
+3. The CRM only links to Zoho. People sign in on Zoho itself; no mail password, token or single sign-on is stored or brokered by the CRM.

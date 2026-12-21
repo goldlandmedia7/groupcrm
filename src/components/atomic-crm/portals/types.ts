@@ -1,11 +1,13 @@
-export type AuthorityCategory =
-  "all" | "municipalities" | "civil_defence" | "utilities" | "developers";
+export type PortalCategory =
+  "municipalities" | "civil_defence" | "utilities" | "developers" | "workspace";
+
+export type AuthorityCategory = "all" | PortalCategory;
 
 export interface AuthorityPortal {
   id: string;
   name: string;
   acronym: string;
-  category: "municipalities" | "civil_defence" | "utilities" | "developers";
+  category: PortalCategory;
   url: string;
   description: string;
   operating_companies: Array<"goldland" | "abbadi" | "casavera">;
