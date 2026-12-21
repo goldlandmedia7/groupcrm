@@ -273,7 +273,8 @@ export type Project = {
   deal_id?: Identifier | null;
   company_id?: Identifier;
   contact_id?: Identifier;
-  engineer_id?: Identifier;
+  /** Project lead (a sales id); null when nobody is assigned. */
+  engineer_id?: Identifier | null;
   /** Advance the client paid before the project started (converted leads) */
   advance_amount?: number | null;
   advance_paid_on?: string | null;

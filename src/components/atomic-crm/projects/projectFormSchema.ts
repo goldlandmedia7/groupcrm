@@ -39,3 +39,53 @@ export const projectFormSchema = z.object({
 });
 
 export type ProjectFormValues = z.input<typeof projectFormSchema>;
+
+export const PROJECT_STATUSES = [
+  { id: "in_progress", label: "In progress" },
+  { id: "on_hold", label: "On hold" },
+  { id: "delayed", label: "Delayed" },
+  { id: "completed", label: "Completed" },
+  { id: "cancelled", label: "Cancelled" },
+] as const;
+
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number]["id"];
+
+const optionalDate = z
+  .string()
+  .trim()
+  .refine(
+    (value) => value === "" || dateOnly.safeParse(value).success,
+    "Enter a valid date",
+  );
+
+/**
+ * Editing a project. Company and reference number are fixed once created
+ * (the database refuses changes); the stage has its own stepper.
+ */
+export const projectEditSchema = z
+  .object({
+    name: projectFormSchema.shape.name,
+    contractValue: projectFormSchema.shape.contractValue,
+    startDate: optionalDate,
+    targetDate: dateOnly,
+    status: z.enum(
+      PROJECT_STATUSES.map((status) => status.id) as [
+        ProjectStatus,
+        ...ProjectStatus[],
+      ],
+      { message: "Select a valid status" },
+    ),
+    leadId: z
+      .string()
+      .trim()
+      .refine((value) => value === "" || /^\d+$/.test(value), "Select a person")
+      .transform((value) => (value === "" ? null : Number(value))),
+    siteLocation: projectFormSchema.shape.siteLocation,
+    scopeSummary: projectFormSchema.shape.scopeSummary,
+  })
+  .refine((data) => !data.startDate || data.targetDate >= data.startDate, {
+    path: ["targetDate"],
+    message: "Handover cannot be before the start date",
+  });
+
+export type ProjectEditValues = z.output<typeof projectEditSchema>;

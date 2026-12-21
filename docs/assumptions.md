@@ -189,3 +189,12 @@ Each entry names the decision, why, and how to reverse it.
 4. The previous conversion was broken on QA: it wrote `deal_id` and `company_id` to projects (columns that did not exist) and set the stage to lowercase "won", which is not one of the lead stages.
 5. The advance is kept on the project, not as an invoice payment: leads usually have no invoice in the CRM when the advance arrives. If the advance is later invoiced, record it on that invoice as usual.
 6. Project creation is audited with the lead and the advance; later changes to the advance are audited as project updates. Database checks: `supabase/tests/lead_to_project_conversion.sql` (17 checks, rolled back).
+
+## Editing and deleting projects (feat/project-edit-delete)
+
+1. The project page has Edit and Delete buttons, shown only to people whose role allows `projects.edit` / `projects.delete`. The database enforces the same rules. Editable: name, contract value (this is the project budget; no separate cost budget), start date, target handover, status, project lead, site location and scope summary. The stage keeps its own stepper, which is now disabled for people who can only view.
+2. A project's company, reference number and creator never change after creation; the database refuses it.
+3. Built-in roles: only Super Admin may delete projects (company admins edit but do not delete). This was already the role setting and is unchanged; a Super Admin can grant deletion to a role in the role editor.
+4. Safe delete: a project with linked invoices or quotations cannot be deleted, so money records never lose their project. The app offers "Mark as cancelled" instead. Deleting removes the project's team list and unlinks (keeps) its tasks, chats, meetings and messages.
+5. Edits to key fields (with before and after values) and every delete are written to the audit log as `project.updated` / `project.deleted`. Daily log, milestone and document edits are not audited here.
+6. "Assigned Engineer" showed fixed sample names chosen by ID number; it now shows the real project lead from the team list, or "Not assigned".
