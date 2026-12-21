@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useDataProvider, useNotify } from "ra-core";
+import { useNotify } from "ra-core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -36,8 +37,17 @@ import {
   fetchMeetingLiveKitToken,
   moderateMeeting,
   type LiveKitConnectionInfo,
+  isSupabaseBackendAvailable,
 } from "./livekitService";
 import { useMeetingParticipants } from "./useMeetingParticipants";
+import {
+  addOutcome,
+  listOutcomes,
+  OUTCOME_KIND_LABELS,
+  OUTCOME_KINDS,
+  OUTCOME_TEXT_MAX,
+  type OutcomeKind,
+} from "./outcomesApi";
 
 interface MeetingPanelProps {
   meeting: Meeting;
@@ -303,12 +313,21 @@ export const MeetingPanel = ({
   isGuest = false,
   canModerate = false,
 }: MeetingPanelProps) => {
-  const dataProvider = useDataProvider();
   const notify = useNotify();
 
   const [seconds, setSeconds] = useState(0);
   const [actionInput, setActionInput] = useState("");
-  const [outcomes, setOutcomes] = useState(meeting.outcomes || []);
+  const [actionKind, setActionKind] = useState<OutcomeKind>("action");
+  const [isSavingOutcome, setIsSavingOutcome] = useState(false);
+  const queryClient = useQueryClient();
+  // The same list as the meeting page's Outcomes card, so anything noted
+  // during the call can become a task afterwards.
+  const outcomesKey = ["meeting-outcomes", String(meeting.id)];
+  const { data: outcomes = [] } = useQuery({
+    queryKey: outcomesKey,
+    queryFn: () => listOutcomes(meeting.id),
+    enabled: !isGuest && isSupabaseBackendAvailable(),
+  });
   const [connection, setConnection] = useState<LiveKitConnectionInfo | null>(
     externalConnection,
   );
@@ -369,29 +388,21 @@ export const MeetingPanel = ({
 
   const handleAddActionItem = async () => {
     const text = actionInput.trim();
-    if (!text) return;
-    const previous = outcomes;
-    const updated = [
-      ...outcomes,
-      { id: `act-${Date.now()}`, decision: text, action_item: text },
-    ];
-    setOutcomes(updated);
-    setActionInput("");
+    if (!text || isSavingOutcome) return;
+    setIsSavingOutcome(true);
     try {
-      await dataProvider.update("meetings", {
-        id: meeting.id,
-        data: { outcomes: updated },
-        previousData: meeting,
+      await addOutcome(meeting.id, actionKind, text);
+      setActionInput("");
+      await queryClient.invalidateQueries({ queryKey: outcomesKey });
+      notify(`${OUTCOME_KIND_LABELS[actionKind]} saved to the meeting`, {
+        type: "success",
       });
-      broadcastCrmMutation("meetings");
-      notify("Action item recorded to meeting log", { type: "success" });
     } catch (err) {
-      setOutcomes(previous);
-      setActionInput(text);
-      notify(
-        err instanceof Error ? err.message : "Could not save the action item",
-        { type: "error" },
-      );
+      notify(err instanceof Error ? err.message : "Could not save the note", {
+        type: "error",
+      });
+    } finally {
+      setIsSavingOutcome(false);
     }
   };
 
@@ -611,7 +622,7 @@ export const MeetingPanel = ({
           <div className="flex items-center justify-between border-b border-border pb-2">
             <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
               <FileText className="h-3.5 w-3.5 text-primary" />
-              Live Meeting Outcomes
+              Notes & action items
             </span>
             <Badge variant="outline" className="text-[10px]">
               {outcomes.length} items
@@ -621,40 +632,53 @@ export const MeetingPanel = ({
           <div className="flex-1 overflow-y-auto space-y-2 pr-1 text-xs min-h-0">
             {outcomes.length === 0 ? (
               <p className="text-[11px] text-muted-foreground italic text-center py-6">
-                No action items logged yet. Type below to record decisions in
-                real-time.
+                Nothing noted yet. Actions you add here can be turned into tasks
+                from the meeting page afterwards.
               </p>
             ) : (
-              outcomes.map((item, idx) => (
+              outcomes.map((item) => (
                 <div
-                  key={item.id || idx}
+                  key={item.id}
                   className="p-2 rounded bg-muted/40 border border-border/70 space-y-1"
                 >
+                  <span className="text-[10px] font-semibold uppercase text-primary">
+                    {OUTCOME_KIND_LABELS[item.kind]}
+                  </span>
                   <p className="text-foreground font-medium">{item.decision}</p>
-                  {item.assignee && (
-                    <span className="text-[10px] text-primary block">
-                      Assignee: {item.assignee}
-                    </span>
-                  )}
                 </div>
               ))
             )}
           </div>
 
-          {!isGuest && (
+          {canModerate && !isGuest && (
             <div className="flex items-center gap-1.5 pt-2 border-t border-border shrink-0">
+              <select
+                aria-label="Type of note"
+                value={actionKind}
+                onChange={(e) => setActionKind(e.target.value as OutcomeKind)}
+                className="bg-background border border-input rounded-md px-1.5 py-1.5 text-xs"
+              >
+                {OUTCOME_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {OUTCOME_KIND_LABELS[kind]}
+                  </option>
+                ))}
+              </select>
               <input
+                aria-label="Note text"
+                maxLength={OUTCOME_TEXT_MAX}
                 type="text"
                 value={actionInput}
                 onChange={(e) => setActionInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleAddActionItem()}
-                placeholder="Log decision or action..."
+                placeholder="e.g. Send the revised drawings by Thursday"
                 className="flex-1 bg-background border border-input rounded-md px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
               />
               <Button
                 type="button"
                 size="sm"
                 onClick={handleAddActionItem}
+                disabled={isSavingOutcome || !actionInput.trim()}
                 className="h-7 px-2.5 text-xs"
               >
                 Add
