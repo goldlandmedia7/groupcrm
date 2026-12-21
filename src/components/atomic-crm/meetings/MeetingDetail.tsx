@@ -413,7 +413,12 @@ export const MeetingDetail = () => {
       />
 
       {/* In-Call Modal */}
-      <Dialog open={isCallOpen} onOpenChange={setIsCallOpen}>
+      <Dialog
+        // A stray click outside must not drop the call.
+        disablePointerDismissal
+        open={isCallOpen}
+        onOpenChange={setIsCallOpen}
+      >
         <DialogContent className={CALL_DIALOG_CLASS}>
           {isCallOpen && (
             <MeetingPanel
