@@ -10,6 +10,7 @@ import type {
   IssueThread,
   Meeting,
   MeetingParticipantRecord,
+  ProjectNote,
   TenantMembership,
   Message,
   MessageLink,
@@ -34,6 +35,7 @@ export interface Db {
   deals: Deal[];
   deal_notes: DealNote[];
   projects: Project[];
+  project_notes: ProjectNote[];
   meetings: Meeting[];
   meeting_participants: MeetingParticipantRecord[];
   tenant_memberships: TenantMembership[];
