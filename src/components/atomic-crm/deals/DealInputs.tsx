@@ -1,5 +1,6 @@
 import { required, useTranslate } from "ra-core";
 import { AutocompleteArrayInput } from "@/components/admin/autocomplete-array-input";
+import { AutocompleteInput } from "@/components/admin/autocomplete-input";
 import { ReferenceArrayInput } from "@/components/admin/reference-array-input";
 import { ReferenceInput } from "@/components/admin/reference-input";
 import { TextInput } from "@/components/admin/text-input";
@@ -13,6 +14,10 @@ import { useConfigurationContext } from "../root/ConfigurationContext";
 import { AutocompleteCompanyInput } from "../companies/AutocompleteCompanyInput.tsx";
 import { AutocompleteContactInput } from "../contacts/AutocompleteContactInput.tsx";
 import { NON_NEGATIVE_AMOUNT } from "../misc/validation/raValidators";
+import type { Sale } from "../types";
+
+const saleOptionRenderer = (choice: Sale) =>
+  `${choice.first_name} ${choice.last_name}`;
 
 export const DealInputs = () => {
   const isMobile = useIsMobile();
@@ -126,9 +131,18 @@ const DealMiscInputs = () => {
             _: "Enter reason (required for COLD/JUNK/LOST)",
           })}
         />
-        <ReferenceInput source="owner_id" reference="sales" helperText={false}>
-          <AutocompleteCompanyInput
+        {/* The account manager is a person (sales), not a company: a company
+            picker here showed blank names and offered to create a company. */}
+        <ReferenceInput
+          source="owner_id"
+          reference="sales"
+          filter={{ "disabled@neq": true }}
+          sort={{ field: "last_name", order: "ASC" }}
+        >
+          <AutocompleteInput
             label="resources.deals.fields.owner_id"
+            optionText={saleOptionRenderer}
+            helperText={false}
             modal
             validate={required()}
           />
