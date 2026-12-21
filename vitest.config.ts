@@ -80,6 +80,8 @@ export default defineConfig({
             "**/node_modules/**",
             "doc/**",
             "supabase/**",
+            // Node-only CI scripts; they run under the "functions" project.
+            "scripts/ci/**",
             ".supabase-e2e/**",
             "e2e/**/*.spec.{ts,tsx}",
             // Harness hook tests are Node-only (they import node:fs / node:path
@@ -123,7 +125,10 @@ export default defineConfig({
           name: "functions",
           globals: true,
           environment: "node",
-          include: ["supabase/functions/**/*.test.ts"],
+          include: [
+            "supabase/functions/**/*.test.ts",
+            "scripts/ci/**/*.test.ts",
+          ],
           exclude: ["**/node_modules/**", ".supabase-e2e/**"],
         },
       },
