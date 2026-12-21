@@ -6,6 +6,7 @@ import type { AccessTenant, UserRow } from "./accessApi";
 import {
   decideAccessRequest,
   listAccessRequests,
+  subscribeToAccessRequests,
   permissionLabel,
   type AccessRequest,
 } from "./lifecycleApi";
@@ -52,6 +53,9 @@ export function RequestsTab({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // New requests appear without reloading the page.
+  useEffect(() => subscribeToAccessRequests(() => void load()), [load]);
 
   const nameOf = (userId: string | null) => {
     const user = users.find((u) => u.user_id === userId);

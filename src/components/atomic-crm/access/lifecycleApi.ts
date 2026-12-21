@@ -137,6 +137,60 @@ export const listAccessRequests = async (): Promise<AccessRequest[]> => {
   return (data ?? []) as AccessRequest[];
 };
 
+/**
+ * Calls `onChange` whenever an access request the caller may see is created
+ * or decided, so the Requests tab and "My requests" stay current without a
+ * reload. Row-level security limits which changes are delivered.
+ */
+export const subscribeToAccessRequests = (
+  onChange: () => void,
+): (() => void) => {
+  const supabase = getSupabaseClient();
+  const channel = supabase
+    .channel(`access-requests:${crypto.randomUUID()}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "access_requests" },
+      () => onChange(),
+    )
+    .subscribe();
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+};
+
+/**
+ * The permissions worth offering on "Request access" for one company: every
+ * known permission the person does not already hold there. A group-level
+ * grant (tenant null) counts in every company.
+ */
+export const permissionsToRequest = (
+  allKeys: readonly string[],
+  held: ReadonlyArray<{ tenant_id: number | null; permission_key: string }>,
+  tenantId: number,
+): string[] => {
+  const owned = new Set(
+    held
+      .filter(
+        (row) => row.tenant_id == null || Number(row.tenant_id) === tenantId,
+      )
+      .map((row) => row.permission_key),
+  );
+  return allKeys.filter((key) => !owned.has(key));
+};
+
+/** (tenant, permission) pairs the signed-in person holds right now. */
+export const listMyPermissions = async (): Promise<
+  Array<{ tenant_id: number | null; permission_key: string }>
+> => {
+  const { data, error } = await getSupabaseClient().rpc("crm_my_permissions");
+  fail(error);
+  return (data ?? []) as Array<{
+    tenant_id: number | null;
+    permission_key: string;
+  }>;
+};
+
 export const listAccessReviews = async (): Promise<AccessReview[]> => {
   const { data, error } = await getSupabaseClient()
     .from("access_reviews")

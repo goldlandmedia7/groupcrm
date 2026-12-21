@@ -10,7 +10,10 @@ import { getAuthUserId } from "../providers/commons/canAccess";
 import {
   cancelAccessRequest,
   listAccessRequests,
+  listMyPermissions,
   permissionLabel,
+  permissionsToRequest,
+  subscribeToAccessRequests,
   requestAccess,
   type AccessRequest,
 } from "./lifecycleApi";
@@ -35,6 +38,9 @@ export function RequestAccessPage() {
   const { tenant, tenants } = useActiveTenant();
   const companies = tenants.filter((t) => t.tenant_id != null);
   const [permissions, setPermissions] = useState<string[]>([]);
+  const [held, setHeld] = useState<
+    Array<{ tenant_id: number | null; permission_key: string }>
+  >([]);
   const [mine, setMine] = useState<AccessRequest[]>([]);
   const [tenantId, setTenantId] = useState(
     String(tenant?.tenant_id ?? companies[0]?.tenant_id ?? ""),
@@ -54,8 +60,26 @@ export function RequestAccessPage() {
     setMine(all.filter((r) => r.requester_user_id === userId));
   }, [userId]);
 
+  // The company list can arrive after the first render: pick one then.
+  useEffect(() => {
+    if (tenantId) return;
+    const first = tenant?.tenant_id ?? companies[0]?.tenant_id;
+    if (first != null) setTenantId(String(first));
+  }, [tenantId, tenant?.tenant_id, companies]);
+
+  // Keep "My requests" current when an administrator decides.
   useEffect(() => {
     if (!isLive) return;
+    return subscribeToAccessRequests(() => {
+      void loadMine().catch(() => undefined);
+    });
+  }, [isLive, loadMine]);
+
+  useEffect(() => {
+    if (!isLive) return;
+    listMyPermissions()
+      .then(setHeld)
+      .catch(() => setHeld([]));
     getSupabaseClient()
       .from("access_permissions")
       .select("permission_key")
@@ -123,6 +147,12 @@ export function RequestAccessPage() {
     }
   };
 
+  // Only offer access the person does not already have in that company:
+  // asking for something they hold is refused by the server anyway.
+  const requestable = tenantId
+    ? permissionsToRequest(permissions, held, Number(tenantId))
+    : [];
+
   const field = (name: Field) => ({
     id: `request-${name}`,
     "aria-invalid": errors[name] ? true : undefined,
@@ -169,12 +199,17 @@ export function RequestAccessPage() {
             onChange={(event) => setPermissionKey(event.target.value)}
           >
             <option value="">Choose the access</option>
-            {permissions.map((key) => (
+            {requestable.map((key) => (
               <option key={key} value={key}>
                 {permissionLabel(key)}
               </option>
             ))}
           </select>
+          {tenantId && permissions.length > 0 && requestable.length === 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              You already have every permission in this company.
+            </p>
+          )}
           <FieldMessage
             id="request-permissionKey-error"
             message={errors.permissionKey}
