@@ -38,6 +38,7 @@ import { getAuthUserId } from "../providers/commons/canAccess";
 import type { Meeting, MeetingParticipantRecord } from "../types";
 import { generateJoinCode, generateRoomName } from "./meetingCodes";
 import { sweepEmptyMeetings } from "./livekitService";
+import { describeMeetingTiming } from "./meetingTiming";
 
 export const MeetingsPage = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
@@ -109,7 +110,7 @@ export const MeetingsPage = () => {
 
   const now = new Date();
 
-  const filteredMeetings = meetings.filter((m) => {
+  const matchingMeetings = meetings.filter((m) => {
     // 1. Company Filter
     if (!isGroup) {
       const tenantNum =
@@ -155,6 +156,15 @@ export const MeetingsPage = () => {
 
     return true;
   });
+  // Upcoming reads soonest first; the other tabs stay newest first.
+  const filteredMeetings =
+    activeTab === "upcoming"
+      ? [...matchingMeetings].sort(
+          (a, b) =>
+            new Date(a.scheduled_start).getTime() -
+            new Date(b.scheduled_start).getTime(),
+        )
+      : matchingMeetings;
 
   const liveCount = meetings.filter((m) => m.status === "live").length;
 
@@ -415,6 +425,7 @@ export const MeetingsPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredMeetings.map((m) => {
             const isLive = m.status === "live";
+            const timing = describeMeetingTiming(m, now);
             return (
               <Card
                 key={m.id}
@@ -428,14 +439,11 @@ export const MeetingsPage = () => {
                     {getCompanyBadge(m.tenant_id)}
                     {isLive ? (
                       <Badge className="bg-red-500 text-white font-bold text-[10px] animate-pulse">
-                        ● LIVE NOW
+                        ● {timing.status}
                       </Badge>
                     ) : (
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] capitalize"
-                      >
-                        {m.status}
+                      <Badge variant="outline" className="text-[10px]">
+                        {timing.status}
                       </Badge>
                     )}
                   </div>
@@ -468,11 +476,7 @@ export const MeetingsPage = () => {
                   <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Clock className="h-3 w-3 shrink-0" />
-                      {new Date(m.scheduled_start).toLocaleTimeString("en-AE", {
-                        timeZone: "Asia/Dubai",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {timing.when}
                     </span>
                     <span className="flex items-center gap-1">
                       <Users className="h-3 w-3 shrink-0" />
@@ -488,7 +492,7 @@ export const MeetingsPage = () => {
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <Button
                       size="sm"
-                      variant={isLive ? "default" : "outline"}
+                      variant={timing.canJoin ? "default" : "outline"}
                       onClick={(e) => {
                         e.stopPropagation();
                         redirect(`/meetings/${m.id}/show`);
@@ -500,7 +504,11 @@ export const MeetingsPage = () => {
                       }`}
                     >
                       <Video className="h-3 w-3" />
-                      {isLive ? "Join Now" : "Details"}
+                      {isLive
+                        ? "Join now"
+                        : timing.canJoin
+                          ? "Open to join"
+                          : "View details"}
                     </Button>
 
                     <Button

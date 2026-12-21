@@ -66,4 +66,34 @@ describe("Meetings list", () => {
     await expect.element(screen.getByText("Client handover")).toBeVisible();
     expect(screen.getByText("Site call in progress").query()).toBeNull();
   });
+
+  it("lists upcoming meetings soonest first, with plain timing", async () => {
+    const soon = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    const screen = await render(
+      <StoryWrapper
+        data={{
+          meetings: [
+            buildMeeting({ id: 1, title: "Next week review" }),
+            buildMeeting({
+              id: 3,
+              title: "Quick sync",
+              scheduled_start: soon,
+              join_code: "GL-EEEE-FFFF",
+              room_name: "GL-ROOM-3",
+            }),
+          ],
+          meeting_participants: [],
+        }}
+      >
+        <MeetingsPage />
+      </StoryWrapper>,
+    );
+
+    await expect.element(screen.getByText("Starts in 5 min")).toBeVisible();
+    const titles = screen
+      .getByText(/Quick sync|Next week review/)
+      .elements()
+      .map((element) => element.textContent);
+    expect(titles).toEqual(["Quick sync", "Next week review"]);
+  });
 });
