@@ -1,0 +1,36 @@
+name: Uptime check
+
+# Every 15 minutes: both websites load, and both Supabase projects answer.
+# A failed run makes GitHub email the person who last changed this schedule.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Websites and Supabase answer
+        env:
+          SITES: ${{ vars.UPTIME_SITES || 'https://connect.goldlandcontracting.ae/ https://qaconnect.goldlandcontracting.ae/' }}
+          SUPABASE_REFS: ${{ vars.UPTIME_SUPABASE_REFS || 'wzeepawnofhelprgptnk nkwewheqnlvaacqhazmo' }}
+        run: |
+          failed=0
+          check() { # url, then "site" (needs 200) or "api" (any answer below 500)
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 5 "$1" || echo 000)
+            if { [ "$2" = site ] && [ "$code" != 200 ]; } || { [ "$2" = api ] && { [ "$code" = 000 ] || [ "$code" -ge 500 ]; }; }; then
+              echo "::error::$1 answered $code"; failed=1
+            else
+              echo "ok  $code  $1"
+            fi
+          }
+          for site in $SITES; do check "$site" site; done
+          # /auth/v1/health answers 401 without a key while the project is up;
+          # a timeout or 5xx means it is down or paused.
+          for ref in $SUPABASE_REFS; do check "https://${ref}.supabase.co/auth/v1/health" api; done
+          exit $failed
