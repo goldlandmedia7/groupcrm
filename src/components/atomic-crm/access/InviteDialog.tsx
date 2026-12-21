@@ -88,51 +88,67 @@ export function InviteDialog({
   };
   return (
     <Modal title="Add a user" close={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(
-            [
-              "first_name",
-              "last_name",
-              "email",
-              "phone",
-              "employee_code",
-              "designation",
-              "department",
-            ] as const
-          ).map((field) => (
-            <div
-              key={field}
-              className={field === "email" ? "sm:col-span-2" : ""}
-            >
-              <Label htmlFor={`invite-${field}`} className="capitalize">
-                {field.replaceAll("_", " ")}
-                {["first_name", "last_name", "email"].includes(field)
-                  ? " *"
-                  : ""}
-              </Label>
-              <Input
-                id={`invite-${field}`}
-                required={["first_name", "last_name", "email"].includes(field)}
-                type={field === "email" ? "email" : "text"}
-                value={form[field]}
-                onChange={(event) =>
-                  setForm({ ...form, [field]: event.target.value })
-                }
-              />
+      <form onSubmit={submit} className="space-y-5">
+        <Step number={1} title="Who is this person?">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {REQUIRED_FIELDS.map(({ field, label, hint }) => (
+              <div
+                key={field}
+                className={field === "email" ? "sm:col-span-2" : ""}
+              >
+                <Label htmlFor={`invite-${field}`}>{label} *</Label>
+                <Input
+                  id={`invite-${field}`}
+                  required
+                  type={field === "email" ? "email" : "text"}
+                  autoComplete="off"
+                  value={form[field]}
+                  onChange={(event) =>
+                    setForm({ ...form, [field]: event.target.value })
+                  }
+                />
+                {hint && (
+                  <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+                )}
+              </div>
+            ))}
+          </div>
+          <details className="rounded-md border p-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              More details (optional)
+            </summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {OPTIONAL_FIELDS.map(({ field, label }) => (
+                <div key={field}>
+                  <Label htmlFor={`invite-${field}`}>{label}</Label>
+                  <Input
+                    id={`invite-${field}`}
+                    type={field === "phone" ? "tel" : "text"}
+                    value={form[field]}
+                    onChange={(event) =>
+                      setForm({ ...form, [field]: event.target.value })
+                    }
+                  />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div>
-          <Label>Operating companies *</Label>
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          </details>
+        </Step>
+
+        <Step
+          number={2}
+          title="Which companies will they work in?"
+          hint="Tick every company this person works for."
+        >
+          <div className="grid gap-2 sm:grid-cols-3">
             {companyOptions.map((tenant) => (
               <label
                 key={tenant.id}
-                className="flex items-center gap-2 rounded-md border p-2 text-sm"
+                className="flex min-h-11 items-center gap-2 rounded-md border p-2 text-sm"
               >
                 <input
                   type="checkbox"
+                  className="size-4"
                   checked={selectedCompanies.includes(tenant.id)}
                   onChange={(event) =>
                     setSelectedCompanies(
@@ -146,71 +162,84 @@ export function InviteDialog({
               </label>
             ))}
           </div>
-        </div>
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">
-            How will they sign in?
-          </legend>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="invite-method"
-              checked={method === "password"}
-              onChange={() => setMethod("password")}
-            />
-            Set a password now
-          </label>
-          {method === "password" && (
-            <div className="space-y-2 pl-6">
-              <Label htmlFor="invite-password">Password *</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="invite-password"
-                  type="text"
-                  autoComplete="new-password"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPassword(generatePassword())}
-                >
-                  Generate
-                </Button>
+        </Step>
+
+        <Step
+          number={3}
+          title="What is their job in the CRM?"
+          hint="The role decides what they can see and do. You can change it later."
+        >
+          <RoleSelect
+            id="invite-role"
+            roles={availableRoles}
+            value={form.access_role_id}
+            isSuperAdmin={isSuperAdmin}
+            onChange={(roleId) => setForm({ ...form, access_role_id: roleId })}
+          />
+        </Step>
+
+        <Step number={4} title="How will they sign in?">
+          <fieldset className="space-y-2">
+            <legend className="sr-only">How will they sign in?</legend>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="invite-method"
+                className="size-4"
+                checked={method === "password"}
+                onChange={() => setMethod("password")}
+              />
+              Set a password now
+            </label>
+            {method === "password" && (
+              <div className="space-y-2 pl-6">
+                <Label htmlFor="invite-password">Password *</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="invite-password"
+                    type="text"
+                    autoComplete="new-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPassword(generatePassword())}
+                  >
+                    Create one for me
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  At least 10 characters with a letter and a number. Give it to
+                  them in person or by phone; they choose their own the first
+                  time they sign in.
+                </p>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    checked={alsoEmail}
+                    onChange={(event) => setAlsoEmail(event.target.checked)}
+                  />
+                  Also email them a link to set their own password
+                </label>
               </div>
-              <p className="text-xs text-muted-foreground">
-                At least 10 characters with a letter and a number. Share it
-                privately; they choose their own at first sign-in.
-              </p>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={alsoEmail}
-                  onChange={(event) => setAlsoEmail(event.target.checked)}
-                />
-                Also email them a link to set their own password
-              </label>
-            </div>
-          )}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="invite-method"
-              checked={method === "email"}
-              onChange={() => setMethod("email")}
-            />
-            Email them a setup link
-          </label>
-        </fieldset>
-        <RoleSelect
-          id="invite-role"
-          roles={availableRoles}
-          value={form.access_role_id}
-          isSuperAdmin={isSuperAdmin}
-          onChange={(roleId) => setForm({ ...form, access_role_id: roleId })}
-        />
+            )}
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="invite-method"
+                className="size-4"
+                checked={method === "email"}
+                onChange={() => setMethod("email")}
+              />
+              Email them a setup link
+            </label>
+          </fieldset>
+        </Step>
+
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -225,6 +254,53 @@ export function InviteDialog({
         />
       </form>
     </Modal>
+  );
+}
+
+const REQUIRED_FIELDS = [
+  { field: "first_name", label: "First name", hint: "" },
+  { field: "last_name", label: "Last name", hint: "" },
+  {
+    field: "email",
+    label: "Work email",
+    hint: "They sign in with this email address.",
+  },
+] as const;
+
+const OPTIONAL_FIELDS = [
+  { field: "phone", label: "Mobile number" },
+  { field: "employee_code", label: "Employee ID" },
+  { field: "designation", label: "Job title" },
+  { field: "department", label: "Department" },
+] as const;
+
+/** A numbered step of the form, so the order is obvious at a glance. */
+function Step({
+  number,
+  title,
+  hint,
+  children,
+}: {
+  number: number;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3" aria-label={title}>
+      <div>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <span className="inline-flex size-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+            {number}
+          </span>
+          {title}
+        </h3>
+        {hint && (
+          <p className="mt-1 pl-8 text-xs text-muted-foreground">{hint}</p>
+        )}
+      </div>
+      {children}
+    </section>
   );
 }
 

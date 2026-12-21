@@ -266,6 +266,11 @@ describe("UserAccessPage", () => {
           }),
         )
         .toBeDisabled();
+      // The detailed permission list is folded away until asked for.
+      await expect
+        .element(dialog.getByText("view, add · Own records"))
+        .not.toBeVisible();
+      await dialog.getByText("See what they can do").click();
       await expect
         .element(dialog.getByText("view, add · Own records"))
         .toBeVisible();
