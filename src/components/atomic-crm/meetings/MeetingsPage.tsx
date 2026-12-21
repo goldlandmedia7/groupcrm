@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { meetingSchema } from "./meetingSchema";
 import {
   CanAccess,
@@ -37,6 +37,7 @@ import { useActiveTenant } from "@/hooks/useTenant";
 import { getAuthUserId } from "../providers/commons/canAccess";
 import type { Meeting, MeetingParticipantRecord } from "../types";
 import { generateJoinCode, generateRoomName } from "./meetingCodes";
+import { sweepEmptyMeetings } from "./livekitService";
 
 export const MeetingsPage = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
@@ -89,6 +90,18 @@ export const MeetingsPage = () => {
     myInvitations.map((p) => [String(p.meeting_id), p.invite_status]),
   );
 
+  // Meetings left "live" after everyone has gone are ended by the server
+  // (it checks the video service), so "Live now" shows only real calls.
+  useEffect(() => {
+    let isActive = true;
+    void sweepEmptyMeetings().then((ended) => {
+      if (isActive && ended > 0) void refetch();
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [refetch]);
+
   useRealtimeSync(() => {
     refetch();
     if (authUserId) void refetchInvitations();
@@ -117,8 +130,8 @@ export const MeetingsPage = () => {
     if (activeTab === "live") {
       if (m.status !== "live") return false;
     } else if (activeTab === "upcoming") {
-      if (m.status === "ended" || m.status === "cancelled") return false;
-      if (m.status !== "live" && startTime < now) return false;
+      // Live calls have their own tab; Upcoming is what has not started yet.
+      if (m.status !== "scheduled" || startTime < now) return false;
     } else if (activeTab === "past") {
       if (m.status !== "ended" && m.status !== "cancelled" && startTime >= now)
         return false;
