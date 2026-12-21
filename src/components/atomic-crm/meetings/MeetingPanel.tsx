@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Confirm } from "@/components/admin/confirm";
 import { Badge } from "@/components/ui/badge";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import type { Meeting } from "../types";
@@ -78,6 +79,7 @@ const LiveKitStage = ({
   const [isMicOn, setIsMicOn] = useState(true);
   const [isCamOn, setIsCamOn] = useState(mode === "video");
   const [isScreenOn, setIsScreenOn] = useState(false);
+  const [isConfirmingEnd, setIsConfirmingEnd] = useState(false);
 
   const toggleMic = async () => {
     const next = !isMicOn;
@@ -262,22 +264,33 @@ const LiveKitStage = ({
           className="h-11 min-w-11 px-3 sm:h-9 sm:px-4 gap-1.5 text-xs font-semibold"
         >
           <PhoneOff className="h-4 w-4" />
-          <span className="max-sm:sr-only">
-            {canModerate ? "End Call" : "Leave Call"}
-          </span>
+          <span className="max-sm:sr-only">Leave</span>
         </Button>
         {canModerate && (
           <Button
             type="button"
             size="sm"
-            variant="destructive"
-            onClick={() => void onModerate("end_room")}
-            className="h-11 min-w-11 px-3 sm:h-9 sm:px-4 gap-1.5 text-xs font-semibold"
+            variant="outline"
+            onClick={() => setIsConfirmingEnd(true)}
+            className="h-11 min-w-11 px-3 sm:h-9 sm:px-4 gap-1.5 text-xs font-semibold text-destructive"
           >
-            End Room
+            End for everyone
           </Button>
         )}
       </div>
+      <Confirm
+        isOpen={isConfirmingEnd}
+        title="End the meeting for everyone?"
+        content="Everyone in the call will be disconnected and the meeting will be marked as ended. To step out and let the others carry on, choose Leave instead."
+        confirm="End for everyone"
+        cancel="Keep meeting open"
+        confirmColor="warning"
+        onConfirm={() => {
+          setIsConfirmingEnd(false);
+          void onModerate("end_room");
+        }}
+        onClose={() => setIsConfirmingEnd(false)}
+      />
     </div>
   );
 };
@@ -348,26 +361,9 @@ export const MeetingPanel = ({
     return `${m}:${s < 10 ? "0" : ""}${s}`;
   };
 
-  const handleEndCall = async () => {
-    // Only a moderator ends the meeting for everyone; others just leave.
-    if (isModerator) {
-      try {
-        await dataProvider.update("meetings", {
-          id: meeting.id,
-          data: { status: "ended" },
-          previousData: meeting,
-        });
-        broadcastCrmMutation("meetings");
-        notify("Meeting call ended", { type: "info" });
-      } catch (err) {
-        notify(
-          err instanceof Error
-            ? `Left the room, but the meeting could not be marked ended: ${err.message}`
-            : "Left the room, but the meeting could not be marked ended",
-          { type: "warning" },
-        );
-      }
-    }
+  // Leaving (the Leave button, closing the window or a dropped connection)
+  // never ends the meeting for the others: only "End for everyone" does.
+  const handleLeave = () => {
     onEndCall?.();
   };
 
@@ -428,12 +424,17 @@ export const MeetingPanel = ({
     try {
       await moderateMeeting(meeting.id, action, participantIdentity);
       notify(
-        action === "end_room" ? "Meeting room ended" : "Participant removed",
+        action === "end_room"
+          ? "The meeting has ended for everyone"
+          : "Participant removed",
         {
           type: "success",
         },
       );
-      if (action === "end_room") onEndCall?.();
+      if (action === "end_room") {
+        broadcastCrmMutation("meetings");
+        onEndCall?.();
+      }
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Moderation action failed",
@@ -494,13 +495,13 @@ export const MeetingPanel = ({
               connect={true}
               video={mode === "video"}
               audio={true}
-              onDisconnected={handleEndCall}
+              onDisconnected={handleLeave}
               className="flex-1 flex flex-col min-h-0"
             >
               <LiveKitStage
                 meeting={meeting}
                 mode={mode}
-                onLeave={handleEndCall}
+                onLeave={handleLeave}
                 canModerate={canModerate && !isGuest}
                 onModerate={handleModerate}
               />

@@ -1375,6 +1375,8 @@ export const MessengerPage = () => {
 
       {/* LiveKit Instant Call Modal */}
       <Dialog
+        // A stray click outside must not drop the call.
+        disablePointerDismissal
         open={Boolean(activeCall)}
         onOpenChange={(open) => {
           if (!open) setActiveCall(null);

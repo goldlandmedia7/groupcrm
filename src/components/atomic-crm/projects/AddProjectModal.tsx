@@ -52,7 +52,11 @@ export const AddProjectModal = ({
     Partial<Record<keyof ProjectFormValues, string>>
   >({});
 
-  useModalShortcuts({ isOpen, onClose });
+  const { requestClose, discardPrompt } = useModalShortcuts({
+    isOpen,
+    onClose,
+    guardUnsavedChanges: true,
+  });
 
   if (!isOpen) return null;
 
@@ -137,9 +141,10 @@ export const AddProjectModal = ({
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
+      {discardPrompt}
       <div
         role="dialog"
         aria-modal="true"
@@ -155,7 +160,7 @@ export const AddProjectModal = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="-mr-2 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
             aria-label="Close modal"
           >

@@ -8,6 +8,7 @@ import {
   getCorsHeaders,
 } from "../_shared/cors.ts";
 import { createErrorResponse } from "../_shared/utils.ts";
+import { withErrorBoundary } from "../_shared/errorBoundary.ts";
 import { AuthMiddleware, UserMiddleware } from "../_shared/authentication.ts";
 import { getUserSale } from "../_shared/getUserSale.ts";
 import { updateUserDetails } from "./updateUserDetails.ts";
@@ -795,25 +796,27 @@ async function handleRequest(req: Request, actor: Actor, aal: string | null) {
 }
 
 Deno.serve((req: Request) =>
-  OptionsMiddleware(req, async (request) =>
-    AuthMiddleware(request, async (authenticatedRequest) =>
-      UserMiddleware(authenticatedRequest, async (_req, user) => {
-        const actor = await getUserSale(user);
-        if (
-          !actor ||
-          actor.disabled ||
-          actor.status === "suspended" ||
-          actor.status === "deactivated"
-        ) {
-          return createErrorResponse(403, "Active CRM account required.");
-        }
-        // AuthMiddleware has verified this token with the Auth API.
-        const bearer = readBearerToken(
-          authenticatedRequest.headers.get("Authorization"),
-        );
-        const aal = bearer.ok ? readTokenAal(bearer.token) : null;
-        return handleRequest(authenticatedRequest, user, aal);
-      }),
+  withErrorBoundary(req, (guarded) =>
+    OptionsMiddleware(guarded, async (request) =>
+      AuthMiddleware(request, async (authenticatedRequest) =>
+        UserMiddleware(authenticatedRequest, async (_req, user) => {
+          const actor = await getUserSale(user);
+          if (
+            !actor ||
+            actor.disabled ||
+            actor.status === "suspended" ||
+            actor.status === "deactivated"
+          ) {
+            return createErrorResponse(403, "Active CRM account required.");
+          }
+          // AuthMiddleware has verified this token with the Auth API.
+          const bearer = readBearerToken(
+            authenticatedRequest.headers.get("Authorization"),
+          );
+          const aal = bearer.ok ? readTokenAal(bearer.token) : null;
+          return handleRequest(authenticatedRequest, user, aal);
+        }),
+      ),
     ),
   ),
 );

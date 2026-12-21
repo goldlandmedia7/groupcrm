@@ -268,6 +268,8 @@ export function LiveCallCenter({ userId }: { userId: string }) {
       )}
       {active && (
         <Dialog
+          // A stray click outside must not drop the call.
+          disablePointerDismissal
           open
           onOpenChange={(open) => {
             if (!open) hangUp();

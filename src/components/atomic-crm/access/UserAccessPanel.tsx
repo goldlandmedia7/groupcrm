@@ -107,7 +107,7 @@ export function UserAccessPanel({
         })}
         {exceptions.length > 0 && (
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Exceptions</h3>
+            <h3 className="text-sm font-semibold">Extra access</h3>
             <ul className="space-y-1 text-sm">
               {exceptions.map((item) => (
                 <li
@@ -132,7 +132,7 @@ export function UserAccessPanel({
         <div className="flex flex-wrap justify-end gap-2">
           {onAddException && (
             <Button variant="outline" onClick={onAddException}>
-              Add exception
+              Give extra access
             </Button>
           )}
           {onChangeRole && <Button onClick={onChangeRole}>Change role</Button>}

@@ -56,7 +56,8 @@ export const CreateInvoiceModal = (props: CreateInvoiceModalProps) =>
 
 const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
   const notify = useNotify();
-  const { handleBackdropClick } = useModalShortcuts({ isOpen: true, onClose });
+  const { handleBackdropClick, requestClose, discardPrompt } =
+    useModalShortcuts({ isOpen: true, onClose, guardUnsavedChanges: true });
   const { tenant, tenants } = useActiveTenant();
   const companies = useMemo(
     () => tenants.filter((t) => t.tenant_id != null),
@@ -195,6 +196,7 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center-safe justify-center p-2 sm:p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
     >
+      {discardPrompt}
       <div
         role="dialog"
         aria-modal="true"
@@ -220,7 +222,7 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             aria-label="Close"
           >
