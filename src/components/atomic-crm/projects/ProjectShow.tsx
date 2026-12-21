@@ -29,6 +29,7 @@ import { ProjectTasksTab } from "./ProjectTasksTab";
 import { TeamTab } from "./TeamTab";
 import { DocumentsNOCTab } from "./DocumentsNOCTab";
 import { GanttTimelineTab } from "./GanttTimelineTab";
+import { ProjectAdvanceSummary } from "./ProjectAdvanceSummary";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import type { Project } from "../types";
 
@@ -217,6 +218,7 @@ export const ProjectShow = () => {
               <CardDescription className="text-xs max-w-3xl leading-relaxed text-muted-foreground">
                 {project.scope_summary}
               </CardDescription>
+              <ProjectAdvanceSummary project={project} />
             </div>
             <div className="text-left md:text-right shrink-0 p-3 rounded-xl bg-muted/40 border border-border/60">
               <span className="text-[11px] text-muted-foreground uppercase font-semibold block">

@@ -1,4 +1,4 @@
-import { useDataProvider, useNotify, useRedirect } from "ra-core";
+import { useNotify, useRedirect } from "ra-core";
 import {
   Dialog,
   DialogContent,
@@ -11,8 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { CheckCircle2, Building2 } from "lucide-react";
-import type { Deal, Project } from "../types";
+import { CheckCircle2, Building2, Banknote } from "lucide-react";
+import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
+import type { Deal } from "../types";
 import { FieldError } from "../misc/validation/FieldError";
 import { SaveError } from "../misc/validation/FormField";
 import { fieldA11y } from "../misc/validation/formErrors";
@@ -20,11 +21,12 @@ import { addDaysInput, todayInput } from "../misc/validation/fields";
 import { useValidatedForm } from "../misc/validation/useValidatedForm";
 import { useTenantMembers } from "../misc/useTenantMembers";
 import { convertLeadSchema } from "./convertLeadSchema";
+import { convertLeadToProject } from "./convertLeadApi";
+import { PROJECT_STAGES } from "../projects/projectStages";
 import {
-  GOLDLAND_STAGES,
-  ABBADI_STAGES,
-  CASAVERA_STAGES,
-} from "../providers/fakerest/dataGenerator/projects";
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+} from "../invoices/invoiceSchemas";
 
 interface ConvertLeadToProjectModalProps {
   deal: Deal | null;
@@ -34,17 +36,6 @@ interface ConvertLeadToProjectModalProps {
 }
 
 const FORM_ID = "convert-lead";
-
-const getStagesForTenant = (tenantId: number): string[] => {
-  switch (tenantId) {
-    case 1:
-      return GOLDLAND_STAGES;
-    case 2:
-      return ABBADI_STAGES;
-    default:
-      return CASAVERA_STAGES;
-  }
-};
 
 export const ConvertLeadToProjectModal = (
   props: ConvertLeadToProjectModalProps,
@@ -56,7 +47,6 @@ const ConvertLeadForm = ({
   onClose,
   onSuccess,
 }: ConvertLeadToProjectModalProps & { deal: Deal }) => {
-  const dataProvider = useDataProvider();
   const notify = useNotify();
   const redirect = useRedirect();
 
@@ -74,54 +64,37 @@ const ConvertLeadForm = ({
       engineerId: "",
       siteLocation: "",
       scope: deal.description ?? "",
+      advanceAmount: "",
+      advancePaidOn: todayInput(),
+      advanceMethod: "bank_transfer",
+      advanceReference: "",
     },
     "Could not convert the lead to a project.",
   );
   const { errors, bind } = form;
 
   const handleConvert = form.handleSubmit(async (data) => {
-    const stages = getStagesForTenant(tenantId);
-    const today = todayInput();
-    const milestones = stages.map((title, idx) => ({
-      id: `m-${idx + 1}`,
-      title,
-      completed: idx === 0,
-      completed_at: idx === 0 ? today : undefined,
+    // The project starts at "New Project"; the reference number
+    // (GL-PRJ-2026-001 ...) is assigned by the database.
+    const milestones = PROJECT_STAGES.map((stage, index) => ({
+      id: `m-${index + 1}`,
+      title: stage.label,
+      completed: false,
       due_date: data.targetDate,
     }));
+    const project = await convertLeadToProject(deal, data, milestones);
 
-    // reference_no is assigned by the database (GL-PRJ-2026-001 ...).
-    const newProjectData: Partial<Project> = {
-      name: deal.name,
-      tenant_id: tenantId,
-      deal_id: deal.id,
-      company_id: deal.company_id,
-      engineer_id: data.engineerId ? Number(data.engineerId) : undefined,
-      status: "in_progress",
-      current_stage: stages[1] || stages[0],
-      progress_percent: 15,
-      contract_value: data.contractValue,
-      start_date: today,
-      target_completion_date: data.targetDate,
-      site_location: data.siteLocation,
-      scope_summary: data.scope,
-      milestones,
-    };
-
-    const res = await dataProvider.create("projects", {
-      data: newProjectData,
-    });
-    // The project keeps the link (projects.deal_id); only the stage changes.
-    await dataProvider.update("deals", {
-      id: deal.id,
-      data: { stage: "won" },
-      previousData: deal,
-    });
-
-    notify("Lead converted to a project", { type: "success" });
+    broadcastCrmMutation("projects");
+    broadcastCrmMutation("deals");
+    notify(
+      project.reference_no
+        ? `Lead converted to project ${project.reference_no}`
+        : "Lead converted to a project",
+      { type: "success" },
+    );
     onClose();
     onSuccess?.();
-    redirect(`/projects/${res.data.id}/show`);
+    redirect(`/projects/${project.id}/show`);
   });
 
   return (
@@ -130,11 +103,11 @@ const ConvertLeadForm = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <Building2 className="h-5 w-5 text-amber-500" />
-            Convert Won Lead to Project
+            Convert lead to project
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Initialize project milestones, assign site engineering lead, and
-            schedule handover.
+            A lead becomes a project once the client has paid the advance.
+            Record the advance, then set up the project.
           </DialogDescription>
         </DialogHeader>
 
@@ -163,8 +136,94 @@ const ConvertLeadForm = ({
             onSubmit={handleConvert}
             className="space-y-3"
           >
+            <fieldset className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+              <legend className="flex items-center gap-1.5 px-1 text-[11px] font-semibold">
+                <Banknote className="h-3.5 w-3.5 text-amber-600" />
+                Advance payment received *
+              </legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label
+                    htmlFor={`${FORM_ID}-advanceAmount`}
+                    className="text-[11px] font-semibold"
+                  >
+                    Advance amount (AED) *
+                  </Label>
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    {...bind("advanceAmount")}
+                    className="h-8 text-xs font-semibold"
+                  />
+                  <FieldError
+                    formId={FORM_ID}
+                    field="advanceAmount"
+                    errors={errors}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label
+                    htmlFor={`${FORM_ID}-advancePaidOn`}
+                    className="text-[11px] font-semibold"
+                  >
+                    Paid on *
+                  </Label>
+                  <Input
+                    type="date"
+                    max={todayInput()}
+                    {...bind("advancePaidOn")}
+                    className="h-8 text-xs"
+                  />
+                  <FieldError
+                    formId={FORM_ID}
+                    field="advancePaidOn"
+                    errors={errors}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label
+                    htmlFor={`${FORM_ID}-advanceMethod`}
+                    className="text-[11px] font-semibold"
+                  >
+                    Paid by *
+                  </Label>
+                  <select
+                    {...bind("advanceMethod")}
+                    className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    {PAYMENT_METHODS.map((method) => (
+                      <option key={method} value={method}>
+                        {PAYMENT_METHOD_LABELS[method]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label
+                    htmlFor={`${FORM_ID}-advanceReference`}
+                    className="text-[11px] font-semibold"
+                  >
+                    Reference
+                  </Label>
+                  <Input
+                    maxLength={80}
+                    {...bind("advanceReference")}
+                    placeholder="Transfer / cheque / receipt no."
+                    className="h-8 text-xs"
+                  />
+                  <FieldError
+                    formId={FORM_ID}
+                    field="advanceReference"
+                    errors={errors}
+                  />
+                </div>
+              </div>
+            </fieldset>
             <p className="text-[11px] text-muted-foreground">
-              The project reference number is assigned when you confirm.
+              The lead moves to Won and the project reference number is assigned
+              when you confirm.
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
