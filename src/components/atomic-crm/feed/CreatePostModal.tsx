@@ -38,7 +38,8 @@ export const CreatePostModal = (props: CreatePostModalProps) =>
 
 const PostForm = ({ onClose, onCreatePost }: CreatePostModalProps) => {
   const notify = useNotify();
-  const { handleBackdropClick } = useModalShortcuts({ isOpen: true, onClose });
+  const { handleBackdropClick, requestClose, discardPrompt } =
+    useModalShortcuts({ isOpen: true, onClose, guardUnsavedChanges: true });
   const { tenant, tenants } = useActiveTenant();
   const companies = useMemo(
     () => tenants.filter((t) => t.tenant_id != null),
@@ -88,6 +89,7 @@ const PostForm = ({ onClose, onCreatePost }: CreatePostModalProps) => {
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center-safe justify-center p-2 sm:p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
     >
+      {discardPrompt}
       <div className="relative w-full max-w-lg bg-card text-card-foreground border border-border rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border/80 bg-muted/20">
@@ -111,7 +113,7 @@ const PostForm = ({ onClose, onCreatePost }: CreatePostModalProps) => {
             </kbd>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               title="Close (Esc)"
             >

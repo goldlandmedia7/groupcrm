@@ -23,7 +23,8 @@ export function ModalShell({
   widthClass = "max-w-lg",
   children,
 }: ModalShellProps) {
-  const { handleBackdropClick } = useModalShortcuts({ isOpen: true, onClose });
+  const { handleBackdropClick, requestClose, discardPrompt } =
+    useModalShortcuts({ isOpen: true, onClose, guardUnsavedChanges: true });
   return (
     <div
       onClick={handleBackdropClick}
@@ -52,7 +53,7 @@ export function ModalShell({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close"
             className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
           >
@@ -61,6 +62,7 @@ export function ModalShell({
         </div>
         {children}
       </div>
+      {discardPrompt}
     </div>
   );
 }

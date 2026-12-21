@@ -65,7 +65,8 @@ const PaymentForm = ({
   onPaymentRecorded: (updatedInvoice: Invoice) => void;
 }) => {
   const notify = useNotify();
-  const { handleBackdropClick } = useModalShortcuts({ isOpen: true, onClose });
+  const { handleBackdropClick, requestClose, discardPrompt } =
+    useModalShortcuts({ isOpen: true, onClose, guardUnsavedChanges: true });
 
   const [values, setValues] = useState({
     amount: String(invoice.balance_due),
@@ -127,6 +128,7 @@ const PaymentForm = ({
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center-safe justify-center p-2 sm:p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
     >
+      {discardPrompt}
       <div
         role="dialog"
         aria-modal="true"
@@ -157,7 +159,7 @@ const PaymentForm = ({
             </kbd>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               title="Close (Esc)"
             >
