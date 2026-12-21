@@ -187,6 +187,24 @@ export type Deal = {
   next_followup_at?: string;
 } & Pick<RaRecord, "id">;
 
+export type ProjectNoteKind = "comment" | "review";
+export type ProjectReviewStatus = "on_track" | "needs_attention" | "at_risk";
+
+/** A comment or review written on a project (table project_notes). */
+export interface ProjectNote {
+  id: Identifier;
+  tenant_id: number;
+  project_id: Identifier;
+  /** Author; set by the database from the signed-in user */
+  sales_id: Identifier | null;
+  kind: ProjectNoteKind;
+  /** Only for reviews */
+  review_status: ProjectReviewStatus | null;
+  text: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ProjectMilestone {
   id: string;
   title: string;
