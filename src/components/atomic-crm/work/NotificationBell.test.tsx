@@ -112,4 +112,51 @@ describe("NotificationBell", () => {
       .element(screen.getByText("Path: /leads/41/show"))
       .toBeVisible();
   });
+
+  it.each([
+    [
+      "meeting_reminder",
+      "Starting soon: Site review",
+      { meeting_id: 12 },
+      "/meetings/12/show",
+    ],
+    [
+      "access_request",
+      "Sara requested access",
+      { request_id: 46 },
+      "/users-access",
+    ],
+  ])(
+    "opens the right screen for a %s alert",
+    async (type, title, payload, path) => {
+      api.listWorkNotifications.mockResolvedValue([
+        {
+          id: 4,
+          user_id: ME,
+          notification_type: type,
+          title,
+          body: null,
+          payload,
+          read_at: null,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      const CurrentPath = () => <p>Path: {useLocation().pathname}</p>;
+      const screen = await render(
+        <MemoryRouter>
+          <CoreAdminContext authProvider={authProvider} store={memoryStore()}>
+            <NotificationBell />
+            <CurrentPath />
+          </CoreAdminContext>
+        </MemoryRouter>,
+      );
+
+      await screen
+        .getByRole("button", { name: "Notifications, 1 unread" })
+        .click();
+      await screen.getByText(title).click();
+
+      await expect.element(screen.getByText(`Path: ${path}`)).toBeVisible();
+    },
+  );
 });
