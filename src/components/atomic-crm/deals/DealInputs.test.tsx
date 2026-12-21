@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
+import { DEFAULT_USER } from "@/components/atomic-crm/providers/fakerest/authProvider";
+
 import { CreateForm } from "./DealInputs.stories";
 
 describe("DealInputs", () => {
@@ -53,5 +55,29 @@ describe("DealInputs", () => {
       name: /Start typing to create a new contact/,
     });
     await expect.element(hint).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("picks the account manager among people, never creating a company", async () => {
+    const screen = await render(<CreateForm />);
+    const fullName = `${DEFAULT_USER.first_name} ${DEFAULT_USER.last_name}`;
+
+    const accountManager = screen.getByRole("combobox", {
+      name: /account manager/i,
+    });
+    await accountManager.click();
+
+    // People are listed by name (a company picker showed blank entries)
+    await screen.getByRole("option", { name: fullName }).click();
+    await expect.element(accountManager).toHaveTextContent(fullName);
+
+    // Typing someone who does not exist offers no "Create" entry
+    await accountManager.click();
+    await userEvent.type(
+      screen.getByPlaceholder("Search").last(),
+      "Nobody Here",
+    );
+    await expect
+      .element(screen.getByRole("option", { name: /create/i }))
+      .not.toBeInTheDocument();
   });
 });

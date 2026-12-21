@@ -159,26 +159,6 @@ export const subscribeToAccessRequests = (
   };
 };
 
-/**
- * The permissions worth offering on "Request access" for one company: every
- * known permission the person does not already hold there. A group-level
- * grant (tenant null) counts in every company.
- */
-export const permissionsToRequest = (
-  allKeys: readonly string[],
-  held: ReadonlyArray<{ tenant_id: number | null; permission_key: string }>,
-  tenantId: number,
-): string[] => {
-  const owned = new Set(
-    held
-      .filter(
-        (row) => row.tenant_id == null || Number(row.tenant_id) === tenantId,
-      )
-      .map((row) => row.permission_key),
-  );
-  return allKeys.filter((key) => !owned.has(key));
-};
-
 /** (tenant, permission) pairs the signed-in person holds right now. */
 export const listMyPermissions = async (): Promise<
   Array<{ tenant_id: number | null; permission_key: string }>
@@ -235,9 +215,5 @@ export const reviewAccessItem = async (
   fail(error);
 };
 
-/** "audit.list" -> "Audit log · list" style label for people, not keys. */
-export const permissionLabel = (key: string): string => {
-  const [module, action] = key.split(".");
-  const name = module.replaceAll("_", " ");
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)} · ${action}`;
-};
+/** "deals.list" -> "Leads · See list": plain words, never a raw key. */
+export { permissionName as permissionLabel } from "./permissionNames";

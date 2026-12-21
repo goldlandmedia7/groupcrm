@@ -1,3 +1,4 @@
+import { actionName, moduleName } from "./permissionNames";
 import type { Grant, GrantUpdate, PermissionDefinition } from "./roleGrants";
 import {
   SCOPE_HINTS,
@@ -70,12 +71,10 @@ export function ModulePermissionRow({
   return (
     <div className="border-b px-3 py-2.5 last:border-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium capitalize">
-          {module.replace(/[_-]/g, " ")}
-        </span>
+        <span className="text-sm font-medium">{moduleName(module)}</span>
         {scoped && anyAllowed && (
           <select
-            aria-label={`${module} records visible`}
+            aria-label={`${moduleName(module)} records visible`}
             title={SCOPE_HINTS[scope]}
             className="h-9 rounded-md border bg-background px-2 text-xs"
             value={scope}
@@ -100,10 +99,10 @@ export function ModulePermissionRow({
               type="checkbox"
               className="size-5 shrink-0 accent-primary"
               checked={granted.get(permission.permission_key)?.allowed || false}
-              aria-label={`Allow ${permission.permission_key}`}
+              aria-label={`Allow ${moduleName(module)} · ${actionName(permission.action)}`}
               onChange={(event) => toggle(permission, event.target.checked)}
             />
-            {permission.action}
+            {actionName(permission.action)}
           </label>
         ))}
       </div>

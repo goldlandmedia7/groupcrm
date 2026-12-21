@@ -35,12 +35,17 @@ import { ChangelogPage } from "../misc/ChangelogPage";
 import { GlobalSearchButton } from "../search/GlobalSearchButton";
 import { NotificationBell } from "../work/NotificationBell";
 import { CallButton } from "../calls/CallButton";
+import { useUnreadMessageCount } from "../messenger/useUnreadMessageCount";
+import { useWorkContext } from "../work/useWorkData";
+import { UnreadBadge } from "./UnreadBadge";
 import { MOBILE_NAV_ITEMS, isNavItemActive } from "./mobileNavItems";
 
 const Header = () => {
   const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
   const location = useLocation();
   const translate = useTranslate();
+  const { userId } = useWorkContext();
+  const unreadMessages = useUnreadMessageCount(userId);
 
   let currentPath: string | boolean = "/";
   if (matchPath("/", location.pathname)) {
@@ -206,6 +211,9 @@ const Header = () => {
                       }`}
                     >
                       <span>More</span>
+                      {unreadMessages > 0 && (
+                        <UnreadBadge count={unreadMessages} />
+                      )}
                       <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
@@ -233,6 +241,12 @@ const Header = () => {
                           >
                             <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
                             <span>{item.label}</span>
+                            {item.to === "/messages" && unreadMessages > 0 && (
+                              <UnreadBadge
+                                count={unreadMessages}
+                                className="ms-auto"
+                              />
+                            )}
                           </DropdownMenuItem>
                         );
                       })}

@@ -1,6 +1,25 @@
 import type { AuthorityPortal } from "./types";
 
+/**
+ * Company mailbox. The group's domain moved from Outlook to Zoho Mail; its MX
+ * records point at mx.zoho.com (Zoho's US data centre), so this is the sign-in
+ * address. Sign-in happens on Zoho itself: the CRM never sees the password.
+ */
+export const ZOHO_MAIL_URL = "https://mail.zoho.com/";
+
 export const INITIAL_AUTHORITY_PORTALS: AuthorityPortal[] = [
+  {
+    id: "zoho_mail",
+    name: "Zoho Mail (Company Email)",
+    acronym: "Mail",
+    category: "workspace",
+    url: ZOHO_MAIL_URL,
+    description:
+      "Company email. Opens Zoho Mail in a new tab; sign in with your work email address and Zoho password. Outlook is no longer used for company mail.",
+    operating_companies: ["goldland", "abbadi", "casavera"],
+    submission_guidelines: [],
+    required_documents: [],
+  },
   {
     id: "dm",
     name: "Dubai Municipality Building & Permits Portal",

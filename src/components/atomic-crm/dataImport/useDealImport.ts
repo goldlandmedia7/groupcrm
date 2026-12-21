@@ -13,6 +13,9 @@ import {
 } from "./parseCell";
 import type { ImportRow, ProcessImportBatch } from "./types";
 
+const MISSING_NAME =
+  'The "name" column is empty. Every lead needs a name: use the column headers of the CSV sample.';
+
 /** One CSV row, with the values needed before its deal can be created. */
 type DealRow = {
   row: ImportRow;
@@ -53,10 +56,16 @@ export function useDealImport(): ProcessImportBatch {
 
       const now = new Date().toISOString();
       return createEachRow(
-        rows.map(({ row, companyName, stage }) =>
-          dataProvider.create("deals", {
+        rows.map(({ row, companyName, stage }) => {
+          const name = toText(row.name);
+          // Checked here so the person sees the CSV column to fill, not a
+          // database constraint name.
+          if (!name) {
+            return Promise.reject(new Error(MISSING_NAME));
+          }
+          return dataProvider.create("deals", {
             data: {
-              name: toText(row.name),
+              name,
               company_id: companyName
                 ? companies.get(companyName)?.id
                 : undefined,
@@ -68,12 +77,15 @@ export function useDealImport(): ProcessImportBatch {
               amount: toInteger(row.amount),
               expected_closing_date: toIsoDate(row.expected_closing_date),
               sales_id: identity?.id,
+              // The importer manages the lead until it is reassigned, as when
+              // a lead is created by hand.
+              owner_id: identity?.id,
               index: indexes.get(row) ?? 0,
               created_at: now,
               updated_at: now,
             },
-          }),
-        ),
+          });
+        }),
       );
     },
     [dataProvider, dealCategories, dealStages, getCompanies, identity?.id],

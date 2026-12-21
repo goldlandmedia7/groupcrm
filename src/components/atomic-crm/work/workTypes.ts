@@ -103,6 +103,8 @@ export interface WorkNotification {
     task_id?: number;
     report_id?: number;
     lead_id?: number;
+    /** A lead on the Leads board (stored in the deals table). */
+    deal_id?: number;
     call_id?: number;
     meeting_id?: number;
     request_id?: number;

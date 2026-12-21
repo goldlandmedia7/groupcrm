@@ -1,0 +1,91 @@
+name: Deploy Supabase (migrations + functions)
+
+# develop -> QA automatically when database or function code changes.
+# Production only by hand, from main, through the "production" GitHub
+# Environment (configure required reviewers there).
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/**"
+      - "supabase/config.toml"
+      - "scripts/ci/**"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which Supabase project"
+        type: choice
+        options: [qa, production]
+        default: qa
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Off until the remote migration ledgers are repaired: set the repository
+    # variable SUPABASE_DEPLOY_ENABLED=true (docs/devops/SUPABASE_DEPLOY_PIPELINE.md).
+    if: vars.SUPABASE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.target || 'qa' }}
+    concurrency:
+      group: supabase-deploy-${{ inputs.target || 'qa' }}
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ inputs.target || 'qa' }}
+      SUPABASE_ACCESS_TOKEN: ${{ (inputs.target == 'production') && secrets.PROD_SUPABASE_ACCESS_TOKEN || secrets.QA_SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ (inputs.target == 'production') && secrets.PROD_SUPABASE_DB_PASSWORD || secrets.QA_SUPABASE_DB_PASSWORD }}
+      PROJECT_ID: ${{ (inputs.target == 'production') && secrets.PROD_SUPABASE_PROJECT_ID || secrets.QA_SUPABASE_PROJECT_ID }}
+      MAX_PENDING: ${{ vars.MAX_PENDING_MIGRATIONS || '5' }}
+    steps:
+      - name: Production deploys only from main
+        if: env.TARGET == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production deploys must run from main (got ${GITHUB_REF})."
+          exit 1
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+
+      - name: Check configuration
+        run: |
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} is not set for the ${TARGET} environment."
+              exit 1
+            fi
+          done
+
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Plan migrations (dry run, refuses a stale ledger)
+        run: |
+          set -o pipefail
+          supabase db push --linked --dry-run --password "$SUPABASE_DB_PASSWORD" 2>&1 | tee dry-run.txt
+          node scripts/ci/deployPlan.ts migrations dry-run.txt "$MAX_PENDING"
+
+      - name: Apply migrations
+        run: supabase db push --linked --yes --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Plan function deploys (only functions already live here)
+        run: |
+          supabase functions list --project-ref "$PROJECT_ID" -o json > live-functions.json
+          node scripts/ci/deployPlan.ts functions live-functions.json > deploy-list.txt
+          echo "Will deploy:"; cat deploy-list.txt
+
+      - name: Deploy functions
+        run: |
+          while read -r fn; do
+            [ -n "$fn" ] || continue
+            echo "::group::$fn"
+            supabase functions deploy "$fn" --project-ref "$PROJECT_ID" --use-api
+            echo "::endgroup::"
+          done < deploy-list.txt

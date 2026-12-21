@@ -10,11 +10,27 @@ export type ImportCell = string | number | boolean | null;
 /** One parsed CSV row, keyed by column header. */
 export type ImportRow = Record<string, ImportCell>;
 
+/** A row of a batch that was not imported, and why. */
+export type ImportRowFailure = {
+  /** Position of the row inside its batch, from 0 */
+  index: number;
+  /** Plain-language reason, shown to the person importing */
+  message: string;
+};
+
+/** What happened to one batch: how many rows landed, and why the rest did not. */
+export type ImportBatchResult = {
+  created: number;
+  failures: ImportRowFailure[];
+};
+
 /**
  * Creates the records of one batch of parsed CSV rows, and returns how many of
- * them were created: the rows the database refused are the batch's errors.
+ * them were created and why the database refused the others.
  */
-export type ProcessImportBatch = (batch: ImportRow[]) => Promise<number>;
+export type ProcessImportBatch = (
+  batch: ImportRow[],
+) => Promise<ImportBatchResult>;
 
 /** A resource the import dialog can import a CSV file into. */
 export type ImportableResource = {

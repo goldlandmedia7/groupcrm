@@ -1,8 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
+import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const edge = vi.hoisted(() => ({ invoke: vi.fn() }));
+const lifecycle = vi.hoisted(() => ({
+  listAccessRequests: vi.fn(),
+  subscribeToAccessRequests: vi.fn(() => () => undefined),
+  expireMemberships: vi.fn(() => Promise.resolve(0)),
+}));
+
+vi.mock("./lifecycleApi", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...lifecycle,
+}));
 
 vi.mock("../providers/supabase/invokeEdgeFunction", () => ({
   invokeEdgeFunction: (_name: string, body: { action: string }) =>
@@ -10,6 +22,15 @@ vi.mock("../providers/supabase/invokeEdgeFunction", () => ({
 }));
 
 import { UserAccessPage } from "./UserAccessPage";
+
+const renderPage = (url = "/users-access") =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[url]}>
+        <UserAccessPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
 
 const ROLE = {
   id: 4,
@@ -86,12 +107,73 @@ function mockServer(
 describe("UserAccessPage", () => {
   beforeEach(() => {
     edge.invoke.mockReset();
+    lifecycle.listAccessRequests.mockReset();
+    lifecycle.listAccessRequests.mockResolvedValue([]);
+  });
+
+  it("opens Requests from a notification link and shows how many are waiting", async () => {
+    mockServer();
+    lifecycle.listAccessRequests.mockResolvedValue([
+      {
+        id: 46,
+        tenant_id: 1,
+        requester_user_id: "00000000-0000-4000-8000-000000000002",
+        permission_key: "projects.create",
+        reason: "I now run the Marina site",
+        requested_until: null,
+        status: "pending",
+        decided_by: null,
+        decided_at: null,
+        decision_note: null,
+        granted_until: null,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    const screen = await renderPage("/users-access?tab=requests");
+
+    await expect
+      .element(screen.getByText("I now run the Marina site"))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Requests 1 waiting" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Approve" }))
+      .toBeVisible();
+  });
+
+  it("shows no waiting count when the only pending request is the admin's own", async () => {
+    mockServer();
+    lifecycle.listAccessRequests.mockResolvedValue([
+      {
+        id: 47,
+        tenant_id: 1,
+        requester_user_id: "00000000-0000-4000-8000-000000000001",
+        permission_key: "projects.create",
+        reason: "Needed for the audit",
+        requested_until: null,
+        status: "pending",
+        decided_by: null,
+        decided_at: null,
+        decision_note: null,
+        granted_until: null,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    const screen = await renderPage("/users-access?tab=requests");
+
+    await expect
+      .element(screen.getByText("No requests are waiting."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Requests", exact: true }))
+      .toBeVisible();
   });
 
   it("asks before suspending someone and suspends only after the admin confirms", async () => {
     const setStatus = vi.fn(() => Promise.resolve({ ok: true }));
     mockServer({ set_user_status: setStatus });
-    const screen = await render(<UserAccessPage />);
+    const screen = await renderPage();
 
     await screen.getByRole("button", { name: "Suspend" }).click();
     await expect
@@ -108,7 +190,7 @@ describe("UserAccessPage", () => {
   it("fits a 375px phone screen with tappable user actions", async () => {
     await page.viewport(375, 812);
     mockServer();
-    const screen = await render(<UserAccessPage />);
+    const screen = await renderPage();
 
     await expect
       .element(screen.getByText("Mariam Haddad-Al-Mansouri"))
@@ -131,7 +213,7 @@ describe("UserAccessPage", () => {
           ),
         ),
     });
-    const screen = await render(<UserAccessPage />);
+    const screen = await renderPage();
 
     await expect
       .element(screen.getByRole("alert"))
@@ -143,7 +225,7 @@ describe("UserAccessPage", () => {
   it("edits role permissions in a dialog that Escape closes", async () => {
     await page.viewport(375, 812);
     mockServer();
-    const screen = await render(<UserAccessPage />);
+    const screen = await renderPage();
 
     await screen.getByRole("button", { name: "Roles & permissions" }).click();
     await screen.getByRole("button", { name: "Edit permissions" }).click();
@@ -151,10 +233,12 @@ describe("UserAccessPage", () => {
     const dialog = screen.getByRole("dialog");
     await expect.element(dialog).toBeVisible();
     await expect
-      .element(dialog.getByRole("checkbox", { name: "Allow projects.list" }))
+      .element(
+        dialog.getByRole("checkbox", { name: "Allow Projects · See list" }),
+      )
       .toBeChecked();
     await expect
-      .element(dialog.getByRole("checkbox", { name: "Allow projects.create" }))
+      .element(dialog.getByRole("checkbox", { name: "Allow Projects · Add" }))
       .not.toBeChecked();
 
     await userEvent.keyboard("{Escape}");
@@ -162,13 +246,13 @@ describe("UserAccessPage", () => {
   });
   it("saves an Own + team record scope chosen for a module", async () => {
     mockServer({ save_role: () => Promise.resolve({ ok: true }) });
-    const screen = await render(<UserAccessPage />);
+    const screen = await renderPage();
 
     await screen.getByRole("button", { name: "Roles & permissions" }).click();
     await screen.getByRole("button", { name: "Edit permissions" }).click();
     const dialog = screen.getByRole("dialog");
     const scope = dialog.getByRole("combobox", {
-      name: "projects records visible",
+      name: "Projects records visible",
     });
     await expect.element(scope).toHaveValue("tenant");
 
@@ -269,7 +353,7 @@ describe("UserAccessPage", () => {
 
     it("lets a Company Admin add staff but not grant an admin role", async () => {
       companyAdminServer();
-      const screen = await render(<UserAccessPage />);
+      const screen = await renderPage();
 
       await screen.getByRole("button", { name: "Add user" }).click();
       const dialog = screen.getByRole("dialog");
@@ -296,7 +380,7 @@ describe("UserAccessPage", () => {
 
     it("does not let a Company Admin change another admin", async () => {
       companyAdminServer();
-      const screen = await render(<UserAccessPage />);
+      const screen = await renderPage();
 
       await expect.element(screen.getByText("Huda Admin")).toBeVisible();
       const manageButtons = screen
@@ -336,7 +420,7 @@ describe("UserAccessPage", () => {
             ],
           }),
       });
-      const screen = await render(<UserAccessPage />);
+      const screen = await renderPage();
 
       await screen.getByRole("button", { name: "View access" }).first().click();
       const dialog = screen.getByRole("dialog", { name: "Access: Omar Saeed" });
@@ -344,7 +428,7 @@ describe("UserAccessPage", () => {
       await expect
         .element(dialog.getByText("Goldland Contracting LLC · Sales"))
         .toBeVisible();
-      await expect.element(dialog.getByText("Deals")).toBeVisible();
+      await expect.element(dialog.getByText("Leads")).toBeVisible();
       await expect
         .element(dialog.getByText(/Covering for a colleague/))
         .toBeVisible();
@@ -355,7 +439,7 @@ describe("UserAccessPage", () => {
         setup_link: () =>
           Promise.resolve({ link: "https://example.invalid/verify?token=abc" }),
       });
-      const screen = await render(<UserAccessPage />);
+      const screen = await renderPage();
 
       await expect.element(screen.getByText("Never signed in")).toBeVisible();
       await screen.getByRole("button", { name: "Setup link" }).click();

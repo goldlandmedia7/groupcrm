@@ -16,8 +16,22 @@ vi.mock("./workApi", async (importOriginal) => ({
 vi.mock("../meetings/livekitService", () => ({
   isSupabaseBackendAvailable: () => true,
 }));
+// Captures the live subscription so a test can play a change or a reconnect.
+const live = vi.hoisted(() => ({
+  onChange: undefined as undefined | ((change: unknown) => void),
+  onStatus: undefined as undefined | ((status: string) => void),
+}));
 vi.mock("../providers/supabase/supabase", () => {
-  const channel = { on: () => channel, subscribe: () => channel };
+  const channel = {
+    on: (_type: string, _filter: unknown, handler: (c: unknown) => void) => {
+      live.onChange = handler;
+      return channel;
+    },
+    subscribe: (callback?: (status: string) => void) => {
+      live.onStatus = callback;
+      return channel;
+    },
+  };
   return {
     getSupabaseClient: () => ({
       channel: () => channel,
@@ -124,8 +138,9 @@ describe("NotificationBell", () => {
       "access_request",
       "Sara requested access",
       { request_id: 46 },
-      "/users-access",
+      "/users-access?tab=requests",
     ],
+    ["lead_assigned", "Lead assigned to you", { deal_id: 9 }, "/deals/9/show"],
   ])(
     "opens the right screen for a %s alert",
     async (type, title, payload, path) => {
@@ -141,7 +156,15 @@ describe("NotificationBell", () => {
           created_at: new Date().toISOString(),
         },
       ]);
-      const CurrentPath = () => <p>Path: {useLocation().pathname}</p>;
+      const CurrentPath = () => {
+        const location = useLocation();
+        return (
+          <p>
+            Path: {location.pathname}
+            {location.search}
+          </p>
+        );
+      };
       const screen = await render(
         <MemoryRouter>
           <CoreAdminContext authProvider={authProvider} store={memoryStore()}>
@@ -159,4 +182,107 @@ describe("NotificationBell", () => {
       await expect.element(screen.getByText(`Path: ${path}`)).toBeVisible();
     },
   );
+
+  it("sends staff told of a decision to their own requests, not the admin page", async () => {
+    api.listWorkNotifications.mockResolvedValue([
+      {
+        id: 5,
+        user_id: ME,
+        notification_type: "access_request",
+        title: "Your access request was approved",
+        body: "projects.create",
+        payload: { request_id: 46 },
+        read_at: null,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    const staffAuth: AuthProvider = {
+      ...authProvider,
+      canAccess: async ({ resource }) => resource !== "users",
+    };
+    const CurrentPath = () => <p>Path: {useLocation().pathname}</p>;
+    const screen = await render(
+      <MemoryRouter>
+        <CoreAdminContext authProvider={staffAuth} store={memoryStore()}>
+          <NotificationBell />
+          <CurrentPath />
+        </CoreAdminContext>
+      </MemoryRouter>,
+    );
+
+    await screen
+      .getByRole("button", { name: "Notifications, 1 unread" })
+      .click();
+    await screen.getByText("Your access request was approved").click();
+
+    await expect
+      .element(screen.getByText("Path: /request-access"))
+      .toBeVisible();
+  });
+
+  it("clears an alert that was marked read on another device", async () => {
+    const screen = await render(
+      <MemoryRouter>
+        <CoreAdminContext authProvider={authProvider} store={memoryStore()}>
+          <NotificationBell />
+        </CoreAdminContext>
+      </MemoryRouter>,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "Notifications, 1 unread" }))
+      .toBeVisible();
+
+    api.listWorkNotifications.mockResolvedValue([
+      {
+        id: 1,
+        user_id: ME,
+        notification_type: "task_assigned",
+        title: "New task: Upload site photos",
+        body: "Assigned by Omar Khalid",
+        payload: { task_id: 2 },
+        read_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    live.onChange?.({
+      eventType: "UPDATE",
+      new: { notification_type: "task_assigned" },
+    });
+
+    await expect
+      .element(screen.getByRole("button", { name: "Notifications" }))
+      .toBeVisible();
+  });
+
+  it("catches up on alerts sent while the connection was down", async () => {
+    api.listWorkNotifications.mockResolvedValue([]);
+    const screen = await render(
+      <MemoryRouter>
+        <CoreAdminContext authProvider={authProvider} store={memoryStore()}>
+          <NotificationBell />
+        </CoreAdminContext>
+      </MemoryRouter>,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "Notifications" }))
+      .toBeVisible();
+
+    api.listWorkNotifications.mockResolvedValue([
+      {
+        id: 3,
+        user_id: ME,
+        notification_type: "lead_won",
+        title: "Lead won",
+        body: "Villa 12 MEP upgrade",
+        payload: { deal_id: 9 },
+        read_at: null,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    live.onStatus?.("SUBSCRIBED");
+
+    await expect
+      .element(screen.getByRole("button", { name: "Notifications, 1 unread" }))
+      .toBeVisible();
+  });
 });

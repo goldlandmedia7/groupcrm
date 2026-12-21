@@ -1,5 +1,7 @@
 # Secrets & GitHub Environments Configuration Guide
 
+> Live mapping (checked 2026-12-21 from the deployed bundles): `connect.goldlandcontracting.ae` uses Supabase `wzeepawnofhelprgptnk`; `qaconnect.goldlandcontracting.ae` (Vercel project `groupcrm-easi`) uses `nkwewheqnlvaacqhazmo`. Both sites are hosted on Vercel. Supabase deploys: see `SUPABASE_DEPLOY_PIPELINE.md`.
+
 Configure two **GitHub Environments** under **Repository Settings → Environments**:
 1. `qa` — No required reviewers (auto-deploys from `develop`), Deployment branches: `develop` only.
 2. `production` — **Required reviewers enabled** (add authorized release approvers), Deployment branches: `main` only.
@@ -27,7 +29,7 @@ connectivity issue and cannot be repaired by form validation.
 |---|---|
 | `QA_SUPABASE_URL` | `https://<qa-project-ref>.supabase.co` |
 | `QA_SB_PUBLISHABLE_KEY` | QA Supabase publishable (`sb_publishable_...`) key |
-| `QA_APP_URL` | `https://qa-groupcrm.goldlandcontracting.ae` (used for post-deploy health checks) |
+| `QA_APP_URL` | `https://qaconnect.goldlandcontracting.ae` (used for post-deploy health checks) |
 | `QA_CNAME` | `qa-groupcrm.goldlandcontracting.ae` (written to `dist/CNAME`) |
 | `QA_DEPLOY_REPOSITORY` | `Asjad-Zaki/groupcrm-qa` (dedicated QA Pages repo so custom domain doesn't conflict with Prod) |
 | `QA_DEPLOY_BRANCH` | `qa-pages` (default) |
@@ -55,9 +57,9 @@ connectivity issue and cannot be repaired by form validation.
 ### Environment Variables (`vars`)
 | Name | Example / Description |
 |---|---|
-| `PROD_SUPABASE_URL` | `https://cdqenmdmpgzdiljzvcse.supabase.co` |
+| `PROD_SUPABASE_URL` | `https://wzeepawnofhelprgptnk.supabase.co` |
 | `PROD_SB_PUBLISHABLE_KEY` | Production Supabase publishable key |
-| `PROD_APP_URL` | `https://groupcrm.goldlandcontracting.ae` |
+| `PROD_APP_URL` | `https://connect.goldlandcontracting.ae` |
 | `PROD_CNAME` | `groupcrm.goldlandcontracting.ae` (written to `dist/CNAME`) |
 | `PROD_DEPLOY_REPOSITORY` | `Asjad-Zaki/groupcrm` (or dedicated Prod pages repo) |
 | `PROD_DEPLOY_BRANCH` | `gh-pages` (default) |
@@ -69,7 +71,7 @@ connectivity issue and cannot be repaired by form validation.
 |---|---|
 | `PROD_SUPABASE_ACCESS_TOKEN` | Production Supabase CLI access token |
 | `PROD_SUPABASE_DB_PASSWORD` | Production Postgres database password |
-| `PROD_SUPABASE_PROJECT_ID` | `cdqenmdmpgzdiljzvcse` |
+| `PROD_SUPABASE_PROJECT_ID` | `wzeepawnofhelprgptnk` |
 | `PROD_LIVEKIT_URL` | `wss://crm-fm742mor.livekit.cloud` |
 | `PROD_LIVEKIT_API_KEY` | Production LiveKit API key (Edge Functions only) |
 | `PROD_LIVEKIT_API_SECRET` | Production LiveKit API secret (Edge Functions only) |

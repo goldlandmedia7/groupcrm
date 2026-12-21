@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
+import { useCanAccess } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,20 +27,27 @@ const timeAgo = (iso: string): string => {
   return new Date(iso).toLocaleDateString();
 };
 
-const targetOf = (item: WorkNotification): string =>
+// An access-request alert reaches two people: the administrator who decides it
+// (sent to the Requests tab) and the requester told of the decision (sent to
+// their own requests, since Users & access is closed to them).
+const targetOf = (item: WorkNotification, canManageUsers: boolean): string =>
   item.payload?.meeting_id
     ? `/meetings/${item.payload.meeting_id}/show`
     : item.payload?.request_id
-      ? "/users-access"
+      ? canManageUsers
+        ? "/users-access?tab=requests"
+        : "/request-access"
       : item.payload?.call_id
         ? "/messages"
-        : item.payload?.lead_id
-          ? `/leads/${item.payload.lead_id}/show`
-          : item.payload?.task_id
-            ? `/my-day?task=${item.payload.task_id}`
-            : item.payload?.report_id
-              ? "/my-day?tab=reports"
-              : "/my-day";
+        : item.payload?.deal_id
+          ? `/deals/${item.payload.deal_id}/show`
+          : item.payload?.lead_id
+            ? `/leads/${item.payload.lead_id}/show`
+            : item.payload?.task_id
+              ? `/my-day?task=${item.payload.task_id}`
+              : item.payload?.report_id
+                ? "/my-day?tab=reports"
+                : "/my-day";
 
 /** Task and report alerts for the signed-in person, updated live. */
 export function NotificationBell() {
@@ -51,6 +59,10 @@ export function NotificationBell() {
 function LiveNotificationBell({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { canAccess: canManageUsers = false } = useCanAccess({
+    resource: "users",
+    action: "manage",
+  });
   const queryKey = ["work-notifications", userId];
   const { data: items = [] } = useQuery({
     queryKey,
@@ -68,13 +80,15 @@ function LiveNotificationBell({ userId }: { userId: string }) {
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          // Every change, not only new alerts: marking one read in another
+          // tab or on the phone must clear it here too.
+          event: "*",
           schema: "public",
           table: "user_notifications",
           filter: `user_id=eq.${userId}`,
         },
         (change) => {
-          const row = change.new as Partial<WorkNotification>;
+          const row = (change.new ?? {}) as Partial<WorkNotification>;
           if (
             row.notification_type === "message" ||
             row.notification_type === "conversation_added"
@@ -83,6 +97,7 @@ function LiveNotificationBell({ userId }: { userId: string }) {
           }
           void queryClient.invalidateQueries({ queryKey: keyRef.current });
           if (
+            change.eventType === "INSERT" &&
             document.visibilityState === "hidden" &&
             "Notification" in window &&
             Notification.permission === "granted" &&
@@ -92,7 +107,13 @@ function LiveNotificationBell({ userId }: { userId: string }) {
           }
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        // Alerts sent while the connection was down are not replayed:
+        // reload the list each time the channel (re)connects.
+        if (status === "SUBSCRIBED") {
+          void queryClient.invalidateQueries({ queryKey: keyRef.current });
+        }
+      });
     return () => {
       void supabase.removeChannel(channel);
     };
@@ -108,7 +129,7 @@ function LiveNotificationBell({ userId }: { userId: string }) {
       await markNotificationsRead([item.id]);
       void queryClient.invalidateQueries({ queryKey });
     }
-    navigate(targetOf(item));
+    navigate(targetOf(item, canManageUsers));
   };
 
   return (

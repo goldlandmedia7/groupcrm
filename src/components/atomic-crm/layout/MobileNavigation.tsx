@@ -23,12 +23,17 @@ import { useState } from "react";
 import { NoteCreateSheet } from "../notes/NoteCreateSheet";
 import { TaskCreateSheet } from "../tasks/TaskCreateSheet";
 import { MobileMoreSheet } from "./MobileMoreSheet";
+import { useUnreadMessageCount } from "../messenger/useUnreadMessageCount";
+import { useWorkContext } from "../work/useWorkData";
+import { UnreadBadge } from "./UnreadBadge";
 import { isNavItemActive } from "./mobileNavItems";
 
 export const MobileNavigation = () => {
   const { pathname } = useLocation();
   const translate = useTranslate();
   const [moreOpen, setMoreOpen] = useState(false);
+  const { userId } = useWorkContext();
+  const unreadMessages = useUnreadMessageCount(userId);
   const isActive = (to: string) => isNavItemActive(to, pathname);
   // "More" is highlighted when the current page is not one of the tabs.
   const isMoreActive =
@@ -69,6 +74,7 @@ export const MobileNavigation = () => {
           Icon={MessageSquare}
           label="Messages"
           isActive={isActive("/messages")}
+          badge={unreadMessages}
         />
         <button
           type="button"
@@ -95,11 +101,13 @@ const NavigationButton = ({
   Icon,
   label,
   isActive,
+  badge = 0,
 }: {
   href: string;
   Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   label: string;
   isActive: boolean;
+  badge?: number;
 }) => (
   <Link
     to={href}
@@ -109,7 +117,12 @@ const NavigationButton = ({
       isActive ? null : "text-muted-foreground",
     )}
   >
-    <Icon className="size-6" />
+    <span className="relative">
+      <Icon className="size-6" />
+      {badge > 0 && (
+        <UnreadBadge count={badge} className="absolute -end-2.5 -top-1.5" />
+      )}
+    </span>
     <span className="text-[0.6rem] font-medium">{label}</span>
   </Link>
 );
