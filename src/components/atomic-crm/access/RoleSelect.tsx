@@ -1,8 +1,14 @@
+import { ShieldAlert } from "lucide-react";
 import { Label } from "@/components/ui/label";
 
 import type { AccessRole } from "./accessApi";
 import { RoleAccessSummary } from "./RoleAccessSummary";
-import { ADMIN_ROLE_HINT, canGrantRole, ROLE_GUIDE } from "./roleSummary";
+import {
+  ADMIN_ROLE_HINT,
+  canGrantRole,
+  grantsAdminPowers,
+  ROLE_GUIDE,
+} from "./roleSummary";
 
 /**
  * Role picker that says who each role is for and what it can do. Roles the
@@ -52,7 +58,22 @@ export function RoleSelect({
           </p>
         )}
       </div>
-      {selected && <RoleAccessSummary grants={selected.permissions} />}
+      {selected && grantsAdminPowers(selected.permissions) && (
+        <p className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+          <ShieldAlert className="size-3.5 shrink-0" />
+          This is an administrator role: they can manage users and access.
+        </p>
+      )}
+      {selected && (
+        <details className="rounded-md border">
+          <summary className="cursor-pointer p-3 text-sm font-medium">
+            See what they can do
+          </summary>
+          <div className="px-3 pb-3">
+            <RoleAccessSummary grants={selected.permissions} />
+          </div>
+        </details>
+      )}
     </div>
   );
 }

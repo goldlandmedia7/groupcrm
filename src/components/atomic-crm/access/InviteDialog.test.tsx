@@ -38,10 +38,10 @@ const renderDialog = async () => {
       onSaved={onSaved}
     />,
   );
-  await page.getByLabelText("first name *").fill("Sara");
-  await page.getByLabelText("last name *").fill("Ali");
+  await page.getByLabelText("First name *").fill("Sara");
+  await page.getByLabelText("Last name *").fill("Ali");
   await page
-    .getByLabelText("email *", { exact: true })
+    .getByLabelText("Work email *", { exact: true })
     .fill("Sara.Ali@Example.com");
   return onSaved;
 };
