@@ -16,7 +16,8 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   ArrowLeft,
@@ -28,9 +29,15 @@ import {
   Shield,
   CheckCircle2,
   User,
+  CalendarPlus,
 } from "lucide-react";
 import { getAuthUserId } from "../providers/commons/canAccess";
 import type { Meeting } from "../types";
+import {
+  downloadMeetingIcs,
+  googleCalendarUrl,
+  outlookCalendarUrl,
+} from "./meetingCalendar";
 import { InviteMembersDialog } from "./InviteMembersDialog";
 import { MeetingJoinAction } from "./MeetingJoinAction";
 import { MeetingOutcomesCard } from "./MeetingOutcomesCard";
@@ -403,6 +410,53 @@ export const MeetingDetail = () => {
               </Button>
             </CardContent>
           </Card>
+
+          {(meeting.status === "scheduled" || meeting.status === "live") && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <CalendarPlus className="h-4 w-4 text-primary" />
+                  Add to calendar
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2 text-xs">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="justify-start text-xs"
+                  onClick={() => downloadMeetingIcs(meeting, guestUrl)}
+                >
+                  Outlook or Apple Calendar (download)
+                </Button>
+                <a
+                  href={googleCalendarUrl(meeting, guestUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "justify-start text-xs",
+                  )}
+                >
+                  Google Calendar
+                </a>
+                <a
+                  href={outlookCalendarUrl(meeting, guestUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "justify-start text-xs",
+                  )}
+                >
+                  Outlook on the web
+                </a>
+                <p className="text-[11px] text-muted-foreground">
+                  The calendar entry includes the join link and passcode, so you
+                  can forward it to clients.
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 
