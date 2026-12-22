@@ -189,3 +189,19 @@ Each entry names the decision, why, and how to reverse it.
 4. The previous conversion was broken on QA: it wrote `deal_id` and `company_id` to projects (columns that did not exist) and set the stage to lowercase "won", which is not one of the lead stages.
 5. The advance is kept on the project, not as an invoice payment: leads usually have no invoice in the CRM when the advance arrives. If the advance is later invoiced, record it on that invoice as usual.
 6. Project creation is audited with the lead and the advance; later changes to the advance are audited as project updates. Database checks: `supabase/tests/lead_to_project_conversion.sql` (17 checks, rolled back).
+
+## Portals page layout (feat/portals-ui-refresh)
+
+- The page follows the Projects list pattern: title and subtitle, actions on the
+  right, search and company filter, category chips, card grid. The counter cards
+  ("100% Verified", "24/7 Smart") and the large notice were removed: they showed
+  no real data. The credential rule stays as one line under the filters.
+- Chip counts follow the company filter, so a count always matches what the chip shows.
+- Portals added by the team stay in this browser's storage (as before). Saved
+  entries are re-checked on load: an entry without a name or an http(s) link is skipped.
+- A team-added portal no longer gets an invented checklist or invented office hours;
+  it shows only what the person entered.
+- Hotlines accept short toll-free numbers (800 900, 993); the general phone rule
+  needs 7 digits and rejected the form's own example before.
+- Phone sizes: buttons and inputs are 40 px tall below the `sm` breakpoint, inputs use
+  16 px text so iOS does not zoom, and the hotline is a tap-to-call link.
