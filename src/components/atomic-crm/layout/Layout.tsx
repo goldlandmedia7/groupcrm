@@ -11,6 +11,7 @@ import { AccessSync } from "../root/AccessSync";
 import { MfaGate } from "../mfa/MfaGate";
 import { PasswordChangeGate } from "../password/PasswordChangeGate";
 import Header from "./Header";
+import { OfflineBanner } from "./OfflineBanner";
 import { AppSidebar } from "./AppSidebar";
 import { useSidebarPreference } from "./useSidebarPreference";
 import { GlobalShortcutsHandler } from "./GlobalShortcutsHandler";
@@ -35,6 +36,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
             <AppSidebar />
             <div className="min-h-svh flex min-w-0 flex-1 flex-col overflow-x-hidden">
               <Header />
+              <OfflineBanner />
               <main
                 className="w-full flex-1 max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-4 overflow-x-hidden"
                 id="main-content"
