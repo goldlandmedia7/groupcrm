@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { availableActions, type ActionSpec } from "./taskActions";
 import { formatDue, isOverdue } from "./taskGroups";
+import { TaskRecordLink } from "./TaskRecordLink";
 import { useChecklistProgress } from "./useWorkData";
 import {
   PRIORITY_LABELS,
@@ -26,6 +27,8 @@ interface TaskCardProps {
   people: Map<string, WorkPerson>;
   /** Show who the task is assigned to (team views). */
   showAssignee?: boolean;
+  /** Show the project or lead the task belongs to (off inside that record). */
+  showRecord?: boolean;
   onOpen: (task: WorkTask) => void;
   onAction: (task: WorkTask, spec: ActionSpec) => void;
 }
@@ -35,6 +38,7 @@ export function TaskCard({
   viewerId,
   people,
   showAssignee = false,
+  showRecord = true,
   onOpen,
   onAction,
 }: TaskCardProps) {
@@ -92,6 +96,7 @@ export function TaskCard({
             )}
             {formatDue(task.due_date)}
           </span>
+          {showRecord && <TaskRecordLink task={task} asText />}
           {task.priority !== "normal" && (
             <span className={PRIORITY_STYLES[task.priority]}>
               {PRIORITY_LABELS[task.priority]}
