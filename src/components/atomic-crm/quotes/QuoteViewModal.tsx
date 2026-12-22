@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import type { Quotation } from "../types";
 import { PrintableDocument } from "../documents/PrintableDocument";
+import { RecordHistoryToggle } from "../history/RecordHistory";
 import { formatAED, printDocument } from "../documents/printing";
 import { letterheadFor } from "../documents/letterheads";
 import { QuoteActionsMenu } from "./QuoteActionsMenu";
@@ -134,6 +135,11 @@ export const QuoteViewModal = ({
             leadNames={leadNames}
           />
         </PrintableDocument>
+        <RecordHistoryToggle
+          kind="quotation"
+          recordId={Number(quote.id)}
+          className="border-t pt-4 print:hidden"
+        />
       </div>
     </div>
   );
