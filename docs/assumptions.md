@@ -180,3 +180,11 @@ Each entry names the decision, why, and how to reverse it.
 2. Automatic ends are audited as `meeting.auto_ended`. The audit log requires an actor: the sweep records the signed-in caller, the webhook records the meeting's host with `automatic: true`. Meetings without a host are ended but not audited (logged server-side instead).
 3. Reminders are in-app notifications 15 minutes before a scheduled meeting, for the host and colleagues whose invitation is `invited` or `admitted`, once per person per meeting (`meeting_reminders_sent`). Disabled, suspended or deleted accounts get none. Email reminders are not sent yet: no email provider is configured on QA.
 4. Reminder times are shown in the meeting's time zone; an unknown zone name falls back to Asia/Dubai rather than failing the job.
+
+## Left sidebar navigation (feat/left-sidebar)
+
+1. From 768 px up, modules are in a left sidebar instead of the top tabs and the tablet menu. It is grouped by area (Workspace, Sales, Delivery, Communication, Insights) and lists the same modules as the phone menu, from one list (`MOBILE_NAV_ITEMS`), so the two cannot drift. Phones keep the bottom bar and More sheet unchanged.
+2. The sidebar expands (icons and names) or collapses to an icon rail with names as tooltips, using the button at its top, the `[` key, Ctrl/Cmd+B, or the thin rail on its edge. The shortcuts do nothing while typing in a field. The choice is remembered per browser; until then it is expanded from 1280 px wide and collapsed below.
+3. The top bar now shows the current page title and the everyday actions (time tracker, search, calls, notifications, theme, refresh, company switcher, account menu).
+4. Tasks has no desktop page (tasks are managed in My Day), so it is not in the sidebar, as before in the top tabs.
+5. Like the old tabs, the sidebar does not hide modules a person cannot open; the page itself refuses access. Hiding them, unread counters and reordering or pinning favourites are possible follow-ups.
