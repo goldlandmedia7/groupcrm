@@ -198,3 +198,10 @@ Each entry names the decision, why, and how to reverse it.
 4. Safe delete: a project with linked invoices or quotations cannot be deleted, so money records never lose their project. The app offers "Mark as cancelled" instead. Deleting removes the project's team list and unlinks (keeps) its tasks, chats, meetings and messages.
 5. Edits to key fields (with before and after values) and every delete are written to the audit log as `project.updated` / `project.deleted`. Daily log, milestone and document edits are not audited here.
 6. "Assigned Engineer" showed fixed sample names chosen by ID number; it now shows the real project lead from the team list, or "Not assigned".
+
+## Project edit fixes and the Cancelled chip (fix/project-edit-budget)
+
+1. Most projects on QA came from the sheet import with no handover date and a budget of 0 (134 of 136). The edit form required a handover date, so none of them could be saved, budget included. Start and handover dates are now optional when editing; a cleared date is saved as empty instead of silently keeping the old one.
+2. The budget (contract value) field accepts "1,500,000" or "1 500 000"; anything else that is not an amount with at most 2 decimals is refused with a message. Before, the number field turned text with commas into an empty value, which was saved as 0. The field shows the amount as "AED 1,500,000" while typing. The same rule applies on New Project.
+3. A budget of 0 opens as an empty field (0 is what an import without a budget holds).
+4. Cancelled is a status, not a workflow stage. The Projects list shows it as a ninth chip, "9. Cancelled", after the eight stages; cancelled projects are left out of the stage counts and stage filters and are listed after the live projects. No database change.

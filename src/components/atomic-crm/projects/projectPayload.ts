@@ -89,8 +89,8 @@ export function projectEditPatch(
   const next: ProjectEditPatch = {
     name: values.name.trim(),
     contract_value: values.contractValue,
-    start_date: values.startDate || project.start_date,
-    target_completion_date: values.targetDate,
+    start_date: values.startDate || null,
+    target_completion_date: values.targetDate || null,
     status: values.status,
     engineer_id: values.leadId,
     site_location: values.siteLocation.trim(),

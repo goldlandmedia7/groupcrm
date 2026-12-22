@@ -6,10 +6,21 @@ import { ModalShell } from "../misc/ModalShell";
 import { FormField, SaveError } from "../misc/validation/FormField";
 import { controlClass } from "../misc/validation/formErrors";
 import { useValidatedForm } from "../misc/validation/useValidatedForm";
-import { PROJECT_STATUSES, projectEditSchema } from "./projectFormSchema";
+import {
+  contractValueField,
+  PROJECT_STATUSES,
+  projectEditSchema,
+} from "./projectFormSchema";
 import { projectEditPatch } from "./projectPayload";
 
 const FORM_ID = "project-edit";
+
+/** "1500000" -> "AED 1,500,000" under the field, so a missing zero is visible. */
+const budgetHint = (raw: string): string | undefined => {
+  const parsed = contractValueField.safeParse(raw);
+  if (!parsed.success || raw.trim() === "") return undefined;
+  return `AED ${parsed.data.toLocaleString("en-AE", { maximumFractionDigits: 2 })}`;
+};
 
 interface EditProjectModalProps {
   project: Project;
@@ -32,7 +43,8 @@ export function EditProjectModal({
   });
   const form = useValidatedForm(FORM_ID, projectEditSchema, {
     name: project.name ?? "",
-    contractValue: String(project.contract_value ?? ""),
+    // 0 is what an imported project without a budget holds: start empty.
+    contractValue: project.contract_value ? String(project.contract_value) : "",
     startDate: project.start_date ?? "",
     targetDate: project.target_completion_date ?? "",
     status: project.status,
@@ -84,12 +96,13 @@ export function EditProjectModal({
             form={form}
             name="contractValue"
             label="Contract value / budget (AED)"
+            hint={budgetHint(String(form.values.contractValue ?? ""))}
           >
             <input
-              type="number"
-              min="0"
-              step="any"
+              type="text"
               inputMode="decimal"
+              autoComplete="off"
+              placeholder="e.g. 1,500,000"
               {...bind("contractValue")}
               className={controlClass(errors, "contractValue")}
             />
@@ -116,12 +129,7 @@ export function EditProjectModal({
               className={controlClass(errors, "startDate")}
             />
           </FormField>
-          <FormField
-            form={form}
-            name="targetDate"
-            required
-            label="Target handover"
-          >
+          <FormField form={form} name="targetDate" label="Target handover">
             <input
               type="date"
               {...bind("targetDate")}

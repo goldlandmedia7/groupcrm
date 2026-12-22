@@ -1,5 +1,25 @@
 import { z } from "zod";
+import { MAX_AMOUNT } from "../misc/validation/fields";
 import { PROJECT_STAGES } from "./projectStages";
+
+/**
+ * The project budget in AED. People type "1,500,000" or "1 500 000", so
+ * separators are dropped; anything else that is not a number is refused rather
+ * than saved as 0. Empty means 0.
+ */
+export const contractValueField = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/[,\s]/g, ""))
+  .refine(
+    (value) => value === "" || /^\d+(\.\d{1,2})?$/.test(value),
+    "Enter the amount in AED, for example 1,500,000",
+  )
+  .refine(
+    (value) => value === "" || Number(value) <= MAX_AMOUNT,
+    `The amount cannot be more than ${MAX_AMOUNT.toLocaleString("en-AE")}`,
+  )
+  .transform((value) => (value === "" ? 0 : Number(value)));
 
 const dateOnly = z.string().refine((value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -18,15 +38,7 @@ export const projectFormSchema = z.object({
       (value) => PROJECT_STAGES.some((stage) => stage.id === value),
       "Select a valid project stage",
     ),
-  contractValue: z
-    .string()
-    .trim()
-    .refine(
-      (value) =>
-        value === "" || (Number.isFinite(Number(value)) && Number(value) >= 0),
-      "Enter a non-negative contract value",
-    )
-    .transform((value) => (value === "" ? 0 : Number(value))),
+  contractValue: contractValueField,
   targetDate: dateOnly,
   siteLocation: z
     .string()
@@ -67,7 +79,8 @@ export const projectEditSchema = z
     name: projectFormSchema.shape.name,
     contractValue: projectFormSchema.shape.contractValue,
     startDate: optionalDate,
-    targetDate: dateOnly,
+    // Imported projects often have no handover date yet.
+    targetDate: optionalDate,
     status: z.enum(
       PROJECT_STATUSES.map((status) => status.id) as [
         ProjectStatus,
@@ -83,9 +96,13 @@ export const projectEditSchema = z
     siteLocation: projectFormSchema.shape.siteLocation,
     scopeSummary: projectFormSchema.shape.scopeSummary,
   })
-  .refine((data) => !data.startDate || data.targetDate >= data.startDate, {
-    path: ["targetDate"],
-    message: "Handover cannot be before the start date",
-  });
+  .refine(
+    (data) =>
+      !data.startDate || !data.targetDate || data.targetDate >= data.startDate,
+    {
+      path: ["targetDate"],
+      message: "Handover cannot be before the start date",
+    },
+  );
 
 export type ProjectEditValues = z.output<typeof projectEditSchema>;

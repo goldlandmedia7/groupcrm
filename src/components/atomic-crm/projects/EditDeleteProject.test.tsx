@@ -32,8 +32,8 @@ const project = {
 const editValues = {
   name: project.name,
   contractValue: 250000,
-  startDate: project.start_date,
-  targetDate: project.target_completion_date,
+  startDate: project.start_date ?? "",
+  targetDate: project.target_completion_date ?? "",
   status: project.status,
   leadId: null,
   siteLocation: project.site_location,
