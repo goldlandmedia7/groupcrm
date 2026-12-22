@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { StoryWrapper } from "@/test/StoryWrapper";
-import type { Deal } from "../types";
+import type { Company, Contact, Deal } from "../types";
 import { CreateQuoteModal, type NewQuotation } from "./CreateQuoteModal";
 
 const lead = {
@@ -21,7 +21,7 @@ const archivedLead = {
 } as unknown as Deal;
 
 const data = {
-  companies: [{ id: 3, name: "Sample Holdings LLC" }],
+  companies: [{ id: 3, name: "Sample Holdings LLC" }] as unknown as Company[],
   contacts: [
     {
       id: 5,
@@ -30,7 +30,7 @@ const data = {
       email_jsonb: [{ email: "sam@example.com", type: "Work" }],
       phone_jsonb: [{ number: "+971 50 000 0000", type: "Work" }],
     },
-  ],
+  ] as unknown as Contact[],
 };
 
 describe("CreateQuoteModal", () => {
