@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNotify } from "ra-core";
 import { Loader2, LogOut, UserMinus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,7 @@ import { TenantMemberPicker } from "../misc/TenantMemberPicker";
 import { useConfirmDialog } from "../misc/useConfirmDialog";
 import {
   addConversationParticipants,
+  canManageConversationMembers,
   removeConversationParticipant,
 } from "./chatApi";
 import { useConversationParticipants } from "./useConversationParticipants";
@@ -31,9 +33,13 @@ interface ConversationMembersDialogProps {
   onLeft: () => void;
 }
 
+const isRecordDiscussion = (conversation: Conversation) =>
+  conversation.discussion_deal_id != null ||
+  conversation.discussion_project_id != null;
+
 /**
- * Members of a conversation. Owners (and administrators) add or remove
- * members; everyone can leave. The server enforces the same rules.
+ * Members of a conversation. Whoever the server says may manage it adds or
+ * removes members; everyone can leave. The server enforces the same rules.
  */
 export const ConversationMembersDialog = ({
   conversation,
@@ -52,11 +58,22 @@ export const ConversationMembersDialog = ({
   const { participants, isPending, error, refetch } =
     useConversationParticipants([conversation.id], open);
 
+  // The server knows every rule (record editors, conversations.manage); the
+  // role check below is only a fallback while it answers or if it cannot.
+  const { data: serverCanManage } = useQuery({
+    queryKey: ["conversation-can-manage-members", conversation.id],
+    queryFn: () => canManageConversationMembers(conversation.id),
+    enabled: open,
+    retry: false,
+  });
+
   const me = participants.find((p) => p.user_id === currentUserId);
   const canManage =
-    isAdministrator ||
-    me?.participant_role === "owner" ||
-    me?.participant_role === "admin";
+    serverCanManage ??
+    (isAdministrator ||
+      me?.participant_role === "owner" ||
+      me?.participant_role === "admin");
+  const isDiscussion = isRecordDiscussion(conversation);
   const canAddMembers = canManage && conversation.type !== "dm";
 
   const toggle = (userId: string) =>
@@ -107,7 +124,9 @@ export const ConversationMembersDialog = ({
           }
         : {
             title: `Remove ${person?.displayName ?? "this person"}?`,
-            body: "They will stop seeing this conversation and its messages. You can add them back later.",
+            body: isDiscussion
+              ? "They will stop seeing this discussion and cannot rejoin it themselves. You can add them back later."
+              : "They will stop seeing this conversation and its messages. You can add them back later.",
             confirmLabel: "Remove from conversation",
           },
     );
@@ -121,6 +140,7 @@ export const ConversationMembersDialog = ({
         onLeft();
         return;
       }
+      notify(`${person?.displayName ?? "Member"} removed`, { type: "info" });
       refetch();
     } catch (err) {
       notify(err instanceof Error ? err.message : "Could not remove member", {
@@ -135,9 +155,13 @@ export const ConversationMembersDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Members</DialogTitle>
+          <DialogTitle>
+            Members{participants.length > 0 ? ` (${participants.length})` : ""}
+          </DialogTitle>
           <DialogDescription>
-            Only members can read and post in this conversation.
+            {isDiscussion
+              ? "Only members can read and post here. People who can edit this record, and administrators, choose who is in the discussion."
+              : "Only members can read and post in this conversation."}
           </DialogDescription>
         </DialogHeader>
 
