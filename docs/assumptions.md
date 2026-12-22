@@ -181,10 +181,27 @@ Each entry names the decision, why, and how to reverse it.
 3. Reminders are in-app notifications 15 minutes before a scheduled meeting, for the host and colleagues whose invitation is `invited` or `admitted`, once per person per meeting (`meeting_reminders_sent`). Disabled, suspended or deleted accounts get none. Email reminders are not sent yet: no email provider is configured on QA.
 4. Reminder times are shown in the meeting's time zone; an unknown zone name falls back to Asia/Dubai rather than failing the job.
 
-## Left sidebar navigation (feat/left-sidebar)
+## Lead to project conversion (feat/lead-to-project, migration 20261221230000)
 
-1. From 768 px up, modules are in a left sidebar instead of the top tabs and the tablet menu. It is grouped by area (Workspace, Sales, Delivery, Communication, Insights) and lists the same modules as the phone menu, from one list (`MOBILE_NAV_ITEMS`), so the two cannot drift. Phones keep the bottom bar and More sheet unchanged.
-2. The sidebar expands (icons and names) or collapses to an icon rail with names as tooltips, using the button at its top, the `[` key, Ctrl/Cmd+B, or the thin rail on its edge. The shortcuts do nothing while typing in a field. The choice is remembered per browser; until then it is expanded from 1280 px wide and collapsed below.
-3. The top bar now shows the current page title and the everyday actions (time tracker, search, calls, notifications, theme, refresh, company switcher, account menu).
-4. Tasks has no desktop page (tasks are managed in My Day), so it is not in the sidebar, as before in the top tabs.
-5. Like the old tabs, the sidebar does not hide modules a person cannot open; the page itself refuses access. Hiding them, unread counters and reordering or pinning favourites are possible follow-ups.
+1. A lead (the `deals` table, shown as Leads) becomes a project only after the client pays an advance. The advance (amount, date, method, reference) is recorded on the project when converting; it must be above zero, not dated in the future, not above the contract value, and needs a reference unless paid in cash.
+2. `crm_convert_deal_to_project` does the conversion in one transaction: creates the project linked to the lead (`projects.deal_id`), stores the advance, and moves the lead to WON with `converted_at`. It runs with the caller's own rights, so it needs `projects.create` and edit rights on that lead (record scope included), and company stage rules for WON still apply. A lead converts once (unique `deal_id`).
+3. Dropping a lead on the Won column opens the conversion instead of moving the card; cancelling leaves the lead where it was. The lead page has "Convert to project", or a link to the project once converted; the project shows its advance and a link back to the lead.
+4. The previous conversion was broken on QA: it wrote `deal_id` and `company_id` to projects (columns that did not exist) and set the stage to lowercase "won", which is not one of the lead stages.
+5. The advance is kept on the project, not as an invoice payment: leads usually have no invoice in the CRM when the advance arrives. If the advance is later invoiced, record it on that invoice as usual.
+6. Project creation is audited with the lead and the advance; later changes to the advance are audited as project updates. Database checks: `supabase/tests/lead_to_project_conversion.sql` (17 checks, rolled back).
+
+## Portals page layout (feat/portals-ui-refresh)
+
+- The page follows the Projects list pattern: title and subtitle, actions on the
+  right, search and company filter, category chips, card grid. The counter cards
+  ("100% Verified", "24/7 Smart") and the large notice were removed: they showed
+  no real data. The credential rule stays as one line under the filters.
+- Chip counts follow the company filter, so a count always matches what the chip shows.
+- Portals added by the team stay in this browser's storage (as before). Saved
+  entries are re-checked on load: an entry without a name or an http(s) link is skipped.
+- A team-added portal no longer gets an invented checklist or invented office hours;
+  it shows only what the person entered.
+- Hotlines accept short toll-free numbers (800 900, 993); the general phone rule
+  needs 7 digits and rejected the form's own example before.
+- Phone sizes: buttons and inputs are 40 px tall below the `sm` breakpoint, inputs use
+  16 px text so iOS does not zoom, and the hotline is a tap-to-call link.
