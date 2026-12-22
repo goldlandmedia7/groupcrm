@@ -1,3 +1,4 @@
+import { moduleName } from "./permissionNames";
 import { DATA_SCOPES, SCOPE_LABELS, type DataScope } from "./scopes";
 
 /**
@@ -39,10 +40,8 @@ const SCOPE_RANK = new Map<string, number>(
   DATA_SCOPES.map((scope, index) => [scope, index]),
 );
 
-export const moduleLabel = (module: string): string => {
-  const words = module.replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
+/** Menu name of a permission module ("deals" -> "Leads"). */
+export const moduleLabel = moduleName;
 
 /** True when a role (or any grant list) includes an administrator permission. */
 export const grantsAdminPowers = (grants: GrantLike[]): boolean =>

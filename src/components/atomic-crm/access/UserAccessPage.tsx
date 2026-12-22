@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import {
   BadgeCheck,
   ClipboardCheck,
@@ -37,11 +38,28 @@ import { RequestsTab } from "./RequestsTab";
 import { ReviewsTab } from "./ReviewsTab";
 import { MembershipChip } from "./MembershipChip";
 import { expireMemberships } from "./lifecycleApi";
+import { usePendingRequestCount } from "./usePendingRequestCount";
 
-type AccessTab =
-  "users" | "requests" | "reviews" | "roles" | "organisation" | "audit";
+const ACCESS_TABS = [
+  "users",
+  "requests",
+  "reviews",
+  "roles",
+  "organisation",
+  "audit",
+] as const;
+type AccessTab = (typeof ACCESS_TABS)[number];
+const isAccessTab = (value: string | null): value is AccessTab =>
+  ACCESS_TABS.some((tab) => tab === value);
+
 export function UserAccessPage() {
-  const [tab, setTab] = useState<AccessTab>("users");
+  // The open tab lives in the URL so a notification can link straight to
+  // Requests and a refresh keeps the admin where they were.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const tab: AccessTab = isAccessTab(requestedTab) ? requestedTab : "users";
+  const setTab = (next: AccessTab) =>
+    setSearchParams(next === "users" ? {} : { tab: next }, { replace: true });
   const [users, setUsers] = useState<UserRow[]>([]);
   const [roles, setRoles] = useState<AccessRole[]>([]);
   const [permissions, setPermissions] = useState<
@@ -83,6 +101,7 @@ export function UserAccessPage() {
   const [defaultTenantId, setDefaultTenantId] = useState(1);
   const [canManageRoles, setCanManageRoles] = useState(false);
   const [actorUserId, setActorUserId] = useState("");
+  const pendingRequests = usePendingRequestCount(actorUserId);
   const [statusSavingUserId, setStatusSavingUserId] = useState("");
 
   // Apply any end dates that passed before showing who has access.
@@ -290,6 +309,12 @@ export function UserAccessPage() {
           >
             <Icon className="size-4" />
             {label}
+            {id === "requests" && pendingRequests > 0 && (
+              <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
+                {pendingRequests}
+                <span className="sr-only"> waiting</span>
+              </span>
+            )}
           </button>
         ))}
       </nav>

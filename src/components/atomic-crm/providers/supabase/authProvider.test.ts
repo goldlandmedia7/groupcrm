@@ -100,6 +100,56 @@ describe("Auth Provider Fixes", () => {
     });
   });
 
+  it("identifies the user by their numeric sales id, keeping the sign-in UUID apart", async () => {
+    const authUuid = "bd71d520-2aa7-438a-9128-7b123e15b362";
+    const user = { id: authUuid, email: "qa@example.com" };
+    mockSupabaseClient.auth.getSession.mockResolvedValue({
+      data: { session: { user } },
+      error: null,
+    });
+    // ra-supabase-core checks the user before calling our getIdentity.
+    (mockSupabaseClient.auth as Record<string, unknown>).getUser = vi
+      .fn()
+      .mockResolvedValue({ data: { user }, error: null });
+    mockSupabaseClient.from.mockImplementation((table: string) => {
+      if (table === "sales") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: {
+                  id: 42,
+                  user_id: authUuid,
+                  first_name: "Quality",
+                  last_name: "Assurance",
+                  administrator: true,
+                  disabled: false,
+                },
+                error: null,
+              }),
+            })),
+          })),
+        };
+      }
+      return {
+        select: vi.fn(() => ({
+          eq: vi.fn().mockResolvedValue({ data: [], error: null }),
+        })),
+      };
+    });
+
+    const identity = await getAuthProvider().getIdentity?.();
+
+    // sales_id / owner_id are bigint columns: a UUID here made saving a
+    // contact, a note or an imported lead fail with
+    // 'invalid input syntax for type bigint'.
+    expect(identity).toMatchObject({
+      id: 42,
+      user_id: authUuid,
+      fullName: "Quality Assurance",
+    });
+  });
+
   describe("canAccess", () => {
     const mockProfile = (
       sale: Record<string, unknown>,

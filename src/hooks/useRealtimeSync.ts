@@ -23,6 +23,7 @@ export const REALTIME_SYNC_TABLES = [
   "departments",
   "deals",
   "projects",
+  "project_notes",
   "leads",
   "tasks",
   "task_activity",

@@ -198,6 +198,7 @@ export const frenchCrmMessages = {
         categories: "Catégories",
         amount: "Budget",
         expected_closing_date: "Date de clôture prévue",
+        owner_id: "Responsable du compte",
         stage: "Étape",
       },
       action: {
@@ -453,6 +454,12 @@ export const frenchCrmMessages = {
       complete:
         "Import terminé. %{importCount} enregistrements importés, %{errorCount} erreurs",
       csv_file: "Fichier CSV",
+      failures: {
+        title: "Certaines lignes n'ont pas été importées",
+        description:
+          "%{errorCount} ligne(s) ignorée(s). Corrigez-les dans le fichier et réimportez uniquement ces lignes ; les autres sont déjà enregistrées.",
+        lines: "%{count} ligne(s), ligne du fichier %{lines}",
+      },
       error:
         "Échec de l'importation de ce fichier. Veuillez vous assurer que vous avez fourni un fichier CSV valide.",
       in_progress: "Import en cours…",

@@ -185,14 +185,34 @@ export type Deal = {
   high_risk?: boolean;
   risk_reason?: string;
   next_followup_at?: string;
+  /** Set when the lead was converted to a project */
+  converted_at?: string | null;
 } & Pick<RaRecord, "id">;
+
+export type ProjectNoteKind = "comment" | "review";
+export type ProjectReviewStatus = "on_track" | "needs_attention" | "at_risk";
+
+/** A comment or review written on a project (table project_notes). */
+export interface ProjectNote {
+  id: Identifier;
+  tenant_id: number;
+  project_id: Identifier;
+  /** Author; set by the database from the signed-in user */
+  sales_id: Identifier | null;
+  kind: ProjectNoteKind;
+  /** Only for reviews */
+  review_status: ProjectReviewStatus | null;
+  text: string;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface ProjectMilestone {
   id: string;
   title: string;
   completed: boolean;
   completed_at?: string;
-  due_date?: string;
+  due_date?: string | null;
   authority?: string;
   notes?: string;
 }
@@ -249,17 +269,31 @@ export type Project = {
   name: string;
   reference_no: string;
   tenant_id: number; // 1: Goldland, 2: Abbadi, 3: Casavera
-  deal_id?: Identifier;
+  /** Lead this project was converted from */
+  deal_id?: Identifier | null;
   company_id?: Identifier;
   contact_id?: Identifier;
   engineer_id?: Identifier;
+  /** Advance the client paid before the project started (converted leads) */
+  advance_amount?: number | null;
+  advance_paid_on?: string | null;
+  advance_method?: string | null;
+  advance_reference?: string | null;
   status: "in_progress" | "on_hold" | "completed" | "delayed" | "cancelled";
   current_stage: string;
   progress_percent: number;
   contract_value: number;
-  start_date: string;
-  target_completion_date: string;
+  /** Null for projects imported without a start month */
+  start_date: string | null;
+  /** Null when no handover date is set (imported projects) */
+  target_completion_date: string | null;
   actual_completion_date?: string;
+  /** Authorities whose approval the project needs, e.g. ["DM", "DCD"] */
+  authorities?: string[];
+  /** Authorities that have issued completion */
+  completed_authorities?: string[];
+  /** Expiry of the current permit (YYYY-MM-DD) */
+  permit_expiry_date?: string | null;
   milestones: ProjectMilestone[];
   site_location: string;
   scope_summary: string;
@@ -921,7 +955,7 @@ export type Task = {
   task_date?: string;
   type?: string;
   text: string;
-  due_date?: string;
+  due_date?: string | null;
   done_date?: string | null;
   priority?: string; // 'normal' | 'high' | 'urgent' | 'critical'
   checklist?: any; // default '[]'::jsonb

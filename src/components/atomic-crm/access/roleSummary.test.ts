@@ -31,7 +31,7 @@ describe("summarizeGrants", () => {
       summary.map((m) => `${m.label}: ${describeModuleAccess(m)}`),
     ).toEqual([
       "Contacts: view, add, edit · Own records",
-      "Deals: view · Own records",
+      "Leads: view · Own records",
     ]);
   });
 

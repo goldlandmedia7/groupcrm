@@ -63,6 +63,17 @@ export const DealListContent = () => {
       index: undefined, // undefined if dropped after the last item
     };
 
+    // Won means converted: the conversion (with its advance payment) moves the
+    // lead itself, so a cancelled conversion never leaves a Won lead behind.
+    if (
+      sourceStage !== destinationStage &&
+      destinationStage.toUpperCase() === "WON" &&
+      !sourceDeal.converted_at
+    ) {
+      setDealToConvert(sourceDeal);
+      return;
+    }
+
     // A company stage rule may require details first: ask before moving, so
     // a refused move never shows the card in the wrong column.
     if (sourceStage !== destinationStage) {
@@ -105,10 +116,6 @@ export const DealListContent = () => {
       .finally(() => {
         refetch();
       });
-
-    if (destinationStage.toLowerCase() === "won") {
-      setDealToConvert(sourceDeal);
-    }
   };
 
   return (
