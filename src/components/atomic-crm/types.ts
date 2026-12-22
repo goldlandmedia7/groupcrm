@@ -661,8 +661,12 @@ export type SearchResult = {
 export type Conversation = {
   id: number;
   tenant_id: number;
-  type: "dm" | "channel" | "project" | "issue";
+  type: "dm" | "channel" | "project" | "issue" | "lead";
   name?: string;
+  /** Lead this chat discusses (lead and converted-lead chats). */
+  discussion_deal_id?: Identifier | null;
+  /** Project this chat discusses. */
+  discussion_project_id?: Identifier | null;
   description?: string;
   /** UI-only; not stored. */
   posting_policy?: "everyone" | "managers_only";

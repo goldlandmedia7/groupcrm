@@ -31,6 +31,10 @@ import { TeamTab } from "./TeamTab";
 import { DocumentsNOCTab } from "./DocumentsNOCTab";
 import { GanttTimelineTab } from "./GanttTimelineTab";
 import { ProjectAdvanceSummary } from "./ProjectAdvanceSummary";
+import {
+  RecordDiscussionButton,
+  RecordDiscussionPanel,
+} from "../messenger/RecordDiscussion";
 import { ProjectNotesTab } from "./notes/ProjectNotesTab";
 import { ProjectAuthorityBadges } from "./ProjectAuthorityBadges";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
@@ -199,7 +203,8 @@ export const ProjectShow = () => {
           <ArrowLeft className="w-4 h-4" />
           Back to Projects Directory
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RecordDiscussionButton recordType="project" recordId={project.id} />
           <span
             className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-bold border ${comp.color}`}
           >
@@ -230,6 +235,11 @@ export const ProjectShow = () => {
               </CardDescription>
               <ProjectAdvanceSummary project={project} />
               <ProjectAuthorityBadges project={project} />
+              <RecordDiscussionPanel
+                recordType="project"
+                recordId={project.id}
+                className="mt-2 max-w-3xl"
+              />
             </div>
             <div className="text-left md:text-right shrink-0 p-3 rounded-xl bg-muted/40 border border-border/60">
               <span className="text-[11px] text-muted-foreground uppercase font-semibold block">
