@@ -6,6 +6,8 @@ import {
   Send,
   Paperclip,
   FolderKanban,
+  Handshake,
+  ChevronRight,
   ExternalLink,
   Plus,
   Search,
@@ -49,6 +51,7 @@ import {
 } from "./chatApi";
 import { requestCall } from "../calls/callsApi";
 import { AttachProjectModal } from "./AttachProjectModal";
+import { discussionRecordLink, discussionSubject } from "./discussionLinks";
 import { MeetingPanel } from "../meetings/MeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
 import { persistOptimisticMessage } from "./persistMessage";
@@ -429,6 +432,8 @@ export const MessengerPage = () => {
     (c) => c.type === "project",
   );
   const dmChatsList = filteredConversations.filter((c) => c.type === "dm");
+  const leadChatsList = filteredConversations.filter((c) => c.type === "lead");
+  const activeRecordLink = discussionRecordLink(activeConversation);
 
   // Current logged in persona from auth identity
   const currentPersona = useMemo(() => {
@@ -852,6 +857,43 @@ export const MessengerPage = () => {
               </div>
             </div>
 
+            {/* Lead discussions: one chat per lead, opened from the lead page */}
+            {leadChatsList.length > 0 && (
+              <div className="space-y-1">
+                <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center justify-between">
+                  <span>Lead discussions</span>
+                  <span>{leadChatsList.length}</span>
+                </span>
+                <div className="space-y-0.5 pt-1">
+                  {leadChatsList.map((leadChat) => {
+                    const isSelected = leadChat.id === selectedConvId;
+                    return (
+                      <button
+                        key={leadChat.id}
+                        type="button"
+                        onClick={() => selectConversation(leadChat.id)}
+                        className={`w-full text-left px-2.5 py-2 rounded-xl transition-all flex items-center justify-between gap-2 ${
+                          isSelected
+                            ? "bg-primary text-primary-foreground font-bold shadow-sm"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <Handshake className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                          <span className="truncate">{leadChat.name}</span>
+                        </div>
+                        {leadChat.unread_count > 0 && !isSelected && (
+                          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-primary text-primary-foreground font-bold">
+                            {leadChat.unread_count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* 3. Direct Messages */}
             <div className="space-y-1">
               <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center justify-between">
@@ -922,6 +964,8 @@ export const MessengerPage = () => {
               <div className="hidden sm:flex w-10 h-10 rounded-2xl bg-primary/10 text-primary items-center justify-center shrink-0">
                 {activeConversation?.type === "project" ? (
                   <FolderKanban className="w-5 h-5" />
+                ) : activeConversation?.type === "lead" ? (
+                  <Handshake className="w-5 h-5" />
                 ) : activeConversation?.type === "dm" ? (
                   <User className="w-5 h-5" />
                 ) : (
@@ -938,10 +982,28 @@ export const MessengerPage = () => {
                     {getCompanyBadge(activeConversation?.operating_company)}
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                  {activeConversation?.description ||
-                    "Active team discussion thread."}
-                </p>
+                {activeRecordLink ? (
+                  <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                    <span className="truncate">
+                      {activeRecordLink.noun === "lead"
+                        ? "Lead discussion"
+                        : "Project discussion"}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <Link
+                      to={activeRecordLink.to}
+                      className="inline-flex shrink-0 items-center font-medium text-primary hover:underline"
+                    >
+                      {activeRecordLink.label}
+                      <ChevronRight className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                    {activeConversation?.description ||
+                      "Active team discussion thread."}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -984,7 +1046,7 @@ export const MessengerPage = () => {
                 <span className="hidden xl:inline">Video Call</span>
               </Button>
 
-              {activeConversation?.project_id && (
+              {activeConversation?.project_id && !activeRecordLink && (
                 <Button
                   variant="outline"
                   className={`${HEADER_ACTION_CLASS} text-primary border-primary/30 hover:bg-primary/10 font-bold`}
@@ -1009,13 +1071,28 @@ export const MessengerPage = () => {
             {currentMessages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-8 text-muted-foreground space-y-2">
                 <Hash className="w-10 h-10 stroke-1 opacity-50" />
-                <p className="font-semibold text-sm">
-                  Welcome to #{activeConversation?.name}
-                </p>
-                <p className="text-xs max-w-sm">
-                  This is the start of the #{activeConversation?.name}{" "}
-                  conversation. Send the first update!
-                </p>
+                {activeConversation && activeRecordLink ? (
+                  <>
+                    <p className="font-semibold text-sm">
+                      This chat was created to discuss {activeRecordLink.noun}{" "}
+                      {discussionSubject(activeConversation)}
+                    </p>
+                    <p className="text-xs max-w-sm">
+                      Everyone working on it is a member and is notified of new
+                      messages. Share updates here instead of a separate group.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold text-sm">
+                      Welcome to #{activeConversation?.name}
+                    </p>
+                    <p className="text-xs max-w-sm">
+                      This is the start of the #{activeConversation?.name}{" "}
+                      conversation. Send the first update!
+                    </p>
+                  </>
+                )}
               </div>
             ) : (
               currentMessages.map((msg, index) => {

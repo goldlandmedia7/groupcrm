@@ -190,6 +190,17 @@ Each entry names the decision, why, and how to reverse it.
 5. The advance is kept on the project, not as an invoice payment: leads usually have no invoice in the CRM when the advance arrives. If the advance is later invoiced, record it on that invoice as usual.
 6. Project creation is audited with the lead and the advance; later changes to the advance are audited as project updates. Database checks: `supabase/tests/lead_to_project_conversion.sql` (17 checks, rolled back).
 
+## Lead and project discussions (feat/record-discussions, migration 20261222100000)
+
+1. Every lead and every project can have one discussion: a Messenger chat linked to the record (`conversations.discussion_deal_id` / `discussion_project_id`, unique). It is created the first time someone presses Discuss (or Start discussion), so records nobody talks about get no empty chat.
+2. Members: the lead's owner and assignee, or the project's creator, engineer and team members, plus whoever opens it. Anyone who can see the record (its list permission and record scope, via `crm_can_access_record`) may open and join it; the same "Record not found" answer is given for a missing and a hidden record. Sending still needs `messages.create` in the record's company. Only active, enabled members of the record's company are added.
+3. Nobody owns a record's discussion (the opener is a member), so it cannot be renamed or deleted by whoever happened to open it first; administrators still manage it.
+4. Only the database functions may link a chat to a record or create a lead chat; direct writes from the app are refused, so a discussion cannot be taken over before its team opens it.
+5. Converting a lead to a project moves its discussion to the project (type becomes project, history kept), and the project team is added. The lead page keeps opening the same chat. Adding someone to the project team, changing the engineer, or changing a lead's owner adds that person to the discussion.
+6. Notifications reuse the existing message trigger: every message notifies the other members (bell and Messenger unread counts). Being added notifies the person too.
+7. The lead and project pages show the latest three messages of the discussion; people who are not members yet see "Join discussion" (messages stay members-only).
+8. In demo mode (no Supabase backend) the Discuss button and panel are hidden.
+9. Database checks: `supabase/tests/record_discussions.sql` (22 checks, rolled back on QA).
 ## Editing and deleting projects (feat/project-edit-delete)
 
 1. The project page has Edit and Delete buttons, shown only to people whose role allows `projects.edit` / `projects.delete`. The database enforces the same rules. Editable: name, contract value (this is the project budget; no separate cost budget), start date, target handover, status, project lead, site location and scope summary. The stage keeps its own stepper, which is now disabled for people who can only view.
