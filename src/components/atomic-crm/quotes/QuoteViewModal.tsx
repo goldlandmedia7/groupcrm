@@ -9,12 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import type { Quotation } from "../types";
+import { quoteSubject, quoteSubjectLine } from "./quoteSubject";
 
 interface QuoteViewModalProps {
   quote: Quotation | null;
   isOpen: boolean;
   onClose: () => void;
   onStatusChange?: (quote: Quotation, newStatus: Quotation["status"]) => void;
+  /** Lead id -> name, to show which enquiry the quote is for. */
+  leadNames?: ReadonlyMap<string, string>;
 }
 
 export const QuoteViewModal = ({
@@ -22,6 +25,7 @@ export const QuoteViewModal = ({
   isOpen,
   onClose,
   onStatusChange,
+  leadNames = new Map(),
 }: QuoteViewModalProps) => {
   const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
 
@@ -59,7 +63,7 @@ TRN: ${quote.trn_number}
 *Client:* ${quote.client_name} (${quote.client_company})
 *Date:* ${quote.issue_date}
 *Valid Until:* ${quote.valid_until}
-${quote.project_name ? `*Project:* ${quote.project_name}\n` : ""}----------------------------------------
+${quoteSubjectLine(quote, leadNames)}----------------------------------------
 *Financial Summary:*
 • Subtotal: ${formatAED(quote.subtotal)}
 • UAE VAT (5%): ${formatAED(quote.vat_amount)}
@@ -259,10 +263,13 @@ Please reply to this WhatsApp message to confirm approval or request any revisio
 
             <div className="p-3.5 rounded-xl bg-muted/20 border border-border/60 space-y-1">
               <span className="font-bold text-muted-foreground uppercase text-[10px]">
-                Project Particulars:
+                {quoteSubject(quote, leadNames)?.label === "Project"
+                  ? "Project Particulars:"
+                  : "Enquiry Particulars:"}
               </span>
               <p className="font-bold text-foreground text-sm">
-                {quote.project_name || "General Commercial Scope"}
+                {quoteSubject(quote, leadNames)?.name ||
+                  "General Commercial Scope"}
               </p>
               <p className="text-muted-foreground">
                 Currency: UAE Dirham (AED)

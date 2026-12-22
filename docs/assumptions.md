@@ -190,6 +190,12 @@ Each entry names the decision, why, and how to reverse it.
 5. The advance is kept on the project, not as an invoice payment: leads usually have no invoice in the CRM when the advance arrives. If the advance is later invoiced, record it on that invoice as usual.
 6. Project creation is audited with the lead and the advance; later changes to the advance are audited as project updates. Database checks: `supabase/tests/lead_to_project_conversion.sql` (17 checks, rolled back).
 
+## Quotations are sent to leads (feat/quotes-for-leads)
+
+1. A quotation is linked to a lead (enquiry, `quotations.deal_id`), not a project: a project only exists once the client has paid the advance on an accepted quote. The New Quotation form lists the selected company's open (not archived) leads; "No lead" is allowed.
+2. Choosing a lead fills the client organisation and the lead's first contact (name, email, phone) only into fields that are still empty, so typed values are never overwritten.
+3. No database change: `quotations.deal_id` (FK to deals, on delete set null) already existed on QA. Older quotes that only carry `project_id` / `project_name` still show their project.
+4. Not yet done: copying the lead's quotes onto the project when a lead is converted.
 ## Lead and project discussions (feat/record-discussions, migration 20261222100000)
 
 1. Every lead and every project can have one discussion: a Messenger chat linked to the record (`conversations.discussion_deal_id` / `discussion_project_id`, unique). It is created the first time someone presses Discuss (or Start discussion), so records nobody talks about get no empty chat.
