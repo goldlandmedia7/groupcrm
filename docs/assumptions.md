@@ -205,6 +205,14 @@ Each entry names the decision, why, and how to reverse it.
 4. The stamp and letterhead are bundled app assets (hashed file names), not files in `public/`. Like any asset they can be downloaded by anyone who has the app's address; they are also on every document sent to clients.
 5. The printed invoice no longer falls back to a sample bank name and IBAN; bank details print only when the invoice has them.
 6. "Print / Save PDF" shows only the document (the app behind the dialog is hidden) and names the saved PDF after the document number.
+
+## Quotations page (feat/quotes-redesign)
+
+1. The page follows the Projects list layout: title and one-line description, search, company filter and "New quotation" on the right, status chips with counts, a table on wide screens and cards on phones.
+2. The summary shows drafts, awaiting client (sent), approved and win rate (approved out of approved plus rejected), for the company selected. The VAT total was dropped: it is not a pipeline figure.
+3. A draft or sent quotation past its "valid until" date is flagged "Expired"; the status itself is not changed automatically.
+4. Status can now be set to any of draft, sent, approved and rejected from the row menu or the quotation view (the database allows all four; before, only "approved" could be set). A status change sends only the status, not the whole record.
+5. The WhatsApp message is written as a short letter to the client and is the same from the list and from the quotation view.
 ## Lead and project discussions (feat/record-discussions, migration 20261222100000)
 
 1. Every lead and every project can have one discussion: a Messenger chat linked to the record (`conversations.discussion_deal_id` / `discussion_project_id`, unique). It is created the first time someone presses Discuss (or Start discussion), so records nobody talks about get no empty chat.

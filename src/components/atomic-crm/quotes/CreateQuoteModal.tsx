@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDataProvider } from "ra-core";
-import {
-  X,
-  Plus,
-  Trash2,
-  Calculator,
-  Building2,
-  User,
-  Calendar,
-  FileText,
-} from "lucide-react";
+import { X, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import { useActiveTenant } from "@/hooks/useTenant";
@@ -273,15 +264,14 @@ const QuoteForm = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${FORM_ID}-title`}
-        className="w-full max-w-4xl bg-card rounded-2xl border border-border shadow-2xl p-4 sm:p-6 space-y-6 my-2 sm:my-8 animate-in zoom-in-95 duration-150"
+        className="w-full max-w-4xl bg-card rounded-xl border border-border shadow-xl p-4 sm:p-6 space-y-6 my-2 sm:my-8 animate-in zoom-in-95 duration-150"
       >
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <div className="space-y-0.5">
             <h2
               id={`${FORM_ID}-title`}
-              className="text-lg font-bold text-foreground flex items-center gap-2"
+              className="text-base font-semibold tracking-tight text-foreground"
             >
-              <Calculator className="w-5 h-5 text-primary" />
               New quotation
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -309,9 +299,10 @@ const QuoteForm = ({
             <div className="space-y-1">
               <label
                 htmlFor={`${FORM_ID}-tenantId`}
-                className="font-semibold text-muted-foreground flex items-center gap-1"
+                className="font-semibold text-muted-foreground"
               >
-                <Building2 className="w-3.5 h-3.5" /> Issuing company *
+                {" "}
+                Issuing company *
               </label>
               <select
                 {...bind("tenantId")}
@@ -342,16 +333,17 @@ const QuoteForm = ({
                 maxLength={20}
                 placeholder="15 digits"
                 {...bind("trnNumber")}
-                className={fieldClass(errors, "trnNumber", "font-mono")}
+                className={fieldClass(errors, "trnNumber", "tabular-nums")}
               />
               <FieldError formId={FORM_ID} field="trnNumber" errors={errors} />
             </div>
             <div className="space-y-1">
               <label
                 htmlFor={`${FORM_ID}-dealId`}
-                className="font-semibold text-muted-foreground flex items-center gap-1"
+                className="font-semibold text-muted-foreground"
               >
-                <FileText className="w-3.5 h-3.5" /> Lead / enquiry
+                {" "}
+                Lead / enquiry
               </label>
               <select
                 {...bind("dealId")}
@@ -369,9 +361,10 @@ const QuoteForm = ({
             <div className="space-y-1">
               <label
                 htmlFor={`${FORM_ID}-validDays`}
-                className="font-semibold text-muted-foreground flex items-center gap-1"
+                className="font-semibold text-muted-foreground"
               >
-                <Calendar className="w-3.5 h-3.5" /> Valid for
+                {" "}
+                Valid for
               </label>
               <select
                 {...bind("validDays")}
@@ -391,9 +384,10 @@ const QuoteForm = ({
             <div className="space-y-1">
               <label
                 htmlFor={`${FORM_ID}-clientName`}
-                className="font-semibold text-muted-foreground flex items-center gap-1"
+                className="font-semibold text-muted-foreground"
               >
-                <User className="w-3.5 h-3.5" /> Client contact name *
+                {" "}
+                Client contact name *
               </label>
               <input
                 type="text"
@@ -436,7 +430,7 @@ const QuoteForm = ({
                 inputMode="tel"
                 placeholder="+971 50 123 4567"
                 {...bind("clientPhone")}
-                className={fieldClass(errors, "clientPhone", "font-mono")}
+                className={fieldClass(errors, "clientPhone", "tabular-nums")}
               />
               <FieldError
                 formId={FORM_ID}
@@ -492,7 +486,7 @@ const QuoteForm = ({
                     <th className="py-2.5 px-3 font-semibold w-1/2">
                       Description
                     </th>
-                    <th className="py-2.5 px-2 font-semibold">Unit</th>
+                    <th className="py-2.5 px-2 font-semibold w-24">Unit</th>
                     <th className="py-2.5 px-2 font-semibold w-20">Qty</th>
                     <th className="py-2.5 px-3 font-semibold text-right">
                       Rate (AED)
@@ -508,7 +502,7 @@ const QuoteForm = ({
                 <tbody className="divide-y divide-border/60">
                   {values.lineItems.map((item, idx) => (
                     <tr key={item.id} className="align-top hover:bg-muted/20">
-                      <td className="py-2 px-3 font-mono text-muted-foreground">
+                      <td className="py-2 px-3 tabular-nums text-muted-foreground">
                         {idx + 1}
                       </td>
                       <td className="py-2 px-3">
@@ -545,7 +539,7 @@ const QuoteForm = ({
                           onChange={(e) =>
                             updateLine(idx, "unit", e.target.value)
                           }
-                          className="w-full px-1.5 py-1 rounded bg-background border border-border text-foreground font-mono"
+                          className="w-full min-w-20 px-1.5 py-1 rounded bg-background border border-border text-foreground"
                         >
                           {QUOTE_UNITS.map((unit) => (
                             <option key={unit} value={unit}>
@@ -573,7 +567,7 @@ const QuoteForm = ({
                           className={fieldClass(
                             errors,
                             `lineItems.${idx}.quantity`,
-                            "px-2 py-1 font-mono",
+                            "px-2 py-1 tabular-nums",
                           )}
                         />
                         <FieldError
@@ -601,7 +595,7 @@ const QuoteForm = ({
                           className={fieldClass(
                             errors,
                             `lineItems.${idx}.unit_price`,
-                            "px-2 py-1 font-mono text-right",
+                            "px-2 py-1 tabular-nums text-right",
                           )}
                         />
                         <FieldError
@@ -610,7 +604,7 @@ const QuoteForm = ({
                           errors={errors}
                         />
                       </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-foreground">
+                      <td className="py-2 px-3 text-right font-medium text-foreground tabular-nums">
                         {formatAED(lineTotal(item.quantity, item.unit_price))}
                       </td>
                       <td className="py-2 px-2 text-center">
@@ -645,7 +639,7 @@ const QuoteForm = ({
                     <span className="truncate pr-2">
                       <strong>{ms.percentage}%</strong> {ms.description}
                     </span>
-                    <strong className="font-mono text-foreground shrink-0">
+                    <strong className="text-foreground shrink-0 tabular-nums">
                       {formatAED(
                         Math.round(totals.total * ms.percentage) / 100,
                       )}
@@ -658,21 +652,19 @@ const QuoteForm = ({
             <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-2 text-right">
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Subtotal</span>
-                <span className="font-mono font-bold text-foreground">
+                <span className="font-medium text-foreground tabular-nums">
                   {formatAED(totals.subtotal)}
                 </span>
               </div>
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>VAT (5%)</span>
-                <span className="font-mono font-bold text-amber-600">
+                <span className="font-medium text-foreground tabular-nums">
                   {formatAED(totals.vat)}
                 </span>
               </div>
-              <div className="flex justify-between text-base font-extrabold text-foreground pt-2 border-t border-border">
+              <div className="flex justify-between text-sm font-semibold text-foreground pt-2 border-t border-border">
                 <span>Total (AED)</span>
-                <span className="text-primary font-black">
-                  {formatAED(totals.total)}
-                </span>
+                <span className="tabular-nums">{formatAED(totals.total)}</span>
               </div>
             </div>
           </div>
