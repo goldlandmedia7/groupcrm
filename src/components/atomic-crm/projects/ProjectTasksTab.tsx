@@ -126,6 +126,7 @@ function ProjectTasks({ project }: ProjectTasksTabProps) {
         <div className="grid gap-2 lg:grid-cols-2">
           {visible.map((task) => (
             <TaskCard
+              showRecord={false}
               key={task.id}
               task={task}
               viewerId={context.userId}
