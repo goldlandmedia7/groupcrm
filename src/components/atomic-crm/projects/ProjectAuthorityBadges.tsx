@@ -1,5 +1,6 @@
 import type { Project } from "../types";
 import { permitState, type PermitState } from "./permitState";
+import { formatProjectDate } from "./projectStatus";
 
 const PERMIT_STYLE: Record<PermitState, { label: string; className: string }> =
   {
@@ -53,7 +54,8 @@ export const ProjectAuthorityBadges = ({
         <span
           className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium ${PERMIT_STYLE[permit].className}`}
         >
-          {PERMIT_STYLE[permit].label} {project.permit_expiry_date}
+          {PERMIT_STYLE[permit].label}{" "}
+          {formatProjectDate(project.permit_expiry_date)}
         </span>
       )}
     </div>

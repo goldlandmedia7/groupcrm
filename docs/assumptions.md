@@ -254,3 +254,16 @@ Each entry names the decision, why, and how to reverse it.
   needs 7 digits and rejected the form's own example before.
 - Phone sizes: buttons and inputs are 40 px tall below the `sm` breakpoint, inputs use
   16 px text so iOS does not zoom, and the hotline is a tap-to-call link.
+
+## Projects list layout (feat/projects-list-redesign)
+
+1. The Projects page follows the Quotations layout: a plain title, four figures
+   (open, needs attention, completed, contract value), stage chips, then a table on
+   wide screens and cards on phones.
+2. "Needs attention" counts open projects that are delayed, on hold, or past their
+   target date. Cancelled projects are left out of every figure.
+3. The company name is shown on a row only when projects from more than one company
+   are in view; the coloured company pills were removed.
+4. A contract value of 0 (common for imported projects) shows as "Not set", not "AED 0".
+5. The stage dropdown was removed because the stage chips do the same job; the status
+   dropdown stays.

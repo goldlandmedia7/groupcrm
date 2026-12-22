@@ -1,25 +1,17 @@
 import { useMemo, useState } from "react";
 import { CanAccess, useGetList, useRedirect } from "ra-core";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import {
-  Calendar,
-  CheckCircle2,
-  FileUp,
-  Layers,
-  MapPin,
-  Plus,
-  Search,
-} from "lucide-react";
+import { FileUp, Layers, Plus, Search } from "lucide-react";
 import { useActiveTenant } from "@/hooks/useTenant";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import type { Project } from "../types";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import { AddProjectModal } from "./AddProjectModal";
-import { ProjectAuthorityBadges } from "./ProjectAuthorityBadges";
 import { ProjectImportDialog } from "./import/ProjectImportDialog";
+import { ProjectTable } from "./ProjectTable";
+import { ProjectsSummary } from "./ProjectsSummary";
+import { PROJECT_STATUSES } from "./projectStatus";
 
 /** Projects are filtered on the page, so load them all at once. */
 const PROJECTS_PAGE_SIZE = 1000;
@@ -30,6 +22,13 @@ const PROJECTS_PAGE_SIZE = 1000;
  */
 const CANCELLED_FILTER = "cancelled";
 const isCancelled = (project: Project) => project.status === "cancelled";
+
+const chipClass = (selected: boolean) =>
+  `px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer ${
+    selected
+      ? "bg-primary text-primary-foreground border-primary"
+      : "bg-background text-muted-foreground border-border hover:text-foreground hover:bg-muted/50"
+  }`;
 
 export const ProjectList = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
@@ -124,144 +123,54 @@ export const ProjectList = () => {
     stageFilter !== "all"
       ? PROJECT_STAGES.find((s) => s.id === stageFilter)
       : undefined;
+  const isFiltered =
+    stageFilter !== "all" || statusFilter !== "all" || searchTerm.trim() !== "";
+  const showCompany =
+    isGroup && new Set(tenantProjects.map((p) => p.tenant_id)).size > 1;
 
-  const getCompanyBadge = (tenantId: number) => {
-    switch (tenantId) {
-      case 1:
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
-            GL · Goldland
-          </span>
-        );
-      case 2:
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-blue-500/15 text-blue-500 border border-blue-500/30">
-            AT · Abbadi Tech
-          </span>
-        );
-      case 3:
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
-            CV · Casavera
-          </span>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const getStatusBadge = (status: Project["status"]) => {
-    switch (status) {
-      case "in_progress":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-blue-500/10 text-blue-400 border-blue-500/30"
-          >
-            In Progress
-          </Badge>
-        );
-      case "completed":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-          >
-            Completed
-          </Badge>
-        );
-      case "on_hold":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-amber-500/10 text-amber-400 border-amber-500/30"
-          >
-            On Hold
-          </Badge>
-        );
-      case "delayed":
-        return (
-          <Badge
-            variant="outline"
-            className="bg-red-500/10 text-red-400 border-red-500/30"
-          >
-            Delayed
-          </Badge>
-        );
-      case "cancelled":
-        return (
-          <Badge variant="outline" className="text-muted-foreground">
-            Cancelled
-          </Badge>
-        );
-    }
-  };
-
-  const formatAED = (value: number) => {
-    return new Intl.NumberFormat("en-AE", {
-      style: "currency",
-      currency: "AED",
-      maximumFractionDigits: 0,
-    }).format(value);
+  const clearFilters = () => {
+    setStageFilter("all");
+    setStatusFilter("all");
+    setSearchTerm("");
   };
 
   return (
-    <div className="w-full space-y-5">
-      {/* Header & Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">
-            Projects &amp; Operations
+    <div className="w-full space-y-5 pb-16">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">
+            Projects
           </h1>
           <p className="text-sm text-muted-foreground">
-            {isGroup
-              ? "Consolidated Group Project Tracking across Goldland, Abbadi Tech & Casavera"
-              : "Operating Project Delivery & Milestone Execution"}
+            Jobs with a paid advance, from site visit to handover.
           </p>
         </div>
 
-        {/* Search, Stage & Status Filters */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <input
-              type="text"
-              placeholder="Search projects, ref, stage..."
+              type="search"
+              aria-label="Search projects"
+              placeholder="Search name, reference, authority"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-9 w-60 rounded-md border border-input bg-background ps-8 pe-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-9 w-full sm:w-72 rounded-md border border-input bg-background ps-8 pe-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
 
           <select
-            aria-label="Filter by Project Stage"
-            value={stageFilter}
-            onChange={(e) => setStageFilter(e.target.value)}
-            className="h-9 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-          >
-            <option value="all">All Stages ({tenantProjects.length})</option>
-            {PROJECT_STAGES.map((stage) => (
-              <option key={stage.id} value={stage.id}>
-                {stage.order}. {stage.label} ({stageCounts[stage.id] || 0})
-              </option>
-            ))}
-            <option value={CANCELLED_FILTER}>
-              {PROJECT_STAGES.length + 1}. Cancelled ({cancelledCount})
-            </option>
-          </select>
-
-          <select
-            aria-label="Filter by Project Status"
+            aria-label="Status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-9 rounded-md border border-input bg-background px-3 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
           >
-            <option value="all">All Statuses</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-            <option value="on_hold">On Hold</option>
-            <option value="delayed">Delayed</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="all">All statuses</option>
+            {PROJECT_STATUSES.map((status) => (
+              <option key={status.id} value={status.id}>
+                {status.label}
+              </option>
+            ))}
           </select>
 
           <CanAccess resource="projects" action="create">
@@ -280,43 +189,44 @@ export const ProjectList = () => {
               onClick={() => setIsAddModalOpen(true)}
             >
               <Plus className="h-3.5 w-3.5" />
-              New Project
+              New project
             </Button>
           </CanAccess>
         </div>
       </div>
 
-      {/* 8-Stage Quick Filter Pills */}
+      <ProjectsSummary projects={tenantProjects} />
+
       <div className="space-y-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        <div
+          role="group"
+          aria-label="Filter by stage"
+          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1"
+        >
           <button
             type="button"
+            aria-pressed={stageFilter === "all"}
             onClick={() => setStageFilter("all")}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer ${
-              stageFilter === "all"
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-card border-border text-muted-foreground hover:text-foreground"
-            }`}
+            className={chipClass(stageFilter === "all")}
           >
-            All Stages ({tenantProjects.length})
+            All stages{" "}
+            <span className="opacity-75">({tenantProjects.length})</span>
           </button>
           {PROJECT_STAGES.map((stage) => {
-            const count = stageCounts[stage.id] || 0;
             const isSelected = stageFilter === stage.id;
             return (
               <button
                 key={stage.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setStageFilter(isSelected ? "all" : stage.id)}
                 title={stage.description}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer ${
-                  isSelected
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-card border-border text-muted-foreground hover:text-foreground"
-                }`}
+                className={chipClass(isSelected)}
               >
                 {stage.order}. {stage.label}{" "}
-                <span className="opacity-75">({count})</span>
+                <span className="opacity-75">
+                  ({stageCounts[stage.id] || 0})
+                </span>
               </button>
             );
           })}
@@ -328,12 +238,8 @@ export const ProjectList = () => {
                 stageFilter === CANCELLED_FILTER ? "all" : CANCELLED_FILTER,
               )
             }
-            title="Projects marked as cancelled, whatever stage they reached"
-            className={`px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer ${
-              stageFilter === CANCELLED_FILTER
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-card border-border text-muted-foreground hover:text-foreground"
-            }`}
+            title="Cancelled projects, whatever stage they reached"
+            className={chipClass(stageFilter === CANCELLED_FILTER)}
           >
             {PROJECT_STAGES.length + 1}. Cancelled{" "}
             <span className="opacity-75">({cancelledCount})</span>
@@ -341,137 +247,65 @@ export const ProjectList = () => {
         </div>
 
         {activeStageDef && (
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-muted/40 border border-border text-xs">
-            <span className="text-muted-foreground">
-              <strong className="text-foreground">
-                Stage {activeStageDef.order}: {activeStageDef.label}
-              </strong>{" "}
-              — {activeStageDef.description}
-            </span>
-            <button
-              type="button"
-              onClick={() => setStageFilter("all")}
-              className="text-primary hover:underline shrink-0 cursor-pointer"
-            >
-              Clear filter
-            </button>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            {activeStageDef.description}
+          </p>
         )}
       </div>
 
-      {/* Project Cards Grid */}
       {isPending ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
+        <div className="space-y-2" aria-busy="true">
+          {Array.from({ length: 5 }, (_, i) => (
             <div
               key={i}
-              className="h-48 rounded-lg bg-muted/40 animate-pulse"
+              className="h-14 animate-pulse rounded-md bg-muted/40"
             />
           ))}
         </div>
       ) : filteredProjects.length === 0 ? (
-        <Card className="p-12 text-center space-y-3">
-          <Layers className="h-12 w-12 mx-auto text-muted-foreground opacity-50" />
-          <div>
-            <h3 className="text-base font-semibold">No projects found</h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              {tenantProjects.length === 0
-                ? "Create your first project to start tracking authority approvals and site execution."
-                : "No projects match the selected operating company, stage, and filters."}
-            </p>
-          </div>
-          <CanAccess resource="projects" action="create">
-            <Button
-              size="sm"
-              className="gap-1.5"
-              onClick={() => setIsAddModalOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              New Project
-            </Button>
-          </CanAccess>
+        <Card className="space-y-3 p-12 text-center">
+          <Layers className="mx-auto h-10 w-10 text-muted-foreground opacity-50" />
+          {isFiltered && tenantProjects.length > 0 ? (
+            <>
+              <h3 className="text-base font-semibold">
+                No projects match these filters
+              </h3>
+              <div>
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <h3 className="text-base font-semibold">No projects yet</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  A lead becomes a project once the advance is paid. You can
+                  also add or import projects here.
+                </p>
+              </div>
+              <CanAccess resource="projects" action="create">
+                <div>
+                  <Button
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => setIsAddModalOpen(true)}
+                  >
+                    <Plus className="h-4 w-4" />
+                    New project
+                  </Button>
+                </div>
+              </CanAccess>
+            </>
+          )}
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredProjects.map((project) => {
-            const stageDef = findProjectStage(project.current_stage);
-            return (
-              <Card
-                key={project.id}
-                onClick={() => redirect(`/projects/${project.id}/show`)}
-                className="cursor-pointer hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between"
-              >
-                <CardHeader className="pb-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    {getCompanyBadge(project.tenant_id)}
-                    {getStatusBadge(project.status)}
-                  </div>
-                  <div>
-                    <span className="text-[11px] font-mono text-muted-foreground">
-                      {project.reference_no}
-                    </span>
-                    <CardTitle className="text-sm font-semibold line-clamp-2 mt-0.5">
-                      {project.name}
-                    </CardTitle>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="space-y-3 pt-0">
-                  <p className="text-xs text-muted-foreground line-clamp-2">
-                    {project.scope_summary}
-                  </p>
-
-                  <ProjectAuthorityBadges project={project} />
-
-                  {/* Stage badge & progress bar */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <Badge
-                        variant="outline"
-                        className={`text-[11px] font-medium ${stageDef.badgeClass}`}
-                      >
-                        {stageDef.order}. {stageDef.label}
-                      </Badge>
-                      <span className="font-semibold text-primary tabular-nums">
-                        {project.progress_percent}%
-                      </span>
-                    </div>
-                    <Progress
-                      value={project.progress_percent}
-                      className="h-1.5"
-                    />
-                  </div>
-
-                  {/* Meta details */}
-                  <div className="pt-2 border-t border-border/60 grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <MapPin className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{project.site_location}</span>
-                    </div>
-                    <div className="flex items-center justify-end font-semibold text-foreground">
-                      {formatAED(project.contract_value)}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="h-3 w-3 shrink-0" />
-                      <span>
-                        {project.target_completion_date
-                          ? `Due: ${project.target_completion_date}`
-                          : "No due date"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-end gap-1.5">
-                      <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
-                      <span>
-                        {project.milestones.filter((m) => m.completed).length} /{" "}
-                        {project.milestones.length} Done
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+        <ProjectTable
+          projects={filteredProjects}
+          showCompany={showCompany}
+          onOpen={(project) => redirect(`/projects/${project.id}/show`)}
+        />
       )}
 
       <AddProjectModal
