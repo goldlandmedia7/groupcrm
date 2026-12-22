@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { showSystemNotification } from "@/lib/systemNotification";
 import { useNavigate } from "react-router";
 import { useCanAccess } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -103,7 +104,11 @@ function LiveNotificationBell({ userId }: { userId: string }) {
             Notification.permission === "granted" &&
             row.title
           ) {
-            new Notification(row.title, { body: row.body ?? undefined });
+            void showSystemNotification(row.title, {
+              body: row.body ?? undefined,
+              route: targetOf(row as WorkNotification, false),
+              tag: row.id ? `alert-${row.id}` : undefined,
+            });
           }
         },
       )

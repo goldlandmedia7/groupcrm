@@ -276,6 +276,26 @@ Each entry names the decision, why, and how to reverse it.
 5. The stage dropdown was removed because the stage chips do the same job; the status
    dropdown stays.
 
+## Mobile app (feat/mobile-app)
+
+1. Connect ships to phones as an installable web app (PWA): the same build as the
+   website, so every module and every fix reaches phones on the next deploy with
+   no app-store release. A native store app (Capacitor or a Trusted Web Activity
+   wrapper) is a separate decision: it needs Google Play / Apple developer accounts.
+2. App icons are generated from the Connect emblem in
+   `public/logos/connect-crm-platform-light.png`; maskable icons keep the emblem in
+   the safe zone on the emblem's own dark green. They are left out of the offline
+   precache (the phone keeps its own copy once installed).
+3. The install card shows on phones only: Chrome's install dialog where the browser
+   offers one, Add to Home Screen steps on iPhone and iPad. "Not now" hides it for
+   30 days; it never shows inside the installed app.
+4. System notifications go through the service worker (the only way an installed
+   app shows them on Android and iPhone) and open the related page when tapped.
+   They still need the app to be open or in the background. Push to a closed app
+   needs Web Push (VAPID keys in edge-function secrets, a subscriptions table and a
+   sender function): not done yet.
+5. Offline, a banner says changes are not saved. Data is not queued for later
+   sending: a save made offline fails with its normal error.
 ## Change history (feat/record-history, migration 20261223100000)
 
 1. Who changed what is written by database triggers into `user_access_audit_events`

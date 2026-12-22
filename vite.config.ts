@@ -55,6 +55,11 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MiB
+        // Opens the right page when a notification is tapped.
+        importScripts: ["sw-notifications.js"],
+        // App icons are kept by the phone itself once installed; leaving them
+        // out keeps the first offline download small.
+        globIgnores: ["**/appIcon/**"],
         runtimeCaching: [
           {
             urlPattern: ({ request }) => request.destination === "document",
