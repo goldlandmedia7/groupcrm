@@ -4,43 +4,47 @@ import {
   Settings,
   User,
   Users,
-  ChevronDown,
-  MessageSquare,
-  Megaphone,
-  Video,
-  Building2,
-  Activity,
-  ShieldCheck,
-  Keyboard,
   KeyRound,
-  Menu,
 } from "lucide-react";
 import { CanAccess, useTranslate, useUserMenu } from "ra-core";
-import { Link, matchPath, useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { RefreshButton } from "@/components/admin/refresh-button";
 import { ThemeModeToggle } from "@/components/admin/theme-mode-toggle";
 import { UserMenu } from "@/components/admin/user-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { CompanySwitcher } from "./CompanySwitcher";
 import { WorktimeTrackerWidget } from "./WorktimeTrackerWidget";
 
-import { useConfigurationContext } from "../root/ConfigurationContext";
 import { ImportPage } from "../misc/ImportPage";
 import { ChangelogPage } from "../misc/ChangelogPage";
 import { GlobalSearchButton } from "../search/GlobalSearchButton";
 import { NotificationBell } from "../work/NotificationBell";
 import { CallButton } from "../calls/CallButton";
+import { getMobilePageTitle } from "./mobileNavItems";
 import { useUnreadMessageCount } from "../messenger/useUnreadMessageCount";
 import { useWorkContext } from "../work/useWorkData";
 import { UnreadBadge } from "./UnreadBadge";
 import { MOBILE_NAV_ITEMS, isNavItemActive } from "./mobileNavItems";
 
+/**
+ * Top bar for tablet and desktop. Navigation lives in the left sidebar
+ * (AppSidebar); this bar shows where you are and the everyday actions.
+ */
 const Header = () => {
+  const { pathname } = useLocation();
+  const pageTitle = getMobilePageTitle(pathname);
+
+  return (
+    <header className="sticky top-0 bg-secondary border-b border-border/40 w-full z-40">
+      <div className="flex justify-between items-center h-14 gap-3 px-3 sm:px-4">
+        <h1 className="min-w-0 truncate text-base font-semibold tracking-tight text-secondary-foreground">
+          {pageTitle}
+        </h1>
+
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <WorktimeTrackerWidget />
+          <div className="hidden 2xl:block">
+            <GlobalSearchButton />
   const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
   const location = useLocation();
   const translate = useTranslate();
@@ -298,80 +302,33 @@ const Header = () => {
               </div>
             </div>
           </div>
-        </header>
-      </nav>
-    </>
+          <div className="2xl:hidden">
+            <GlobalSearchButton variant="icon" />
+          </div>
+          <CallButton />
+          <NotificationBell />
+          <ThemeModeToggle />
+          <div className="hidden xl:block">
+            <RefreshButton />
+          </div>
+          <CompanySwitcher />
+          <UserMenu>
+            <ProfileMenu />
+            <CanAccess resource="users" action="manage">
+              <UsersMenu />
+            </CanAccess>
+            <CanAccess resource="configuration" action="edit">
+              <SettingsMenu />
+              <ImportFromJsonMenuItem />
+            </CanAccess>
+            <RequestAccessMenu />
+            <ChangelogMenuItem />
+          </UserMenu>
+        </div>
+      </div>
+    </header>
   );
 };
-
-const TabletNavigationMenu = () => {
-  const { pathname } = useLocation();
-  const active = MOBILE_NAV_ITEMS.find((item) =>
-    isNavItemActive(item.to, pathname),
-  );
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label="Open navigation menu"
-        className="lg:hidden flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-secondary-foreground hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-      >
-        <Menu className="size-5 shrink-0" />
-        <span className="truncate">{active?.label ?? "Menu"}</span>
-        <ChevronDown className="size-3.5 shrink-0 opacity-70" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        sideOffset={8}
-        className="z-50 w-56 max-h-[calc(100dvh-5rem)] overflow-y-auto p-1"
-      >
-        {MOBILE_NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = item === active;
-          return (
-            <DropdownMenuItem
-              key={item.to}
-              className={`cursor-pointer rounded-md ${
-                isActive
-                  ? "bg-primary/10 text-primary font-bold"
-                  : "text-foreground hover:bg-muted"
-              }`}
-              render={
-                <Link
-                  to={item.to}
-                  className="flex items-center gap-2.5 w-full px-2.5 py-2 text-sm"
-                />
-              }
-            >
-              <Icon className="size-4 text-muted-foreground shrink-0" />
-              <span>{item.label}</span>
-            </DropdownMenuItem>
-          );
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
-
-const NavigationTab = ({
-  label,
-  to,
-  isActive,
-}: {
-  label: string;
-  to: string;
-  isActive: boolean;
-}) => (
-  <Link
-    to={to}
-    className={`px-2 sm:px-2.5 py-1.5 text-xs xl:px-3 xl:py-2 xl:text-sm font-medium transition-colors border-b-2 whitespace-nowrap shrink-0 ${
-      isActive
-        ? "text-secondary-foreground border-secondary-foreground font-semibold"
-        : "text-secondary-foreground/70 border-transparent hover:text-secondary-foreground/80"
-    }`}
-  >
-    {label}
-  </Link>
-);
 
 const UsersMenu = () => {
   const userMenuContext = useUserMenu();

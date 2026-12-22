@@ -201,3 +201,33 @@ Each entry names the decision, why, and how to reverse it.
 7. The lead and project pages show the latest three messages of the discussion; people who are not members yet see "Join discussion" (messages stay members-only).
 8. In demo mode (no Supabase backend) the Discuss button and panel are hidden.
 9. Database checks: `supabase/tests/record_discussions.sql` (22 checks, rolled back on QA).
+## Editing and deleting projects (feat/project-edit-delete)
+
+1. The project page has Edit and Delete buttons, shown only to people whose role allows `projects.edit` / `projects.delete`. The database enforces the same rules. Editable: name, contract value (this is the project budget; no separate cost budget), start date, target handover, status, project lead, site location and scope summary. The stage keeps its own stepper, which is now disabled for people who can only view.
+2. A project's company, reference number and creator never change after creation; the database refuses it.
+3. Built-in roles: only Super Admin may delete projects (company admins edit but do not delete). This was already the role setting and is unchanged; a Super Admin can grant deletion to a role in the role editor.
+4. Safe delete: a project with linked invoices or quotations cannot be deleted, so money records never lose their project. The app offers "Mark as cancelled" instead. Deleting removes the project's team list and unlinks (keeps) its tasks, chats, meetings and messages.
+5. Edits to key fields (with before and after values) and every delete are written to the audit log as `project.updated` / `project.deleted`. Daily log, milestone and document edits are not audited here.
+6. "Assigned Engineer" showed fixed sample names chosen by ID number; it now shows the real project lead from the team list, or "Not assigned".
+
+## Project edit fixes and the Cancelled chip (fix/project-edit-budget)
+
+1. Most projects on QA came from the sheet import with no handover date and a budget of 0 (134 of 136). The edit form required a handover date, so none of them could be saved, budget included. Start and handover dates are now optional when editing; a cleared date is saved as empty instead of silently keeping the old one.
+2. The budget (contract value) field accepts "1,500,000" or "1 500 000"; anything else that is not an amount with at most 2 decimals is refused with a message. Before, the number field turned text with commas into an empty value, which was saved as 0. The field shows the amount as "AED 1,500,000" while typing. The same rule applies on New Project.
+3. A budget of 0 opens as an empty field (0 is what an import without a budget holds).
+4. Cancelled is a status, not a workflow stage. The Projects list shows it as a ninth chip, "9. Cancelled", after the eight stages; cancelled projects are left out of the stage counts and stage filters and are listed after the live projects. No database change.
+## Portals page layout (feat/portals-ui-refresh)
+
+- The page follows the Projects list pattern: title and subtitle, actions on the
+  right, search and company filter, category chips, card grid. The counter cards
+  ("100% Verified", "24/7 Smart") and the large notice were removed: they showed
+  no real data. The credential rule stays as one line under the filters.
+- Chip counts follow the company filter, so a count always matches what the chip shows.
+- Portals added by the team stay in this browser's storage (as before). Saved
+  entries are re-checked on load: an entry without a name or an http(s) link is skipped.
+- A team-added portal no longer gets an invented checklist or invented office hours;
+  it shows only what the person entered.
+- Hotlines accept short toll-free numbers (800 900, 993); the general phone rule
+  needs 7 digits and rejected the form's own example before.
+- Phone sizes: buttons and inputs are 40 px tall below the `sm` breakpoint, inputs use
+  16 px text so iOS does not zoom, and the hotline is a tap-to-call link.

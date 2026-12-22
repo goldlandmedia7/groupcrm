@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useSearchParams } from "react-router";
-import { useGetOne, useNotify, useUpdate } from "ra-core";
+import { useCanAccess, useGetOne, useNotify, useUpdate } from "ra-core";
 import {
   ArrowLeft,
   Calendar,
@@ -14,7 +14,10 @@ import {
   HardHat,
   CalendarRange,
   MessageSquareText,
+  Pencil,
+  Trash2,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -37,6 +40,9 @@ import {
 } from "../messenger/RecordDiscussion";
 import { ProjectNotesTab } from "./notes/ProjectNotesTab";
 import { ProjectAuthorityBadges } from "./ProjectAuthorityBadges";
+import { EditProjectModal } from "./EditProjectModal";
+import { DeleteProjectDialog } from "./DeleteProjectDialog";
+import { ProjectLeadName } from "./ProjectLeadName";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import type { Project } from "../types";
 
@@ -91,6 +97,15 @@ export const ProjectShow = () => {
     id: id!,
   });
   const [updateProject, { isPending: isUpdatingStage }] = useUpdate<Project>();
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const { canAccess: canEdit = false } = useCanAccess({
+    resource: "projects",
+    action: "edit",
+  });
+  const { canAccess: canDelete = false } = useCanAccess({
+    resource: "projects",
+    action: "delete",
+  });
   const notify = useNotify();
 
   const handleStageChange = async (stageId: string) => {
@@ -205,6 +220,27 @@ export const ProjectShow = () => {
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <RecordDiscussionButton recordType="project" recordId={project.id} />
+          {canEdit && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDialog("edit")}
+            >
+              <Pencil className="size-4" /> Edit
+            </Button>
+          )}
+          {canDelete && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setDialog("delete")}
+            >
+              <Trash2 className="size-4" /> Delete
+            </Button>
+          )}
           <span
             className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-bold border ${comp.color}`}
           >
@@ -286,10 +322,14 @@ export const ProjectShow = () => {
                       <button
                         key={stage.id}
                         type="button"
-                        disabled={isUpdatingStage}
+                        disabled={isUpdatingStage || !canEdit}
                         onClick={() => handleStageChange(stage.id)}
-                        title={stage.description}
-                        className={`px-2 py-1.5 rounded-md border text-[11px] font-medium text-start transition-colors cursor-pointer truncate ${
+                        title={
+                          canEdit
+                            ? stage.description
+                            : "You can view this project but not change its stage"
+                        }
+                        className={`px-2 py-1.5 rounded-md border text-[11px] font-medium text-start transition-colors cursor-pointer truncate disabled:cursor-not-allowed disabled:opacity-70 ${
                           isCurrent
                             ? "bg-primary text-primary-foreground border-primary font-semibold"
                             : isCompleted
@@ -328,20 +368,10 @@ export const ProjectShow = () => {
           </div>
           <div className="space-y-1">
             <span className="text-muted-foreground flex items-center gap-1 font-medium">
-              <User className="w-3.5 h-3.5 text-blue-400" /> Assigned Engineer
+              <User className="w-3.5 h-3.5 text-blue-400" /> Project Lead
             </span>
             <p className="font-semibold text-foreground">
-              {project.engineer_id === 0
-                ? "Navas (MD / Consultant)"
-                : project.engineer_id === 3
-                  ? "Abrar (Operations Director)"
-                  : project.engineer_id === 5
-                    ? "Asma (Interior Designer)"
-                    : project.engineer_id === 6
-                      ? "Faseela (Permitting Specialist)"
-                      : project.engineer_id === 7
-                        ? "Sadiq (Senior MEP Engineer)"
-                        : "Arshad (Site Inspection Eng.)"}
+              <ProjectLeadName leadId={project.engineer_id} />
             </p>
           </div>
           <div className="space-y-1">
@@ -469,6 +499,21 @@ export const ProjectShow = () => {
           </button>
         </div>
       </div>
+
+      {dialog === "edit" && (
+        <EditProjectModal
+          project={project}
+          onClose={() => setDialog(null)}
+          onSaved={() => void refetch()}
+        />
+      )}
+      {dialog === "delete" && (
+        <DeleteProjectDialog
+          project={project}
+          onClose={() => setDialog(null)}
+          onCancelled={() => void refetch()}
+        />
+      )}
 
       {/* Tab Panes */}
       <div className="pt-2">
