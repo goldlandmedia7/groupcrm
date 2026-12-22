@@ -254,3 +254,12 @@ Each entry names the decision, why, and how to reverse it.
   needs 7 digits and rejected the form's own example before.
 - Phone sizes: buttons and inputs are 40 px tall below the `sm` breakpoint, inputs use
   16 px text so iOS does not zoom, and the hotline is a tap-to-call link.
+
+## Managing conversation members (feat/chat-members, migration 20261222120000)
+
+1. Members of a conversation can be added and removed by: CRM administrators; the conversation's owners and admins; members holding `conversations.manage` in its company; and, for a lead or project discussion, anyone who may edit that lead or project (`deals.edit`/`deals.manage` or `projects.edit`/`projects.manage`, with the same record scope as editing it). Before, adding and removing used different rules and lead/project discussions could only be managed by administrators, because they have no owner.
+2. Renaming and deleting a conversation still follow the owner/admin rule (`crm_can_manage_conversation`); record editors only manage membership.
+3. Someone removed by another person (`conversation_participants.removed_by`) cannot rejoin a lead or project discussion from the record page; they are told to ask someone who manages it. Leaving by choice still allows rejoining. Being added back, or becoming the project engineer, a team member or the lead owner, clears the removal.
+4. Owners still cannot be removed by anyone but an administrator, and direct messages still cannot gain members.
+5. The members dialog asks the server who may manage (`crm_can_manage_conversation_members`) and falls back to the role rule if it cannot answer.
+6. `supabase/tests/record_discussions.sql` now prints pgTAP output like the other database tests, so `supabase test db` can run it.
