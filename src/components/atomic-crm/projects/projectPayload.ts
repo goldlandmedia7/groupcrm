@@ -54,3 +54,57 @@ export function createProjectPayload({
     updated_at: now.toISOString(),
   };
 }
+
+/** Database fields an edit can change. */
+export type ProjectEditPatch = Partial<
+  Pick<
+    Project,
+    | "name"
+    | "contract_value"
+    | "start_date"
+    | "target_completion_date"
+    | "status"
+    | "site_location"
+    | "scope_summary"
+  > & { engineer_id: number | null }
+>;
+
+/**
+ * Only the fields that actually changed, so an edit never overwrites a
+ * colleague's change to another field (daily logs, milestones, documents).
+ */
+export function projectEditPatch(
+  project: Project,
+  values: {
+    name: string;
+    contractValue: number;
+    startDate: string;
+    targetDate: string;
+    status: Project["status"];
+    leadId: number | null;
+    siteLocation: string;
+    scopeSummary: string;
+  },
+): ProjectEditPatch {
+  const next: ProjectEditPatch = {
+    name: values.name.trim(),
+    contract_value: values.contractValue,
+    start_date: values.startDate || null,
+    target_completion_date: values.targetDate || null,
+    status: values.status,
+    engineer_id: values.leadId,
+    site_location: values.siteLocation.trim(),
+    scope_summary: values.scopeSummary.trim(),
+  };
+  const current: Record<string, unknown> = {
+    ...project,
+    contract_value: Number(project.contract_value ?? 0),
+    engineer_id:
+      project.engineer_id == null ? null : Number(project.engineer_id),
+  };
+  return Object.fromEntries(
+    Object.entries(next).filter(
+      ([key, value]) => (current[key] ?? "") !== (value ?? ""),
+    ),
+  ) as ProjectEditPatch;
+}
