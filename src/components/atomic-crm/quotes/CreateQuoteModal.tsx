@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useDataProvider } from "ra-core";
 import {
   X,
   Plus,
@@ -12,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import { useActiveTenant } from "@/hooks/useTenant";
-import type { Project, Quotation } from "../types";
+import type { Company, Contact, Deal, Quotation } from "../types";
 import { FieldError } from "../misc/validation/FieldError";
 import {
   errorMessage,
@@ -43,7 +44,8 @@ export type NewQuotation = Omit<
 interface CreateQuoteModalProps {
   isOpen: boolean;
   onClose: () => void;
-  projects: Project[];
+  /** Open leads (enquiries); a quote is sent to a lead, not a project. */
+  leads: Deal[];
   /** Saves the quotation; rejects with a readable error when it fails. */
   onCreateQuote: (quote: NewQuotation) => Promise<void>;
 }
@@ -77,9 +79,10 @@ export const CreateQuoteModal = (props: CreateQuoteModalProps) =>
 
 const QuoteForm = ({
   onClose,
-  projects,
+  leads,
   onCreateQuote,
 }: CreateQuoteModalProps) => {
+  const dataProvider = useDataProvider();
   const { handleBackdropClick, requestClose, discardPrompt } =
     useModalShortcuts({ isOpen: true, onClose, guardUnsavedChanges: true });
   const { tenant, tenants } = useActiveTenant();
@@ -90,7 +93,7 @@ const QuoteForm = ({
 
   const [values, setValues] = useState<QuoteFormInput>({
     tenantId: tenant?.tenant_id ?? companies[0]?.tenant_id ?? 1,
-    projectId: "",
+    dealId: "",
     validDays: 30,
     clientName: "",
     clientCompany: "",
@@ -169,9 +172,44 @@ const QuoteForm = ({
       lineItems: current.lineItems.filter((_, i) => i !== index),
     }));
 
-  const tenantProjects = projects.filter(
-    (p) => Number(p.tenant_id) === Number(values.tenantId),
+  const tenantLeads = leads.filter(
+    (lead) =>
+      Number(lead.tenant_id) === Number(values.tenantId) && !lead.archived_at,
   );
+
+  // Choosing a lead fills in its organisation and first contact, but never
+  // overwrites what the person already typed.
+  const chooseLead = async (dealId: string) => {
+    update("dealId", dealId);
+    const lead = tenantLeads.find((l) => String(l.id) === dealId);
+    if (!lead) return;
+    const [organisation, contact] = await Promise.all([
+      lead.company_id != null
+        ? dataProvider
+            .getOne<Company>("companies", { id: lead.company_id })
+            .then((r) => r.data)
+            .catch(() => undefined)
+        : undefined,
+      lead.contact_ids?.length
+        ? dataProvider
+            .getOne<Contact>("contacts", { id: lead.contact_ids[0] })
+            .then((r) => r.data)
+            .catch(() => undefined)
+        : undefined,
+    ]);
+    const contactName = contact
+      ? `${contact.first_name ?? ""} ${contact.last_name ?? ""}`.trim()
+      : "";
+    setValues((current) => ({
+      ...current,
+      clientCompany: current.clientCompany || organisation?.name || "",
+      clientName: current.clientName || contactName,
+      clientEmail:
+        current.clientEmail || contact?.email_jsonb?.[0]?.email || "",
+      clientPhone:
+        current.clientPhone || contact?.phone_jsonb?.[0]?.number || "",
+    }));
+  };
   const totals = quoteTotals(values.lineItems, VAT_RATE);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -185,7 +223,7 @@ const QuoteForm = ({
       return;
     }
     const data = result.data;
-    const project = tenantProjects.find((p) => String(p.id) === data.projectId);
+    const lead = tenantLeads.find((l) => String(l.id) === data.dealId);
     const lineItems = data.lineItems.map((line) => ({
       ...line,
       total: lineTotal(line.quantity, line.unit_price),
@@ -201,8 +239,7 @@ const QuoteForm = ({
         client_company: data.clientCompany || data.clientName,
         client_phone: data.clientPhone || undefined,
         client_email: data.clientEmail || undefined,
-        project_id: project?.id,
-        project_name: project?.name,
+        deal_id: lead?.id,
         issue_date: todayInput(),
         valid_until: addDaysInput(data.validDays),
         currency: "AED",
@@ -280,7 +317,7 @@ const QuoteForm = ({
                 {...bind("tenantId")}
                 onChange={(e) => {
                   update("tenantId", Number(e.target.value));
-                  update("projectId", "");
+                  update("dealId", "");
                 }}
                 className={fieldClass(errors, "tenantId", "font-semibold")}
               >
@@ -311,20 +348,20 @@ const QuoteForm = ({
             </div>
             <div className="space-y-1">
               <label
-                htmlFor={`${FORM_ID}-projectId`}
+                htmlFor={`${FORM_ID}-dealId`}
                 className="font-semibold text-muted-foreground flex items-center gap-1"
               >
-                <FileText className="w-3.5 h-3.5" /> Project
+                <FileText className="w-3.5 h-3.5" /> Lead / enquiry
               </label>
               <select
-                {...bind("projectId")}
-                className={fieldClass(errors, "projectId")}
+                {...bind("dealId")}
+                onChange={(e) => void chooseLead(e.target.value)}
+                className={fieldClass(errors, "dealId")}
               >
-                <option value="">No project</option>
-                {tenantProjects.map((p) => (
-                  <option key={p.id} value={String(p.id)}>
-                    {p.reference_no ? `${p.reference_no} · ` : ""}
-                    {p.name}
+                <option value="">No lead</option>
+                {tenantLeads.map((lead) => (
+                  <option key={lead.id} value={String(lead.id)}>
+                    {lead.name}
                   </option>
                 ))}
               </select>

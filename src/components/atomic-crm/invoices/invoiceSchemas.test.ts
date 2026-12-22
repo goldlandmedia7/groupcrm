@@ -107,7 +107,7 @@ describe("invoiceSchema", () => {
 describe("quoteSchema", () => {
   const validQuote = {
     tenantId: 1,
-    projectId: "",
+    dealId: "",
     validDays: "30",
     clientName: "Al Noor",
     clientCompany: "",

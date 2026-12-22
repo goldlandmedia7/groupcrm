@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router";
 import { useGetList, useCreate, useUpdate, useNotify } from "ra-core";
 import { useRealtimeSync, broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import {
@@ -18,7 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CreateQuoteModal, type NewQuotation } from "./CreateQuoteModal";
 import { QuoteViewModal } from "./QuoteViewModal";
-import type { Quotation, Project } from "../types";
+import type { Deal, Quotation } from "../types";
+import { leadNameMap, quoteSubject, quoteSubjectLine } from "./quoteSubject";
 
 export const QuotesPage = () => {
   const notify = useNotify();
@@ -39,17 +41,19 @@ export const QuotesPage = () => {
     sort: { field: "created_at", order: "DESC" },
   });
 
-  const { data: projects = [], refetch: refetchProjects } = useGetList<Project>(
-    "projects",
+  // Quotes go to leads (enquiries); archived leads are left out of the form.
+  const { data: leads = [], refetch: refetchLeads } = useGetList<Deal>(
+    "deals",
     {
-      pagination: { page: 1, perPage: 50 },
-      sort: { field: "id", order: "ASC" },
+      pagination: { page: 1, perPage: 1000 },
+      sort: { field: "id", order: "DESC" },
     },
   );
+  const leadNames = useMemo(() => leadNameMap(leads), [leads]);
 
   useRealtimeSync(() => {
     refetch();
-    refetchProjects();
+    refetchLeads();
   });
 
   // Rejects on failure so the quotation form can show the reason.
@@ -104,7 +108,7 @@ export const QuotesPage = () => {
 
   const generateWhatsAppLink = (quote: Quotation) => {
     const cleanPhone = getCleanPhone(quote.client_phone);
-    const msg = `*QUOTATION & COMMERCIAL PROPOSAL*\n*${quote.company_name}*\nTRN: ${quote.trn_number}\n----------------------------------------\n*Quotation No:* ${quote.quote_number}\n*Client:* ${quote.client_name} (${quote.client_company})\n*Date:* ${quote.issue_date}\n*Valid Until:* ${quote.valid_until}\n${quote.project_name ? `*Project:* ${quote.project_name}\n` : ""}----------------------------------------\n*Financial Summary:*\n• Subtotal: ${formatAED(quote.subtotal)}\n• UAE VAT (5%): ${formatAED(quote.vat_amount)}\n*Grand Total: ${formatAED(quote.total_amount)}*\n----------------------------------------\nPlease reply to this WhatsApp message to confirm approval or request revisions. Thank you!`;
+    const msg = `*QUOTATION & COMMERCIAL PROPOSAL*\n*${quote.company_name}*\nTRN: ${quote.trn_number}\n----------------------------------------\n*Quotation No:* ${quote.quote_number}\n*Client:* ${quote.client_name} (${quote.client_company})\n*Date:* ${quote.issue_date}\n*Valid Until:* ${quote.valid_until}\n${quoteSubjectLine(quote, leadNames)}----------------------------------------\n*Financial Summary:*\n• Subtotal: ${formatAED(quote.subtotal)}\n• UAE VAT (5%): ${formatAED(quote.vat_amount)}\n*Grand Total: ${formatAED(quote.total_amount)}*\n----------------------------------------\nPlease reply to this WhatsApp message to confirm approval or request revisions. Thank you!`;
     return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
   };
 
@@ -118,7 +122,9 @@ export const QuotesPage = () => {
       const matchNum = q.quote_number.toLowerCase().includes(query);
       const matchClient = q.client_name.toLowerCase().includes(query);
       const matchComp = q.client_company.toLowerCase().includes(query);
-      const matchProj = q.project_name?.toLowerCase().includes(query);
+      const matchProj = quoteSubject(q, leadNames)
+        ?.name.toLowerCase()
+        .includes(query);
       return matchNum || matchClient || matchComp || matchProj;
     }
     return true;
@@ -395,14 +401,27 @@ export const QuotesPage = () => {
                   </span>
                 </p>
 
-                {quote.project_name && (
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <span className="font-semibold text-foreground/80">
-                      Project:
-                    </span>
-                    <span className="truncate">{quote.project_name}</span>
-                  </p>
-                )}
+                {(() => {
+                  const subject = quoteSubject(quote, leadNames);
+                  if (!subject) return null;
+                  return (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 min-w-0">
+                      <span className="font-semibold text-foreground/80">
+                        {subject.label}:
+                      </span>
+                      {subject.to ? (
+                        <Link
+                          to={subject.to}
+                          className="truncate text-primary hover:underline"
+                        >
+                          {subject.name}
+                        </Link>
+                      ) : (
+                        <span className="truncate">{subject.name}</span>
+                      )}
+                    </p>
+                  );
+                })()}
 
                 <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground pt-0.5">
                   <span className="flex items-center gap-1 font-mono">
@@ -464,7 +483,7 @@ export const QuotesPage = () => {
       <CreateQuoteModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        projects={projects}
+        leads={leads}
         onCreateQuote={handleCreateQuote}
       />
 
@@ -474,6 +493,7 @@ export const QuotesPage = () => {
         isOpen={viewingQuote !== null}
         onClose={() => setViewingQuote(null)}
         onStatusChange={handleStatusChange}
+        leadNames={leadNames}
       />
     </div>
   );

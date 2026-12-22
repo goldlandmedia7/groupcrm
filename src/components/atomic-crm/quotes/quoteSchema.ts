@@ -36,7 +36,8 @@ const optionalTrn = z
 
 export const quoteSchema = z.object({
   tenantId: z.coerce.number().int().min(1, "Choose the company").max(3),
-  projectId: z.string(),
+  /** Lead (enquiry) the quote is sent to; empty for none. */
+  dealId: z.string(),
   validDays: z.coerce
     .number()
     .int()
