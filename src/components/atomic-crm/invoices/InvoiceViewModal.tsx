@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import type { Invoice } from "../types";
 import { PrintableDocument } from "../documents/PrintableDocument";
+import { RecordHistoryToggle } from "../history/RecordHistory";
 import { printDocument } from "../documents/printing";
 import { letterheadFor } from "../documents/letterheads";
 import { InvoiceDocument } from "./InvoiceDocument";
@@ -154,6 +155,11 @@ export const InvoiceViewModal = ({
           <PrintableDocument letterhead={letterhead}>
             <InvoiceDocument invoice={invoice} letterhead={letterhead} />
           </PrintableDocument>
+          <RecordHistoryToggle
+            kind="invoice"
+            recordId={Number(invoice.id)}
+            className="mt-4 border-t pt-4 print:hidden"
+          />
         </div>
       </div>
     </div>

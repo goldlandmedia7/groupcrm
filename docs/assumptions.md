@@ -267,3 +267,21 @@ Each entry names the decision, why, and how to reverse it.
 4. A contract value of 0 (common for imported projects) shows as "Not set", not "AED 0".
 5. The stage dropdown was removed because the stage chips do the same job; the status
    dropdown stays.
+
+## Change history (feat/record-history, migration 20261223100000)
+
+1. Who changed what is written by database triggers into `user_access_audit_events`
+   (insert-only), so every change is recorded whether it comes from the app, an
+   import or an RPC. Changes with no signed-in person (system jobs) are not logged.
+2. Recorded: projects (fields, plus milestones, daily log, team and documents as
+   added / removed / changed items), project comments and reviews, leads (`deals`),
+   quotations and invoices. Moving a lead on the board (`index`) is not logged.
+   Quotation line items and payment terms are logged as "changed", not copied.
+   Text longer than 1000 characters is cut in the log.
+3. A person can read a record's history exactly when they can open the record: the
+   read policy checks the record through its own RLS. Other audit events (access
+   changes, meetings) stay readable only with `audit.list` / `audit.show`.
+4. History starts when the migration is applied, except for projects, which were
+   already audited.
+5. Shown as a History tab on projects and a collapsible History section on leads,
+   quotations and invoices (loaded only when opened). Bank IBANs are not logged.
