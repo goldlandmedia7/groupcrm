@@ -24,6 +24,13 @@ import { ProjectImportDialog } from "./import/ProjectImportDialog";
 /** Projects are filtered on the page, so load them all at once. */
 const PROJECTS_PAGE_SIZE = 1000;
 
+/**
+ * Cancelled is a status, not a workflow stage: it gets its own chip after the
+ * eight stages, is left out of the stage counts and is listed last.
+ */
+const CANCELLED_FILTER = "cancelled";
+const isCancelled = (project: Project) => project.status === "cancelled";
+
 export const ProjectList = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
   const redirect = useRedirect();
@@ -67,19 +74,25 @@ export const ProjectList = () => {
     const counts: Record<string, number> = {};
     for (const s of PROJECT_STAGES) counts[s.id] = 0;
     for (const p of tenantProjects) {
+      if (isCancelled(p)) continue;
       const st = findProjectStage(p.current_stage);
       counts[st.id] = (counts[st.id] || 0) + 1;
     }
     return counts;
   }, [tenantProjects]);
 
+  const cancelledCount = tenantProjects.filter(isCancelled).length;
+
   const filteredProjects = useMemo(() => {
-    return tenantProjects.filter((p) => {
+    const matches = tenantProjects.filter((p) => {
       if (statusFilter !== "all" && p.status !== statusFilter) {
         return false;
       }
 
-      if (stageFilter !== "all") {
+      if (stageFilter === CANCELLED_FILTER) {
+        if (!isCancelled(p)) return false;
+      } else if (stageFilter !== "all") {
+        if (isCancelled(p)) return false;
         const st = findProjectStage(p.current_stage);
         if (st.id !== stageFilter) return false;
       }
@@ -101,6 +114,10 @@ export const ProjectList = () => {
 
       return true;
     });
+    // Stable sort: newest first stays, cancelled projects move to the end.
+    return [...matches].sort(
+      (a, b) => Number(isCancelled(a)) - Number(isCancelled(b)),
+    );
   }, [tenantProjects, statusFilter, stageFilter, searchTerm]);
 
   const activeStageDef =
@@ -228,6 +245,9 @@ export const ProjectList = () => {
                 {stage.order}. {stage.label} ({stageCounts[stage.id] || 0})
               </option>
             ))}
+            <option value={CANCELLED_FILTER}>
+              {PROJECT_STAGES.length + 1}. Cancelled ({cancelledCount})
+            </option>
           </select>
 
           <select
@@ -300,6 +320,24 @@ export const ProjectList = () => {
               </button>
             );
           })}
+          <button
+            type="button"
+            aria-pressed={stageFilter === CANCELLED_FILTER}
+            onClick={() =>
+              setStageFilter(
+                stageFilter === CANCELLED_FILTER ? "all" : CANCELLED_FILTER,
+              )
+            }
+            title="Projects marked as cancelled, whatever stage they reached"
+            className={`px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer ${
+              stageFilter === CANCELLED_FILTER
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {PROJECT_STAGES.length + 1}. Cancelled{" "}
+            <span className="opacity-75">({cancelledCount})</span>
+          </button>
         </div>
 
         {activeStageDef && (

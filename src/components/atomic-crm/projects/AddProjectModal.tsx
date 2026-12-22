@@ -256,8 +256,10 @@ export const AddProjectModal = ({
               </label>
               <input
                 id={ids.value}
-                type="number"
-                min="0"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="e.g. 1,500,000"
                 value={contractValue}
                 onChange={(e) => {
                   setContractValue(e.target.value);
@@ -266,7 +268,6 @@ export const AddProjectModal = ({
                     contractValue: undefined,
                   }));
                 }}
-                placeholder="150000"
                 className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-3 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-ring"
                 aria-invalid={Boolean(validationErrors.contractValue)}
               />

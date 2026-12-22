@@ -19,6 +19,10 @@ import { ReferenceField } from "@/components/admin/reference-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DealProjectAction } from "./DealProjectAction";
+import {
+  RecordDiscussionButton,
+  RecordDiscussionPanel,
+} from "../messenger/RecordDiscussion";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 
@@ -87,6 +91,10 @@ const DealShowContent = () => {
                 </>
               ) : (
                 <>
+                  <RecordDiscussionButton
+                    recordType="deal"
+                    recordId={record.id}
+                  />
                   <DealProjectAction deal={record} />
                   <ArchiveButton record={record} />
                   <EditButton />
@@ -174,6 +182,12 @@ const DealShowContent = () => {
               <p className="text-sm leading-6">{record.description}</p>
             </div>
           )}
+
+          <RecordDiscussionPanel
+            recordType="deal"
+            recordId={record.id}
+            className="my-4 sm:m-4"
+          />
 
           <div className="my-4 sm:m-4">
             <Separator className="mb-4" />

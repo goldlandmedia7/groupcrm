@@ -38,6 +38,7 @@ export const KeyboardShortcutsModal = ({
         },
         { keys: ["Esc"], description: "Close active modal, dialog, or drawer" },
         { keys: ["t"], description: "Toggle between Dark and Light mode" },
+        { keys: ["["], description: "Collapse or expand the left sidebar" },
       ],
     },
     {
