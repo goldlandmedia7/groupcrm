@@ -196,6 +196,15 @@ Each entry names the decision, why, and how to reverse it.
 2. Choosing a lead fills the client organisation and the lead's first contact (name, email, phone) only into fields that are still empty, so typed values are never overwritten.
 3. No database change: `quotations.deal_id` (FK to deals, on delete set null) already existed on QA. Older quotes that only carry `project_id` / `project_name` still show their project.
 4. Not yet done: copying the lead's quotes onto the project when a lead is converted.
+
+## Printed quotations and invoices on company letterhead (feat/quote-letterhead)
+
+1. Goldland quotations and tax invoices print and save as PDF on the Goldland letterhead, A4. The full letterhead page sits behind every printed page; each page keeps 53mm clear at the top and 28mm at the bottom so text never overlaps the header or footer artwork. Table headers repeat on each page and rows are never split.
+2. The letterhead is chosen by the document's `operating_company`. Abbadi Tech and Casavera have no letterhead yet, so their documents print on plain paper with the company name and no stamp. Adding theirs means one entry in `documents/letterheads.ts`.
+3. The Goldland stamp with the authorised signature is printed on every Goldland quotation and invoice, drafts included, because drafts are what gets sent to clients today.
+4. The stamp and letterhead are bundled app assets (hashed file names), not files in `public/`. Like any asset they can be downloaded by anyone who has the app's address; they are also on every document sent to clients.
+5. The printed invoice no longer falls back to a sample bank name and IBAN; bank details print only when the invoice has them.
+6. "Print / Save PDF" shows only the document (the app behind the dialog is hidden) and names the saved PDF after the document number.
 ## Lead and project discussions (feat/record-discussions, migration 20261222100000)
 
 1. Every lead and every project can have one discussion: a Messenger chat linked to the record (`conversations.discussion_deal_id` / `discussion_project_id`, unique). It is created the first time someone presses Discuss (or Start discussion), so records nobody talks about get no empty chat.

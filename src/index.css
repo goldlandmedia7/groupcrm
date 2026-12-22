@@ -211,3 +211,65 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Printed quotations and invoices (PrintableDocument). The document is
+   portalled into <body>; while one is mounted, printing shows only it. */
+.print-document {
+  display: none;
+}
+
+@page letterhead {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  body:has(> .print-document) > *:not(.print-document) {
+    display: none !important;
+  }
+  body:has(> .print-document) {
+    background: #fff !important;
+  }
+  .print-document {
+    display: block;
+    page: letterhead;
+    position: relative;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Fixed elements repeat on every printed page. */
+  .print-document-page {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 210mm;
+    height: 297mm;
+    z-index: 0;
+  }
+  .print-document-frame {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .print-document-frame > thead > tr > td,
+  .print-document-frame > tfoot > tr > td {
+    padding: 0;
+  }
+  /* Keep clear of the letterhead's header band (~50mm) and footer (~25mm). */
+  .print-document-top {
+    height: 53mm;
+  }
+  .print-document-bottom {
+    height: 28mm;
+  }
+  .print-document[data-letterhead="no"] .print-document-top,
+  .print-document[data-letterhead="no"] .print-document-bottom {
+    height: 15mm;
+  }
+  .print-document-body {
+    padding: 0 18mm;
+    vertical-align: top;
+  }
+}
