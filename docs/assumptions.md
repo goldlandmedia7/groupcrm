@@ -205,3 +205,18 @@ Each entry names the decision, why, and how to reverse it.
 2. The budget (contract value) field accepts "1,500,000" or "1 500 000"; anything else that is not an amount with at most 2 decimals is refused with a message. Before, the number field turned text with commas into an empty value, which was saved as 0. The field shows the amount as "AED 1,500,000" while typing. The same rule applies on New Project.
 3. A budget of 0 opens as an empty field (0 is what an import without a budget holds).
 4. Cancelled is a status, not a workflow stage. The Projects list shows it as a ninth chip, "9. Cancelled", after the eight stages; cancelled projects are left out of the stage counts and stage filters and are listed after the live projects. No database change.
+## Portals page layout (feat/portals-ui-refresh)
+
+- The page follows the Projects list pattern: title and subtitle, actions on the
+  right, search and company filter, category chips, card grid. The counter cards
+  ("100% Verified", "24/7 Smart") and the large notice were removed: they showed
+  no real data. The credential rule stays as one line under the filters.
+- Chip counts follow the company filter, so a count always matches what the chip shows.
+- Portals added by the team stay in this browser's storage (as before). Saved
+  entries are re-checked on load: an entry without a name or an http(s) link is skipped.
+- A team-added portal no longer gets an invented checklist or invented office hours;
+  it shows only what the person entered.
+- Hotlines accept short toll-free numbers (800 900, 993); the general phone rule
+  needs 7 digits and rejected the form's own example before.
+- Phone sizes: buttons and inputs are 40 px tall below the `sm` breakpoint, inputs use
+  16 px text so iOS does not zoom, and the hotline is a tap-to-call link.
