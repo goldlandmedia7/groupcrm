@@ -1,22 +1,35 @@
-import { X, MessageCircle, Printer, CheckCircle2 } from "lucide-react";
+import { MessageCircle, Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import type { Quotation } from "../types";
 import { PrintableDocument } from "../documents/PrintableDocument";
-import { printDocument } from "../documents/printing";
+import { formatAED, printDocument } from "../documents/printing";
 import { letterheadFor } from "../documents/letterheads";
+import { QuoteActionsMenu } from "./QuoteActionsMenu";
 import { QuoteDocument } from "./QuoteDocument";
-import { quoteSubjectLine } from "./quoteSubject";
+import { QuoteStatusBadge } from "./QuoteStatusBadge";
+import {
+  STATUS_ACTION,
+  quoteWhatsAppUrl,
+  type QuoteStatus,
+} from "./quoteStatus";
 
 interface QuoteViewModalProps {
   quote: Quotation | null;
   isOpen: boolean;
   onClose: () => void;
-  onStatusChange?: (quote: Quotation, newStatus: Quotation["status"]) => void;
+  onStatusChange?: (quote: Quotation, newStatus: QuoteStatus) => void;
   /** Lead id -> name, to show which enquiry the quote is for. */
   leadNames?: ReadonlyMap<string, string>;
 }
+
+/** The usual next step for a quotation, offered as the main button. */
+const NEXT_STATUS: Partial<Record<QuoteStatus, QuoteStatus>> = {
+  draft: "sent",
+  sent: "approved",
+};
+
+const TITLE_ID = "quote-view-title";
 
 export const QuoteViewModal = ({
   quote,
@@ -29,127 +42,87 @@ export const QuoteViewModal = ({
 
   if (!isOpen || !quote) return null;
 
-  const formatAED = (value: number) => {
-    return new Intl.NumberFormat("en-AE", {
-      style: "currency",
-      currency: "AED",
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
-
-  const getCleanPhone = (phone?: string) => {
-    if (!phone) return "";
-    return phone.replace(/[^0-9]/g, "");
-  };
-
-  // Generate WhatsApp formatted text
-  const cleanPhone = getCleanPhone(quote.client_phone);
-  const waMilestonesText = quote.payment_milestones
-    ? quote.payment_milestones
-        .map(
-          (m) =>
-            `• ${m.percentage}%: ${formatAED(m.amount)} (${m.description})`,
-        )
-        .join("\n")
-    : "";
-
-  const whatsappMessage = `*QUOTATION & COMMERCIAL PROPOSAL*
-*${quote.company_name}*
-TRN: ${quote.trn_number}
-----------------------------------------
-*Quotation No:* ${quote.quote_number}
-*Client:* ${quote.client_name} (${quote.client_company})
-*Date:* ${quote.issue_date}
-*Valid Until:* ${quote.valid_until}
-${quoteSubjectLine(quote, leadNames)}----------------------------------------
-*Financial Summary:*
-• Subtotal: ${formatAED(quote.subtotal)}
-• UAE VAT (5%): ${formatAED(quote.vat_amount)}
-*Grand Total: ${formatAED(quote.total_amount)}*
-----------------------------------------
-*Payment Milestones:*
-${waMilestonesText}
-----------------------------------------
-*Terms:* Official authority fees billed at actuals.
-Please reply to this WhatsApp message to confirm approval or request any revisions. Thank you for your business!`;
-
-  const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(whatsappMessage)}`;
-
-  const handlePrint = () => printDocument(quote.quote_number);
-
   const letterhead = letterheadFor(quote.operating_company);
+  const nextStatus = NEXT_STATUS[quote.status];
 
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center overflow-y-auto bg-background/80 p-2 backdrop-blur-sm animate-in fade-in duration-150 sm:p-4"
     >
-      <div className="w-full max-w-4xl bg-card rounded-2xl border border-border shadow-2xl p-4 sm:p-6 space-y-6 my-2 sm:my-6 animate-in zoom-in-95 duration-150">
-        {/* Top Action Bar (hidden when printing) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border print:hidden">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-sm font-bold text-primary">
-              {quote.quote_number}
-            </span>
-            <Badge
-              variant="outline"
-              className={`text-[10px] capitalize font-bold ${
-                quote.status === "approved"
-                  ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                  : quote.status === "sent"
-                    ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                    : "bg-slate-500/10 text-slate-400 border-slate-500/20"
-              }`}
-            >
-              {quote.status}
-            </Badge>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={TITLE_ID}
+        className="my-2 w-full max-w-4xl space-y-4 rounded-xl border border-border bg-card p-4 shadow-xl animate-in zoom-in-95 duration-150 sm:my-6 sm:p-5"
+      >
+        <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id={TITLE_ID}
+                className="text-base font-semibold tracking-tight tabular-nums"
+              >
+                Quotation {quote.quote_number}
+              </h2>
+              <QuoteStatusBadge status={quote.status} />
+            </div>
+            <p className="truncate text-xs text-muted-foreground">
+              {quote.client_name} · {formatAED(quote.total_amount)} · valid
+              until {quote.valid_until}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Share via WhatsApp */}
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors shadow-sm"
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-              Share via WhatsApp
-            </a>
-
-            {/* Print / Save PDF */}
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={handlePrint}
-              className="text-xs flex items-center gap-1.5"
+              className="h-8 gap-1.5 text-xs"
+              nativeButton={false}
+              render={
+                <a
+                  href={quoteWhatsAppUrl(quote, leadNames)}
+                  target="_blank"
+                  rel="noreferrer"
+                />
+              }
             >
-              <Printer className="w-3.5 h-3.5" />
+              <MessageCircle className="h-3.5 w-3.5" />
+              WhatsApp
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => printDocument(quote.quote_number)}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <Printer className="h-3.5 w-3.5" />
               Print / Save PDF
             </Button>
-
-            {onStatusChange && quote.status !== "approved" && (
+            {onStatusChange && nextStatus && (
               <Button
                 size="sm"
-                variant="outline"
-                onClick={() => onStatusChange(quote, "approved")}
-                className="text-xs flex items-center gap-1 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/10"
+                className="h-8 text-xs"
+                onClick={() => onStatusChange(quote, nextStatus)}
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Mark Approved
+                {STATUS_ACTION[nextStatus]}
               </Button>
             )}
-
-            <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground bg-muted border border-border rounded ml-1">
-              ESC
-            </kbd>
+            {onStatusChange && (
+              <QuoteActionsMenu
+                quote={quote}
+                leadNames={leadNames}
+                onStatusChange={onStatusChange}
+              />
+            )}
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+              aria-label="Close"
               title="Close (Esc)"
             >
-              <X className="w-5 h-5" />
+              <X className="h-5 w-5" />
             </button>
           </div>
         </div>
