@@ -16,13 +16,15 @@ import {
   Zap,
   Globe,
   CheckCircle2,
+  Mail,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { optionalUrl } from "../misc/validation/fields";
 import { useActiveTenant } from "@/hooks/useTenant";
-import { INITIAL_AUTHORITY_PORTALS } from "./portalData";
+import { INITIAL_AUTHORITY_PORTALS, ZOHO_MAIL_URL } from "./portalData";
 import { AddPortalModal } from "./AddPortalModal";
 import type { AuthorityPortal, AuthorityCategory } from "./types";
 
@@ -151,6 +153,9 @@ export const PortalsPage = () => {
   const developerCount = portalsList.filter(
     (p) => p.category === "developers",
   ).length;
+  const workspaceCount = portalsList.filter(
+    (p) => p.category === "workspace",
+  ).length;
 
   const getCompanyBadge = (comp: string) => {
     switch (comp) {
@@ -206,6 +211,12 @@ export const PortalsPage = () => {
           icon: <Building2 className="w-4 h-4 text-emerald-500" />,
           label: "Master Developer",
         };
+      case "workspace":
+        return {
+          badge: "bg-violet-500/15 text-violet-500 border-violet-500/30",
+          icon: <Mail className="w-4 h-4 text-violet-500" />,
+          label: "Email & workspace",
+        };
       case "municipalities":
       default:
         return {
@@ -231,14 +242,29 @@ export const PortalsPage = () => {
           </p>
         </div>
 
-        <Button
-          size="sm"
-          onClick={() => setIsAddModalOpen(true)}
-          className="text-xs flex items-center gap-1.5 shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          Add Portal Shortcut
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={ZOHO_MAIL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "text-xs shadow-sm no-underline",
+            )}
+          >
+            <Mail className="w-4 h-4" />
+            Open company email
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+          <Button
+            size="sm"
+            onClick={() => setIsAddModalOpen(true)}
+            className="text-xs flex items-center gap-1.5 shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            Add Portal Shortcut
+          </Button>
+        </div>
       </div>
 
       {/* KPI Cards Row */}
@@ -460,6 +486,18 @@ export const PortalsPage = () => {
             <Building2 className="w-3.5 h-3.5" />
             <span>Master Developers ({developerCount})</span>
           </button>
+          <button
+            type="button"
+            className={`px-3 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 ${
+              categoryFilter === "workspace"
+                ? "bg-violet-500/20 text-violet-500 border border-violet-500/30 font-semibold"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+            }`}
+            onClick={() => setCategoryFilter("workspace")}
+          >
+            <Mail className="w-3.5 h-3.5" />
+            <span>Email &amp; workspace ({workspaceCount})</span>
+          </button>
         </div>
       </Card>
 
@@ -469,6 +507,9 @@ export const PortalsPage = () => {
           const isFavorite = favorites.includes(portal.id);
           const isExpanded = expandedPortalId === portal.id;
           const theme = getCategoryTheme(portal.category);
+          const hasChecklist =
+            portal.required_documents.length > 0 ||
+            portal.submission_guidelines.length > 0;
 
           return (
             <Card
@@ -548,21 +589,25 @@ export const PortalsPage = () => {
                 {/* Card Actions Footer */}
                 <div className="space-y-3 pt-2">
                   <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
-                    <button
-                      type="button"
-                      className="text-xs text-muted-foreground hover:text-foreground font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                      onClick={() =>
-                        setExpandedPortalId(isExpanded ? null : portal.id)
-                      }
-                    >
-                      <FileCheck className="w-3.5 h-3.5 text-primary" />
-                      Submission Checklist
-                      {isExpanded ? (
-                        <ChevronUp className="w-3.5 h-3.5 ml-0.5" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5 ml-0.5" />
-                      )}
-                    </button>
+                    {hasChecklist ? (
+                      <button
+                        type="button"
+                        className="text-xs text-muted-foreground hover:text-foreground font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                        onClick={() =>
+                          setExpandedPortalId(isExpanded ? null : portal.id)
+                        }
+                      >
+                        <FileCheck className="w-3.5 h-3.5 text-primary" />
+                        Submission Checklist
+                        {isExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5 ml-0.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 ml-0.5" />
+                        )}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
 
                     <a
                       href={portal.url}
@@ -574,14 +619,16 @@ export const PortalsPage = () => {
                         size="sm"
                         className="text-xs flex items-center gap-1.5 shadow-xs"
                       >
-                        Open Portal
+                        {portal.category === "workspace"
+                          ? "Open"
+                          : "Open Portal"}
                         <ExternalLink className="w-3.5 h-3.5" />
                       </Button>
                     </a>
                   </div>
 
                   {/* Collapsible Guidelines Drawer */}
-                  {isExpanded && (
+                  {isExpanded && hasChecklist && (
                     <div className="p-3.5 rounded-xl bg-muted/30 border border-border/60 text-xs space-y-3 animate-in fade-in duration-150">
                       <div>
                         <span className="font-bold text-primary uppercase tracking-wider text-[10px] block mb-1">

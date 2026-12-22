@@ -13,6 +13,7 @@ import {
   FileText,
   HardHat,
   CalendarRange,
+  MessageSquareText,
 } from "lucide-react";
 import {
   Card,
@@ -30,6 +31,8 @@ import { TeamTab } from "./TeamTab";
 import { DocumentsNOCTab } from "./DocumentsNOCTab";
 import { GanttTimelineTab } from "./GanttTimelineTab";
 import { ProjectAdvanceSummary } from "./ProjectAdvanceSummary";
+import { ProjectNotesTab } from "./notes/ProjectNotesTab";
+import { ProjectAuthorityBadges } from "./ProjectAuthorityBadges";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import type { Project } from "../types";
 
@@ -38,7 +41,13 @@ export const ProjectShow = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   type TabType =
-    "milestones" | "daily_logs" | "tasks" | "gantt" | "team" | "documents";
+    | "milestones"
+    | "daily_logs"
+    | "tasks"
+    | "gantt"
+    | "team"
+    | "documents"
+    | "notes";
   const validTabs: TabType[] = [
     "milestones",
     "daily_logs",
@@ -46,6 +55,7 @@ export const ProjectShow = () => {
     "gantt",
     "team",
     "documents",
+    "notes",
   ];
 
   const initialTab = searchParams.get("tab") as TabType;
@@ -219,6 +229,7 @@ export const ProjectShow = () => {
                 {project.scope_summary}
               </CardDescription>
               <ProjectAdvanceSummary project={project} />
+              <ProjectAuthorityBadges project={project} />
             </div>
             <div className="text-left md:text-right shrink-0 p-3 rounded-xl bg-muted/40 border border-border/60">
               <span className="text-[11px] text-muted-foreground uppercase font-semibold block">
@@ -302,7 +313,7 @@ export const ProjectShow = () => {
               Handover
             </span>
             <p className="font-semibold text-foreground font-mono">
-              {project.target_completion_date}
+              {project.target_completion_date ?? "Not set"}
             </p>
           </div>
           <div className="space-y-1">
@@ -433,6 +444,19 @@ export const ProjectShow = () => {
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleTabSelect("notes")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all border-b-2 whitespace-nowrap ${
+              activeTab === "notes"
+                ? "border-primary text-primary bg-primary/5"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
+            }`}
+          >
+            <MessageSquareText className="w-4 h-4" />
+            Notes & Reviews
+          </button>
         </div>
       </div>
 
@@ -459,6 +483,8 @@ export const ProjectShow = () => {
         {activeTab === "documents" && (
           <DocumentsNOCTab project={project} onRefresh={refetch} />
         )}
+
+        {activeTab === "notes" && <ProjectNotesTab project={project} />}
       </div>
     </div>
   );

@@ -92,7 +92,18 @@ describe("ContactShow", () => {
 
     const screen = await render(
       <StoryWrapper
-        data={{ contacts: [buildContact({ id: 1, first_name: "Ada" })] }}
+        data={{
+          contacts: [
+            // With an avatar already set, saving skips the Gravatar/favicon
+            // lookup, which goes over the network and made this test depend
+            // on gravatar.com answering quickly.
+            buildContact({
+              id: 1,
+              first_name: "Ada",
+              avatar: { src: "https://example.test/ada.png" },
+            }),
+          ],
+        }}
       >
         <DataProviderListener />
         <ContactEditSheet open onOpenChange={() => {}} contactId={1} />
@@ -115,6 +126,48 @@ describe("ContactShow", () => {
       .toBe("Grace");
     expect(screen.getByText("Element updated").query()).toBeNull();
     expect(screen.getByRole("button", { name: /undo/i }).query()).toBeNull();
+  });
+
+  it("keeps what the user typed when the contact reloads in the background", async () => {
+    let dataProvider: DataProvider | null = null;
+    let queryClient: ReturnType<typeof useQueryClient> | null = null;
+    const Listener = () => {
+      dataProvider = useDataProvider();
+      queryClient = useQueryClient();
+      return null;
+    };
+    const contact = buildContact({
+      id: 1,
+      first_name: "Ada",
+      last_name: "Lovelace",
+      avatar: { src: "https://example.test/ada.png" },
+    });
+
+    const screen = await render(
+      <StoryWrapper data={{ contacts: [contact] }}>
+        <Listener />
+        <ContactEditSheet open onOpenChange={() => {}} contactId={1} />
+      </StoryWrapper>,
+    );
+    await expect
+      .element(screen.getByLabelText(/first name/i))
+      .toHaveValue("Ada");
+    await screen.getByLabelText(/first name/i).fill("Grace");
+
+    // Someone else changes another field; the sheet's record refetches.
+    await dataProvider!.update("contacts", {
+      id: 1,
+      data: { last_name: "Byron" },
+      previousData: contact,
+    });
+    await queryClient!.invalidateQueries();
+
+    await expect
+      .element(screen.getByLabelText(/last name/i))
+      .toHaveValue("Byron");
+    await expect
+      .element(screen.getByLabelText(/first name/i))
+      .toHaveValue("Grace");
   });
 
   it("shows the new note after creating it", async () => {

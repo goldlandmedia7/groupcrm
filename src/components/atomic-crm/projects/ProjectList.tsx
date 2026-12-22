@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import {
   Calendar,
   CheckCircle2,
+  FileUp,
   Layers,
   MapPin,
   Plus,
@@ -17,6 +18,11 @@ import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import type { Project } from "../types";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import { AddProjectModal } from "./AddProjectModal";
+import { ProjectAuthorityBadges } from "./ProjectAuthorityBadges";
+import { ProjectImportDialog } from "./import/ProjectImportDialog";
+
+/** Projects are filtered on the page, so load them all at once. */
+const PROJECTS_PAGE_SIZE = 1000;
 
 export const ProjectList = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
@@ -25,13 +31,14 @@ export const ProjectList = () => {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const {
     data: projects = [],
     isPending,
     refetch,
   } = useGetList<Project>("projects", {
-    pagination: { page: 1, perPage: 100 },
+    pagination: { page: 1, perPage: PROJECTS_PAGE_SIZE },
     sort: { field: "created_at", order: "DESC" },
   });
 
@@ -79,12 +86,17 @@ export const ProjectList = () => {
 
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
-        const matchName = p.name.toLowerCase().includes(q);
-        const matchRef = p.reference_no.toLowerCase().includes(q);
-        const matchLocation = p.site_location.toLowerCase().includes(q);
-        const matchStage = p.current_stage.toLowerCase().includes(q);
-        if (!matchName && !matchRef && !matchLocation && !matchStage)
-          return false;
+        const searchable = [
+          p.name,
+          p.reference_no,
+          p.site_location,
+          p.current_stage,
+          ...(p.authorities ?? []),
+        ];
+        const isMatch = searchable.some((value) =>
+          (value ?? "").toLowerCase().includes(q),
+        );
+        if (!isMatch) return false;
       }
 
       return true;
@@ -235,6 +247,15 @@ export const ProjectList = () => {
           <CanAccess resource="projects" action="create">
             <Button
               size="sm"
+              variant="outline"
+              className="h-9 gap-1.5 text-xs"
+              onClick={() => setIsImportOpen(true)}
+            >
+              <FileUp className="h-3.5 w-3.5" />
+              Import
+            </Button>
+            <Button
+              size="sm"
               className="h-9 gap-1.5 text-xs"
               onClick={() => setIsAddModalOpen(true)}
             >
@@ -362,6 +383,8 @@ export const ProjectList = () => {
                     {project.scope_summary}
                   </p>
 
+                  <ProjectAuthorityBadges project={project} />
+
                   {/* Stage badge & progress bar */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
@@ -392,7 +415,11 @@ export const ProjectList = () => {
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Calendar className="h-3 w-3 shrink-0" />
-                      <span>Due: {project.target_completion_date}</span>
+                      <span>
+                        {project.target_completion_date
+                          ? `Due: ${project.target_completion_date}`
+                          : "No due date"}
+                      </span>
                     </div>
                     <div className="flex items-center justify-end gap-1.5">
                       <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
@@ -413,6 +440,13 @@ export const ProjectList = () => {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onCreated={() => refetch()}
+        defaultTenantId={defaultTenantId}
+      />
+      <ProjectImportDialog
+        key={defaultTenantId}
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onImported={() => refetch()}
         defaultTenantId={defaultTenantId}
       />
     </div>

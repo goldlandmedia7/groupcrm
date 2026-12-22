@@ -189,6 +189,7 @@ export const AddPortalModal = ({
                 <option value="civil_defence">Civil Defence</option>
                 <option value="utilities">Utilities</option>
                 <option value="developers">Developers</option>
+                <option value="workspace">Email &amp; workspace</option>
               </select>
             </div>
 

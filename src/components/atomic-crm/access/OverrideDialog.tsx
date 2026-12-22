@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { userAccessOverrideSchema } from "./accessSchemas";
 import { invokeAccess, type AccessTenant, type UserRow } from "./accessApi";
+import { actionName, moduleName } from "./permissionNames";
 import { SCOPE_LABELS, scopeOptionsFor, type DataScope } from "./scopes";
 import { Modal, ModalActions } from "./AccessModal";
 import { errorMessage } from "../misc/validation/formErrors";
@@ -97,7 +98,9 @@ export function OverrideDialog({
                 key={permission.permission_key}
                 value={permission.permission_key}
               >
-                {permission.module} · {permission.action}
+                {moduleName(permission.module)} ·{" "}
+                {actionName(permission.action)}
+                {permission.description ? ` (${permission.description})` : ""}
               </option>
             ))}
           </select>

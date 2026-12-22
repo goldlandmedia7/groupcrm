@@ -80,6 +80,8 @@ export const DealCreate = ({ open }: { open: boolean }) => {
           <Form
             defaultValues={{
               sales_id: identity?.id,
+              // The person creating the lead manages it until reassigned.
+              owner_id: identity?.id,
               contact_ids: [],
               index: 0,
             }}

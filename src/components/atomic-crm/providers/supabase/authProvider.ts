@@ -29,7 +29,11 @@ const getBaseAuthProvider = () =>
       }
 
       const userId = sessionData.session.user.id;
-      const sale = await loadSaleProfile(userId);
+      // loadSaleProfile resolves to { sale, error }, not the sale itself.
+      // Reading the wrapper as the sale made every user fall through to the
+      // fallback below, so identity.id became the auth UUID instead of the
+      // numeric sales.id that sales_id / owner_id columns expect.
+      const { sale } = (await loadSaleProfile(userId)) ?? { sale: null };
 
       if (sale != null && sale.user_id) {
         return toCrmIdentity(sale);
