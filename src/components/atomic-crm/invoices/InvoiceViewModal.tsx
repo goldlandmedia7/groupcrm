@@ -1,14 +1,12 @@
-import {
-  X,
-  MessageCircle,
-  Printer,
-  Building2,
-  CheckCircle2,
-} from "lucide-react";
+import { X, MessageCircle, Printer, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import type { Invoice } from "../types";
+import { PrintableDocument } from "../documents/PrintableDocument";
+import { printDocument } from "../documents/printing";
+import { letterheadFor } from "../documents/letterheads";
+import { InvoiceDocument } from "./InvoiceDocument";
 
 interface InvoiceViewModalProps {
   invoice: Invoice | null;
@@ -35,9 +33,8 @@ export const InvoiceViewModal = ({
     }).format(value);
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const handlePrint = () => printDocument(invoice.invoice_number);
+  const letterhead = letterheadFor(invoice.operating_company);
 
   const handleWhatsApp = () => {
     const cleanPhone = (invoice.client_phone || "+971501234567").replace(
@@ -87,7 +84,7 @@ export const InvoiceViewModal = ({
       onClick={handleBackdropClick}
       className="fixed inset-0 z-50 flex items-center-safe justify-center p-2 sm:p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
     >
-      <div className="relative w-full max-w-3xl bg-card text-card-foreground border border-border rounded-2xl shadow-2xl overflow-hidden my-2 sm:my-8 animate-in zoom-in-95 duration-150 print:border-none print:shadow-none print:p-0">
+      <div className="relative w-full max-w-3xl bg-card text-card-foreground border border-border rounded-2xl shadow-2xl overflow-hidden my-2 sm:my-8 animate-in zoom-in-95 duration-150">
         {/* Top Control Bar (Hidden during print) */}
         <div className="flex items-center justify-between p-4 border-b border-border/80 bg-muted/40 print:hidden">
           <div className="flex items-center gap-2">
@@ -153,181 +150,10 @@ export const InvoiceViewModal = ({
           </div>
         </div>
 
-        {/* Printable Tax Invoice Sheet */}
-        <div className="p-8 space-y-6 bg-card print:bg-white print:text-black">
-          {/* Header & Logo */}
-          <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b border-border/60 pb-6 print:border-black/20">
-            <div>
-              <div className="flex items-center gap-2 text-primary print:text-black">
-                <Building2 className="w-6 h-6" />
-                <h2 className="text-xl font-bold">{invoice.company_name}</h2>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 print:text-gray-600">
-                Tax Registration No (TRN):{" "}
-                <span className="font-mono font-bold text-foreground print:text-black">
-                  {invoice.trn_number}
-                </span>
-              </p>
-              <p className="text-xs text-muted-foreground print:text-gray-600">
-                Dubai, United Arab Emirates • info@groupcrm.ae
-              </p>
-            </div>
-
-            <div className="text-left sm:text-right space-y-1">
-              <div className="text-lg font-black tracking-wider text-foreground uppercase print:text-black">
-                TAX INVOICE
-              </div>
-              <p className="text-xs font-mono font-bold text-primary print:text-black">
-                {invoice.invoice_number}
-              </p>
-              <p className="text-xs text-muted-foreground print:text-gray-600">
-                Issue Date: {invoice.issue_date}
-              </p>
-              <p className="text-xs text-muted-foreground print:text-gray-600">
-                Due Date:{" "}
-                <span className="font-semibold text-foreground print:text-black">
-                  {invoice.due_date}
-                </span>
-              </p>
-            </div>
-          </div>
-
-          {/* Client & Project Particulars */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-muted/20 border border-border/40 print:bg-transparent print:border-black/20 text-xs">
-            <div>
-              <span className="font-bold text-muted-foreground uppercase tracking-wider print:text-gray-600">
-                BILLED TO:
-              </span>
-              <p className="font-bold text-sm text-foreground mt-1 print:text-black">
-                {invoice.client_name}
-              </p>
-              <p className="text-muted-foreground print:text-gray-600">
-                {invoice.client_company}
-              </p>
-              <p className="text-muted-foreground print:text-gray-600">
-                Mobile: {invoice.client_phone}
-              </p>
-              <p className="text-muted-foreground print:text-gray-600">
-                Email: {invoice.client_email}
-              </p>
-            </div>
-
-            <div>
-              <span className="font-bold text-muted-foreground uppercase tracking-wider print:text-gray-600">
-                PROJECT PARTICULARS:
-              </span>
-              <p className="font-bold text-sm text-foreground mt-1 print:text-black">
-                {invoice.project_name || "General Commercial Fitout"}
-              </p>
-              {invoice.quotation_ref && (
-                <p className="text-muted-foreground print:text-gray-600">
-                  Quotation Ref:{" "}
-                  <span className="font-mono font-semibold">
-                    {invoice.quotation_ref}
-                  </span>
-                </p>
-              )}
-              <p className="text-muted-foreground print:text-gray-600">
-                Jurisdiction: Dubai, United Arab Emirates
-              </p>
-            </div>
-          </div>
-
-          {/* Financial Calculation Breakdown */}
-          <div className="border border-border/60 rounded-xl overflow-x-auto print:overflow-visible print:border-black/20">
-            <table className="w-full min-w-[520px] text-xs print:min-w-0">
-              <thead className="bg-muted/40 border-b border-border/60 print:bg-gray-100 print:border-black/20">
-                <tr>
-                  <th className="p-3 text-left font-bold text-muted-foreground print:text-black">
-                    DESCRIPTION / SCOPE OF BILLING
-                  </th>
-                  <th className="p-3 text-right font-bold text-muted-foreground print:text-black">
-                    AMOUNT (AED)
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/40 print:divide-black/10">
-                <tr>
-                  <td className="p-3 text-foreground print:text-black font-medium">
-                    Certified Commercial Milestone Progress Billing
-                    <p className="text-[11px] text-muted-foreground print:text-gray-600">
-                      As per agreed contractual stages and engineer inspection
-                      sign-off.
-                    </p>
-                  </td>
-                  <td className="p-3 text-right font-mono font-semibold text-foreground print:text-black">
-                    {formatAED(invoice.gross_amount)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-
-            {/* Calculations Box */}
-            <div className="p-4 bg-muted/20 border-t border-border/60 space-y-2 text-xs print:bg-transparent print:border-black/20">
-              <div className="flex justify-between text-muted-foreground print:text-gray-600">
-                <span>Gross Milestone Subtotal:</span>
-                <span className="font-mono font-medium">
-                  {formatAED(invoice.gross_amount)}
-                </span>
-              </div>
-              <div className="flex justify-between text-amber-500 print:text-black">
-                <span>UAE Federal VAT (5%):</span>
-                <span className="font-mono font-medium">
-                  +{formatAED(invoice.vat_amount)}
-                </span>
-              </div>
-              <div className="flex justify-between text-blue-400 print:text-black">
-                <span>Less: 10% Defect Liability Retention (DLP Escrow):</span>
-                <span className="font-mono font-medium">
-                  -{formatAED(invoice.retention_amount)}
-                </span>
-              </div>
-              <div className="border-t border-border/60 pt-2 flex justify-between text-sm font-bold text-foreground print:text-black">
-                <span>Net Invoice Payable:</span>
-                <span className="font-mono">
-                  {formatAED(invoice.net_payable)}
-                </span>
-              </div>
-              <div className="flex justify-between text-emerald-400 print:text-black">
-                <span>Collections Received to Date:</span>
-                <span className="font-mono font-semibold">
-                  {formatAED(invoice.amount_paid)}
-                </span>
-              </div>
-              <div className="border-t border-border/80 pt-2 flex justify-between text-base font-black text-foreground print:text-black">
-                <span>Balance Outstanding Due:</span>
-                <span className="font-mono text-primary print:text-black">
-                  {formatAED(invoice.balance_due)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Bank Wire Details & Terms */}
-          <div className="p-4 rounded-xl border border-border/40 bg-muted/10 space-y-2 text-xs print:border-black/20">
-            <span className="font-bold text-foreground uppercase tracking-wider print:text-black">
-              Bank Wire Transfer Details:
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-muted-foreground print:text-gray-700">
-              <div>
-                <span>Bank: </span>
-                <span className="font-semibold text-foreground print:text-black">
-                  {invoice.bank_name || "Emirates NBD"}
-                </span>
-              </div>
-              <div>
-                <span>IBAN: </span>
-                <span className="font-mono font-bold text-foreground print:text-black">
-                  {invoice.bank_iban || "AE450260001002345678001"}
-                </span>
-              </div>
-            </div>
-            {invoice.notes && (
-              <p className="text-[11px] text-muted-foreground pt-1 print:text-gray-600">
-                <span className="font-semibold">Notes:</span> {invoice.notes}
-              </p>
-            )}
-          </div>
+        <div className="p-3 sm:p-6">
+          <PrintableDocument letterhead={letterhead}>
+            <InvoiceDocument invoice={invoice} letterhead={letterhead} />
+          </PrintableDocument>
         </div>
       </div>
     </div>
