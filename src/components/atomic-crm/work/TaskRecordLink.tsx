@@ -2,23 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { FolderKanban, Target } from "lucide-react";
 import { getSupabaseClient } from "../providers/supabase/supabase";
+import { taskRecord, type LinkedRecord, type RecordKind } from "./taskRecord";
 import type { WorkTask } from "./workTypes";
-
-type RecordKind = "project" | "lead";
-
-interface LinkedRecord {
-  kind: RecordKind;
-  id: number;
-}
-
-/** The record a task belongs to: its project, else the lead it came from. */
-export const taskRecord = (
-  task: Pick<WorkTask, "project_id" | "deal_id">,
-): LinkedRecord | null => {
-  if (task.project_id) return { kind: "project", id: task.project_id };
-  if (task.deal_id) return { kind: "lead", id: task.deal_id };
-  return null;
-};
 
 const TABLE: Record<RecordKind, string> = {
   project: "projects",
