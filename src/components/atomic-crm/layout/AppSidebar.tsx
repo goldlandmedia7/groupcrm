@@ -15,7 +15,10 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useUnreadMessageCount } from "../messenger/useUnreadMessageCount";
 import { useConfigurationContext } from "../root/ConfigurationContext";
+import { useWorkContext } from "../work/useWorkData";
+import { UnreadBadge } from "./UnreadBadge";
 import { isNavItemActive } from "./mobileNavItems";
 import { SIDEBAR_NAV_GROUPS } from "./sidebarNavGroups";
 
@@ -75,6 +78,8 @@ const SidebarToggleButton = () => {
  */
 export const AppSidebar = () => {
   const { pathname } = useLocation();
+  const { userId } = useWorkContext();
+  const unreadMessages = useUnreadMessageCount(userId);
   const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
   const { toggleSidebar } = useSidebar();
   useToggleShortcut(toggleSidebar);
@@ -136,6 +141,12 @@ export const AppSidebar = () => {
                         >
                           <Icon />
                           <span>{item.label}</span>
+                          {item.to === "/messages" && unreadMessages > 0 && (
+                            <UnreadBadge
+                              count={unreadMessages}
+                              className="ms-auto group-data-[collapsible=icon]:hidden"
+                            />
+                          )}
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     );

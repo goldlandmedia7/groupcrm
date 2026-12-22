@@ -33,6 +33,8 @@ vi.mock("@/components/atomic-crm/providers/supabase/supabase", () => {
   };
 });
 
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { AppSidebar } from "./AppSidebar";
 import { MobileNavigation } from "./MobileNavigation";
 
 const ME = "00000000-0000-4000-8000-000000000007";
@@ -80,6 +82,27 @@ describe("unread messages badge", () => {
 
     await expect
       .element(page.getByRole("link", { name: "Messages", exact: true }))
+      .toBeVisible();
+  });
+
+  it("shows unread chat messages on the desktop sidebar's Messages link", async () => {
+    await page.viewport(1280, 800);
+    unread.fetch.mockResolvedValue([message(14), message(15)]);
+    render(
+      <StoryWrapper
+        initialEntries={["/"]}
+        authProvider={{
+          getIdentity: async () => ({ id: ME, user_id: ME, fullName: "Aisha" }),
+        }}
+      >
+        <SidebarProvider defaultOpen>
+          <AppSidebar />
+        </SidebarProvider>
+      </StoryWrapper>,
+    );
+
+    await expect
+      .element(page.getByRole("link", { name: /Messages\s*2 unread messages/ }))
       .toBeVisible();
   });
 });
