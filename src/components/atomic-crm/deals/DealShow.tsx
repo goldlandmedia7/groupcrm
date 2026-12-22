@@ -18,6 +18,7 @@ import { ReferenceArrayField } from "@/components/admin/reference-array-field";
 import { ReferenceField } from "@/components/admin/reference-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DealProjectAction } from "./DealProjectAction";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 
@@ -86,6 +87,7 @@ const DealShowContent = () => {
                 </>
               ) : (
                 <>
+                  <DealProjectAction deal={record} />
                   <ArchiveButton record={record} />
                   <EditButton />
                 </>

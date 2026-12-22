@@ -185,6 +185,8 @@ export type Deal = {
   high_risk?: boolean;
   risk_reason?: string;
   next_followup_at?: string;
+  /** Set when the lead was converted to a project */
+  converted_at?: string | null;
 } & Pick<RaRecord, "id">;
 
 export type ProjectNoteKind = "comment" | "review";
@@ -267,10 +269,16 @@ export type Project = {
   name: string;
   reference_no: string;
   tenant_id: number; // 1: Goldland, 2: Abbadi, 3: Casavera
-  deal_id?: Identifier;
+  /** Lead this project was converted from */
+  deal_id?: Identifier | null;
   company_id?: Identifier;
   contact_id?: Identifier;
   engineer_id?: Identifier;
+  /** Advance the client paid before the project started (converted leads) */
+  advance_amount?: number | null;
+  advance_paid_on?: string | null;
+  advance_method?: string | null;
+  advance_reference?: string | null;
   status: "in_progress" | "on_hold" | "completed" | "delayed" | "cancelled";
   current_stage: string;
   progress_percent: number;

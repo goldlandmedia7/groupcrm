@@ -125,6 +125,10 @@ describe("other form schemas", () => {
       engineerId: "",
       siteLocation: "",
       scope: "",
+      advanceAmount: "10000",
+      advancePaidOn: TODAY,
+      advanceMethod: "cash",
+      advanceReference: "",
     });
     expect(result.errors).toEqual({
       contractValue: "Contract value cannot be negative",
