@@ -27,7 +27,7 @@ function toChatError(
 
 export interface CreateConversationInput {
   tenantId: number;
-  type: Exclude<ConversationType, "issue">;
+  type: Exclude<ConversationType, "issue" | "lead">;
   name?: string;
   participantIds: string[];
   description?: string;

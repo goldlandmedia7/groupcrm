@@ -45,4 +45,46 @@ describe("ProjectList", () => {
     await screen.getByPlaceholder("Search projects, ref, stage...").fill("xyz");
     await expect.element(screen.getByText("No projects found")).toBeVisible();
   });
+
+  it("keeps cancelled projects out of the stages and lists them last, under 9. Cancelled", async () => {
+    const cancelled = {
+      ...importedProject,
+      id: 2,
+      name: "Cancelled warehouse",
+      status: "cancelled",
+      current_stage: "Submitted",
+      created_at: "2026-12-05T00:00:00Z",
+    } as unknown as Project;
+    const screen = await render(
+      <StoryWrapper data={{ projects: [cancelled, importedProject] }}>
+        <ProjectList />
+      </StoryWrapper>,
+    );
+
+    await expect
+      .element(screen.getByRole("button", { name: "4. Submitted (1)" }))
+      .toBeVisible();
+    const cancelledChip = screen.getByRole("button", {
+      name: "9. Cancelled (1)",
+    });
+    await expect.element(cancelledChip).toBeVisible();
+
+    // Newer, but cancelled: shown after the live project.
+    const titles = () =>
+      Array.from(
+        screen.container.querySelectorAll('[data-slot="card-title"]'),
+        (title) => title.textContent,
+      );
+    await expect.element(screen.getByText("Cancelled warehouse")).toBeVisible();
+    expect(titles()).toEqual(["Marina office", "Cancelled warehouse"]);
+
+    await screen.getByRole("button", { name: "4. Submitted (1)" }).click();
+    await expect
+      .element(screen.getByText("Cancelled warehouse"))
+      .not.toBeInTheDocument();
+
+    await cancelledChip.click();
+    await expect.element(cancelledChip).toHaveAttribute("aria-pressed", "true");
+    expect(titles()).toEqual(["Cancelled warehouse"]);
+  });
 });
