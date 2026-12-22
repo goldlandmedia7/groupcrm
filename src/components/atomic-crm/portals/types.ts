@@ -3,6 +3,8 @@ export type PortalCategory =
 
 export type AuthorityCategory = "all" | PortalCategory;
 
+export type OperatingCompany = "goldland" | "abbadi" | "casavera";
+
 export interface AuthorityPortal {
   id: string;
   name: string;
@@ -10,7 +12,7 @@ export interface AuthorityPortal {
   category: PortalCategory;
   url: string;
   description: string;
-  operating_companies: Array<"goldland" | "abbadi" | "casavera">;
+  operating_companies: OperatingCompany[];
   submission_guidelines: string[];
   required_documents: string[];
   contact_hotline?: string;

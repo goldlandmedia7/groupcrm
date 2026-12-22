@@ -273,7 +273,8 @@ export type Project = {
   deal_id?: Identifier | null;
   company_id?: Identifier;
   contact_id?: Identifier;
-  engineer_id?: Identifier;
+  /** Project lead (a sales id); null when nobody is assigned. */
+  engineer_id?: Identifier | null;
   /** Advance the client paid before the project started (converted leads) */
   advance_amount?: number | null;
   advance_paid_on?: string | null;
@@ -661,8 +662,12 @@ export type SearchResult = {
 export type Conversation = {
   id: number;
   tenant_id: number;
-  type: "dm" | "channel" | "project" | "issue";
+  type: "dm" | "channel" | "project" | "issue" | "lead";
   name?: string;
+  /** Lead this chat discusses (lead and converted-lead chats). */
+  discussion_deal_id?: Identifier | null;
+  /** Project this chat discusses. */
+  discussion_project_id?: Identifier | null;
   description?: string;
   /** UI-only; not stored. */
   posting_policy?: "everyone" | "managers_only";

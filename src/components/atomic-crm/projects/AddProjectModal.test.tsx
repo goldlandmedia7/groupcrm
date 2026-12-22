@@ -21,7 +21,7 @@ const fillRequiredFields = async (
   await screen
     .getByPlaceholder("e.g. Business Bay Office Fit-Out & DEWA Approval")
     .fill("Marina villa fit-out");
-  await screen.getByPlaceholder("150000").fill("250000");
+  await screen.getByLabelText("Contract Value (AED)").fill("250,000");
 };
 
 describe("AddProjectModal", () => {
