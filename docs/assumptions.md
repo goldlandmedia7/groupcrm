@@ -361,3 +361,22 @@ Each entry names the decision, why, and how to reverse it.
    already audited.
 5. Shown as a History tab on projects and a collapsible History section on leads,
    quotations and invoices (loaded only when opened). Bank IBANs are not logged.
+## Shared calendar v1 (feat/shared-calendar)
+
+1. `/calendar` reads four existing sources through the data provider, one request
+   per source for the visible month grid: tasks (`due_date`), lead follow-ups
+   (`leads.next_followup_at`), expected closings (`deals.expected_closing_date`) and
+   meetings (`scheduled_start`). No new table, view or migration: each table's row
+   security decides what a person sees, and the company switcher narrows it.
+2. The page is guarded by the existing `my-day.view` permission (it is part of the
+   personal workspace) instead of a new `calendar` permission, which would need a
+   migration. Each item type also needs that module's `list` permission
+   (`tasks`, `leads`, `deals`, `meetings`); types the person cannot open are not
+   requested and their filter chip is hidden.
+3. "Mine" means: tasks assigned to me, leads and deals I own, meetings I host or was
+   invited to. "Everyone I can see" drops that filter, not the security rules.
+4. Left out: cancelled tasks and meetings; follow-ups and closing dates of leads or
+   deals that are won, lost or junk. Each source returns at most 500 items a month.
+5. View-only in v1: no drag to reschedule, no week/day time grid. Month view on
+   desktop, agenda list by default on phones; month, view, scope and types are kept
+   in the URL.
