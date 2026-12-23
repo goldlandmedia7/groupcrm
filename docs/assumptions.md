@@ -361,3 +361,33 @@ Each entry names the decision, why, and how to reverse it.
    already audited.
 5. Shown as a History tab on projects and a collapsible History section on leads,
    quotations and invoices (loaded only when opened). Bank IBANs are not logged.
+
+## Master quotation terms (feat/quotation-master-terms, migration 20261223180000)
+
+1. Each operating company has one master "General terms & conditions" template,
+   kept as numbered versions in `quotation_terms_versions`: at most one draft and
+   one published version per company. Publishing archives the previous version.
+   Published and archived versions never change; a "restore" copies one into the
+   draft, which must be published again.
+2. Editing and publishing need the new `quotation_terms.manage` permission
+   (Super Admin group-wide, Company Admin in their company, by default; managed in
+   Users & access). Publishing and restoring go through `crm_publish_quotation_terms`
+   / `crm_restore_quotation_terms` and are written to the audit log. Status,
+   version and authorship columns are not writable by the browser.
+3. A new quotation gets a frozen copy (`terms_snapshot`, `terms_version_id`) of its
+   company's published version, set by the database on insert. Edits never change
+   it. Quotations made before this change keep their free-text terms (`notes`) and
+   show them as before.
+4. Introduction, closing statement and the signatory line are part of the master
+   template, because they are the same on every quotation.
+5. Scope of works, exclusions and the payment schedule belong to each quotation;
+   nothing is copied from earlier quotations. A milestone is a percentage or a
+   fixed amount: fixed amounts are taken first, percentages split the rest and must
+   make 100%; a fixed-only schedule must equal the total. Commonly used scope and
+   exclusion items can be saved as company suggestions (`quotation_snippets`) and
+   are only added when someone picks them.
+6. Goldland's published version 1 is seeded from its approved quotation wording
+   (GLE-412) with spelling and grammar tidied and the meaning unchanged. Abbadi Tech
+   and Casavera have no master terms until an administrator publishes some.
+7. Quotations stay in AED. Other currencies are not offered yet, because the
+   quotation totals, invoices and WhatsApp messages all assume AED.

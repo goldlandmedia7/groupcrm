@@ -1,18 +1,58 @@
-import type { Quotation } from "../types";
+import type { Quotation, QuoteSectionItem } from "../types";
 import {
   DocumentTitle,
   PartyBlock,
   SignatureBlock,
 } from "../documents/DocumentParts";
-import { formatAED } from "../documents/printing";
 import type { Letterhead } from "../documents/letterheads";
+import { GeneralTermsSection } from "./terms/GeneralTermsSection";
+import { QuotePricing } from "./QuotePricing";
 import { quoteSubject } from "./quoteSubject";
 
+/** What the document needs: a saved quotation or a form preview. */
+export type QuoteDocumentData = Omit<
+  Quotation,
+  "id" | "created_at" | "updated_at"
+>;
+
 interface QuoteDocumentProps {
-  quote: Quotation;
+  quote: QuoteDocumentData;
   letterhead: Letterhead | null;
   leadNames: ReadonlyMap<string, string>;
 }
+
+const SectionHeading = ({ children }: { children: React.ReactNode }) => (
+  <h3 className="font-bold underline underline-offset-2 break-after-avoid">
+    {children}
+  </h3>
+);
+
+const ItemList = ({
+  items,
+  numbered,
+  marker,
+}: {
+  items: QuoteSectionItem[];
+  numbered?: boolean;
+  marker: string;
+}) => {
+  const Tag = numbered ? "ol" : "ul";
+  return (
+    <Tag className={`space-y-1 ${numbered ? "list-decimal pl-5" : "pl-1"}`}>
+      {items.map((item) => (
+        <li key={item.id} className="break-inside-avoid">
+          {!numbered && <span aria-hidden="true">{marker} </span>}
+          <span className="whitespace-pre-line">{item.text}</span>
+          {item.note && (
+            <span className="block whitespace-pre-line pl-4 text-slate-500">
+              {item.note}
+            </span>
+          )}
+        </li>
+      ))}
+    </Tag>
+  );
+};
 
 /** The quotation as the client receives it. */
 export const QuoteDocument = ({
@@ -21,16 +61,22 @@ export const QuoteDocument = ({
   leadNames,
 }: QuoteDocumentProps) => {
   const subject = quoteSubject(quote, leadNames);
-  const vatPercent = Math.round((quote.vat_rate ?? 0.05) * 100);
+  const terms = quote.terms_snapshot ?? null;
+  const scope = quote.scope_items ?? [];
+  const exclusions = quote.exclusion_items ?? [];
+  const projectName = quote.project_name || subject?.name;
+  const signatory = [terms?.signatory_name, terms?.signatory_title]
+    .filter(Boolean)
+    .join(terms?.signatory_name ? " · " : "");
 
   return (
     <div className="space-y-4 text-[11px] leading-relaxed">
       <DocumentTitle
-        title="Quotation"
+        title={terms || scope.length > 0 ? "Work quotation" : "Quotation"}
         companyName={quote.company_name}
         letterhead={letterhead}
         facts={[
-          ["Quotation no.", quote.quote_number],
+          ["Ref no.", quote.quote_number || "Assigned on save"],
           ["Date", quote.issue_date],
           ["Valid until", quote.valid_until],
           ["TRN", quote.trn_number || "—"],
@@ -47,110 +93,82 @@ export const QuoteDocument = ({
           {quote.client_phone && <p>Mobile: {quote.client_phone}</p>}
           {quote.client_email && <p>Email: {quote.client_email}</p>}
         </PartyBlock>
-        <PartyBlock
-          heading={subject?.label === "Project" ? "Project" : "Subject"}
-        >
+        <PartyBlock heading="Project">
           <p className="text-[13px] font-bold">
-            {subject?.name ?? "Commercial proposal"}
+            {projectName ?? "Commercial proposal"}
           </p>
+          {quote.project_location && <p>Location: {quote.project_location}</p>}
+          {quote.project_category && <p>Category: {quote.project_category}</p>}
           <p>Currency: UAE Dirham (AED)</p>
-          <p>VAT: {vatPercent}% UAE VAT</p>
         </PartyBlock>
       </div>
 
-      <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full min-w-[520px] border-collapse text-left print:min-w-0">
-          <thead>
-            <tr className="bg-[var(--doc-ink)] text-white">
-              <th className="w-8 px-2 py-2 text-center font-semibold">#</th>
-              <th className="px-2 py-2 font-semibold">Description of works</th>
-              <th className="w-14 px-2 py-2 text-center font-semibold">Unit</th>
-              <th className="w-12 px-2 py-2 text-center font-semibold">Qty</th>
-              <th className="w-24 px-2 py-2 text-right font-semibold">
-                Rate (AED)
-              </th>
-              <th className="w-28 px-2 py-2 text-right font-semibold">
-                Amount (AED)
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {quote.line_items.map((item, idx) => (
-              <tr
-                key={item.id}
-                className="border-b border-slate-200 align-top break-inside-avoid"
-              >
-                <td className="px-2 py-1 text-center text-slate-500">
-                  {idx + 1}
-                </td>
-                <td className="px-2 py-1 whitespace-pre-line">
-                  {item.description}
-                </td>
-                <td className="px-2 py-1 text-center">{item.unit}</td>
-                <td className="px-2 py-1 text-center tabular-nums">
-                  {item.quantity}
-                </td>
-                <td className="px-2 py-1 text-right tabular-nums">
-                  {formatAED(item.unit_price)}
-                </td>
-                <td className="px-2 py-1 text-right font-semibold tabular-nums">
-                  {formatAED(item.total)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2 break-inside-avoid">
-        <div>
-          {quote.payment_milestones.length > 0 && (
-            <>
-              <p className="mb-1 font-bold">Payment terms</p>
-              <ul className="space-y-0.5">
-                {quote.payment_milestones.map((milestone, i) => (
-                  <li key={i} className="flex justify-between gap-3">
-                    <span>
-                      <strong>{milestone.percentage}%</strong>{" "}
-                      {milestone.description}
-                    </span>
-                    <span className="shrink-0 tabular-nums">
-                      {formatAED(milestone.amount)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-        <dl className="space-y-1">
-          <div className="flex justify-between">
-            <dt>Subtotal</dt>
-            <dd className="tabular-nums">{formatAED(quote.subtotal)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>VAT ({vatPercent}%)</dt>
-            <dd className="tabular-nums">{formatAED(quote.vat_amount)}</dd>
-          </div>
-          <div className="flex justify-between border-t-2 border-[var(--doc-ink)] pt-1 text-[13px] font-black">
-            <dt>Total (AED)</dt>
-            <dd className="tabular-nums">{formatAED(quote.total_amount)}</dd>
-          </div>
-        </dl>
-      </div>
-
-      {quote.notes && (
-        <div className="break-inside-avoid">
-          <p className="mb-0.5 font-bold">Terms and conditions</p>
-          <p className="whitespace-pre-line text-slate-600">{quote.notes}</p>
-        </div>
+      {terms?.introduction && (
+        <p className="whitespace-pre-line">{terms.introduction}</p>
       )}
 
-      <SignatureBlock
-        companyName={quote.company_name}
-        letterhead={letterhead}
-        counterparty="Accepted by the client"
-      />
+      {scope.length > 0 && (
+        <section className="space-y-1.5">
+          <SectionHeading>
+            Scope of works
+            {quote.scope_title ? ` – ${quote.scope_title}` : ""}
+          </SectionHeading>
+          <ItemList
+            items={scope}
+            numbered={quote.scope_style === "numbered"}
+            marker="❖"
+          />
+        </section>
+      )}
+
+      {exclusions.length > 0 && (
+        <section className="space-y-1.5">
+          <SectionHeading>Exclusions</SectionHeading>
+          <ItemList items={exclusions} marker="–" />
+        </section>
+      )}
+
+      <section className="space-y-1.5">
+        {(terms || scope.length > 0) && (
+          <SectionHeading>Payment &amp; terms</SectionHeading>
+        )}
+        <QuotePricing
+          quote={quote}
+          compact={scope.length > 0 && quote.line_items.length === 1}
+        />
+        {terms && quote.notes && (
+          <p className="whitespace-pre-line break-inside-avoid">
+            {quote.notes}
+          </p>
+        )}
+      </section>
+
+      {terms ? (
+        <GeneralTermsSection terms={terms} />
+      ) : (
+        quote.notes && (
+          <div className="break-inside-avoid">
+            <p className="mb-0.5 font-bold">Terms and conditions</p>
+            <p className="whitespace-pre-line text-slate-600">{quote.notes}</p>
+          </div>
+        )
+      )}
+
+      {terms?.closing && (
+        <p className="whitespace-pre-line break-inside-avoid">
+          {terms.closing}
+        </p>
+      )}
+
+      <div className="space-y-1 break-inside-avoid">
+        {terms && <p>Sincerely,</p>}
+        <SignatureBlock
+          companyName={quote.company_name}
+          letterhead={letterhead}
+          counterparty="Accepted by the client"
+          signatory={signatory}
+        />
+      </div>
     </div>
   );
 };
