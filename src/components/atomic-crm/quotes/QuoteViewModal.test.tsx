@@ -4,6 +4,13 @@ import { render } from "vitest-browser-react";
 import { StoryWrapper } from "@/test/StoryWrapper";
 import type { Quotation } from "../types";
 import { QuoteViewModal } from "./QuoteViewModal";
+import { DEMO_TERMS } from "./terms/defaultTerms";
+
+// The company's published master terms (no backend in tests).
+vi.mock("./terms/quotationTermsApi", () => ({
+  fetchPublishedTerms: (tenantId: number) =>
+    Promise.resolve(tenantId === 1 ? DEMO_TERMS : null),
+}));
 
 const quoteFor = (company: Quotation["operating_company"]) =>
   ({
@@ -89,6 +96,20 @@ describe("QuoteViewModal letterhead", () => {
         .elements(),
     ).toHaveLength(0);
     expect(printCopy()?.dataset.letterhead).toBe("no");
+  });
+
+  it("prints the company's general terms on a quotation saved before master terms", async () => {
+    const screen = await renderQuote("goldland");
+
+    await expect
+      .element(screen.getByText("General terms & conditions").first())
+      .toBeVisible();
+    // In the printed copy too, after Payment & terms' totals.
+    const text = printCopy()?.textContent ?? "";
+    expect(text.indexOf("General terms & conditions")).toBeGreaterThan(
+      text.indexOf("1,050"),
+    );
+    expect(text).toContain("The client should pay us all authority payments");
   });
 
   it("names the saved PDF after the quotation number", async () => {

@@ -7,6 +7,7 @@ import { leadNameMap } from "./quoteSubject";
 import { quoteSchema, type QuoteFormInput } from "./quoteSchema";
 import { buildQuotation } from "./quoteFormModel";
 import { QuoteDocument } from "./QuoteDocument";
+import { useGeneralTerms } from "./terms/useGeneralTerms";
 
 interface QuotePreviewStepProps {
   values: QuoteFormInput;
@@ -29,6 +30,8 @@ export const QuotePreviewStep = ({
   leads,
   onGoTo,
 }: QuotePreviewStepProps) => {
+  // An edited quotation saved before master terms existed still previews them.
+  const generalTerms = useGeneralTerms(original?.tenant_id, terms);
   const result = validateForm(quoteSchema, values);
   if (!result.success) {
     const problems = Object.entries(result.errors);
@@ -83,6 +86,7 @@ export const QuotePreviewStep = ({
           }}
           letterhead={letterhead}
           leadNames={leadNameMap(leads)}
+          generalTerms={generalTerms}
         />
       </PrintableDocument>
     </div>

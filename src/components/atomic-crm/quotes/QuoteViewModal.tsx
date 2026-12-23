@@ -9,6 +9,7 @@ import { letterheadFor } from "../documents/letterheads";
 import { QuoteActionsMenu } from "./QuoteActionsMenu";
 import { QuoteDocument } from "./QuoteDocument";
 import { QuoteStatusBadge } from "./QuoteStatusBadge";
+import { useGeneralTerms } from "./terms/useGeneralTerms";
 import {
   STATUS_ACTION,
   quoteWhatsAppUrl,
@@ -44,6 +45,10 @@ export const QuoteViewModal = ({
   onDelete,
 }: QuoteViewModalProps) => {
   const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
+  const generalTerms = useGeneralTerms(
+    isOpen ? quote?.tenant_id : undefined,
+    quote?.terms_snapshot,
+  );
 
   if (!isOpen || !quote) return null;
 
@@ -139,6 +144,7 @@ export const QuoteViewModal = ({
             quote={quote}
             letterhead={letterhead}
             leadNames={leadNames}
+            generalTerms={generalTerms}
           />
         </PrintableDocument>
         <RecordHistoryToggle

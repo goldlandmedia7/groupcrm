@@ -1,4 +1,4 @@
-import type { Quotation, QuoteSectionItem } from "../types";
+import type { Quotation, QuoteSectionItem, QuoteTermsContent } from "../types";
 import {
   DocumentTitle,
   PartyBlock,
@@ -19,6 +19,11 @@ interface QuoteDocumentProps {
   quote: QuoteDocumentData;
   letterhead: Letterhead | null;
   leadNames: ReadonlyMap<string, string>;
+  /**
+   * General terms for a quotation that carries none of its own (saved before
+   * master terms existed): its company's published terms.
+   */
+  generalTerms?: Pick<QuoteTermsContent, "preamble" | "clauses"> | null;
 }
 
 const SectionHeading = ({ children }: { children: React.ReactNode }) => (
@@ -59,9 +64,11 @@ export const QuoteDocument = ({
   quote,
   letterhead,
   leadNames,
+  generalTerms = null,
 }: QuoteDocumentProps) => {
   const subject = quoteSubject(quote, leadNames);
   const terms = quote.terms_snapshot ?? null;
+  const general = terms ?? generalTerms;
   const scope = quote.scope_items ?? [];
   const exclusions = quote.exclusion_items ?? [];
   const projectName = quote.project_name || subject?.name;
@@ -143,16 +150,14 @@ export const QuoteDocument = ({
         )}
       </section>
 
-      {terms ? (
-        <GeneralTermsSection terms={terms} />
-      ) : (
-        quote.notes && (
-          <div className="break-inside-avoid">
-            <p className="mb-0.5 font-bold">Terms and conditions</p>
-            <p className="whitespace-pre-line text-slate-600">{quote.notes}</p>
-          </div>
-        )
+      {!terms && quote.notes && (
+        <div className="break-inside-avoid">
+          <p className="mb-0.5 font-bold">Terms and conditions</p>
+          <p className="whitespace-pre-line text-slate-600">{quote.notes}</p>
+        </div>
       )}
+
+      {general && <GeneralTermsSection terms={general} />}
 
       {terms?.closing && (
         <p className="whitespace-pre-line break-inside-avoid">
