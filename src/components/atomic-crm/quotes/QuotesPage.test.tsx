@@ -65,7 +65,9 @@ const rowFor = (
 const expectRowText = (
   row: ReturnType<typeof rowFor>,
   check: (text: string) => void,
-) => vi.waitFor(() => check(row.element().textContent ?? ""));
+) =>
+  // Generous timeout: the list loads slowly when the whole suite runs at once.
+  vi.waitFor(() => check(row.element().textContent ?? ""), { timeout: 5000 });
 
 const renderPage = (canAccess?: (params: { action: string }) => boolean) =>
   render(

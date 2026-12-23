@@ -31,6 +31,7 @@ import {
 import { ArrowDownAZ, ArrowUpZA } from "lucide-react";
 import get from "lodash/get";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Table,
@@ -108,7 +109,7 @@ export function DataTable<RecordType extends RaRecord = RaRecord>(
   return (
     <DataTableBase<RecordType>
       hasBulkActions={hasBulkActions}
-      loading={null}
+      loading={<DataTableLoading />}
       empty={<DataTableEmpty />}
       {...rest}
     >
@@ -284,6 +285,31 @@ const DataTableRow = ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const isPromise = (value: any): value is Promise<any> =>
   value && typeof value.then === "function";
+
+/** Placeholder rows while the list loads, in the table's own frame. */
+const DataTableLoading = () => (
+  <div
+    role="status"
+    aria-busy="true"
+    aria-label="Loading"
+    className="rounded-md border"
+  >
+    <span className="sr-only">Loading</span>
+    {Array.from({ length: 6 }, (_, row) => (
+      <div
+        key={row}
+        className="flex items-center gap-4 border-b px-4 py-3 last:border-0"
+      >
+        {Array.from({ length: 4 }, (_, col) => (
+          <Skeleton
+            key={col}
+            className={cn("h-4 flex-1", (row + col) % 3 === 0 && "max-w-24")}
+          />
+        ))}
+      </div>
+    ))}
+  </div>
+);
 
 const DataTableEmpty = () => {
   return (

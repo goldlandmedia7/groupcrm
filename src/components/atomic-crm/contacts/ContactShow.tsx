@@ -33,6 +33,7 @@ import { Avatar } from "./Avatar";
 import { ContactAside } from "./ContactAside";
 import { useTrackRecentContact } from "./useRecentContacts";
 import { MobileBackButton } from "../misc/MobileBackButton";
+import { DetailSkeleton } from "../misc/Skeletons";
 
 export const ContactShow = (props: ShowBaseProps = {}) => {
   const isMobile = useIsMobile();
@@ -84,7 +85,8 @@ const ContactShowContentMobile = () => {
   const [noteCreateOpen, setNoteCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   useTrackRecentContact();
-  if (isPending) return null;
+  if (isPending)
+    return <DetailSkeleton label="Loading contact" aside={false} />;
   // The error notification is disabled on mobile, so show the error here,
   // unless a cached record is still available (e.g. offline refetch failure)
   if (!record) return error ? <ContactShowErrorMobile /> : null;
@@ -271,7 +273,9 @@ const ContactShowContent = () => {
   const translate = useTranslate();
   const { record, isPending } = useShowContext<Contact>();
   useTrackRecentContact();
-  if (isPending || !record) return null;
+  if (isPending)
+    return <DetailSkeleton label="Loading contact" className="mt-2" />;
+  if (!record) return null;
 
   return (
     <div className="mt-2 mb-2 flex gap-8">

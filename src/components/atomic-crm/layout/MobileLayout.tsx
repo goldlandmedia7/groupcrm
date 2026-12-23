@@ -1,6 +1,6 @@
 import { Error } from "@/components/admin/error";
 import { Notification } from "@/components/admin/notification";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "../misc/Skeletons";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { ScrollRestoration } from "react-router";
@@ -34,9 +34,7 @@ export const MobileShell = ({ children }: { children: ReactNode }) => {
       <OfflineBanner className="fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-30" />
       <main className={MOBILE_MAIN_CLASS} id="main-content">
         <ErrorBoundary FallbackComponent={Error}>
-          <Suspense fallback={<Skeleton className="h-12 w-12 rounded-full" />}>
-            {children}
-          </Suspense>
+          <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
         </ErrorBoundary>
       </main>
       <InstallAppPrompt />

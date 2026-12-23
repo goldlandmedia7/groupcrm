@@ -23,6 +23,7 @@ import {
   type QuoteStatus,
 } from "./quoteStatus";
 import { leadNameMap, quoteSubject } from "./quoteSubject";
+import { StatCardsSkeleton, TableSkeleton } from "../misc/Skeletons";
 
 type CompanyFilter = "all" | Quotation["operating_company"];
 
@@ -246,7 +247,11 @@ export const QuotesPage = () => {
         </div>
       </div>
 
-      <QuotesSummary quotes={companyQuotes} />
+      {isPending ? (
+        <StatCardsSkeleton />
+      ) : (
+        <QuotesSummary quotes={companyQuotes} />
+      )}
 
       <div
         role="group"
@@ -280,14 +285,7 @@ export const QuotesPage = () => {
       </div>
 
       {isPending ? (
-        <div className="space-y-2" aria-busy="true">
-          {Array.from({ length: 5 }, (_, i) => (
-            <div
-              key={i}
-              className="h-12 animate-pulse rounded-md bg-muted/40"
-            />
-          ))}
-        </div>
+        <TableSkeleton label="Loading quotations" columns={6} />
       ) : visibleQuotes.length === 0 ? (
         <Card className="space-y-3 p-12 text-center">
           <FileText className="mx-auto h-10 w-10 text-muted-foreground opacity-50" />

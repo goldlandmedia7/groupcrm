@@ -29,6 +29,7 @@ import { DealListContent } from "./DealListContent";
 import { DealShow } from "./DealShow";
 import { DealStageRulesButton } from "./DealStageRulesButton";
 import { OnlyMineInput } from "./OnlyMineInput";
+import { BoardSkeleton } from "../misc/Skeletons";
 
 const DealList = () => {
   const { identity } = useGetIdentity();
@@ -106,7 +107,8 @@ const DealLayout = () => {
   const { data, isPending, filterValues } = useListContext();
   const hasFilters = filterValues && Object.keys(filterValues).length > 0;
 
-  if (isPending) return null;
+  if (isPending)
+    return <BoardSkeleton label="Loading leads" className="mt-4" />;
   if (!data?.length && !hasFilters)
     return (
       <>

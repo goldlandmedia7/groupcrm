@@ -29,6 +29,7 @@ import {
   type WorkPerson,
   type WorkTask,
 } from "./workTypes";
+import { LinesSkeleton } from "../misc/Skeletons";
 
 interface TaskDrawerProps {
   task: WorkTask;
@@ -189,7 +190,7 @@ export function TaskDrawer({
               <MessageSquare className="size-4" /> Activity
             </h3>
             {activity.isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
+              <LinesSkeleton label="Loading activity" />
             ) : (
               <ol className="space-y-3 border-l pl-4">
                 {(activity.data ?? []).map((entry) => (

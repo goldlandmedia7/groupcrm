@@ -15,6 +15,7 @@ import {
 } from "./checklistApi";
 import { WORK_KEY } from "./useWorkData";
 import type { WorkTask } from "./workTypes";
+import { LinesSkeleton } from "../misc/Skeletons";
 
 interface TaskChecklistProps {
   task: WorkTask;
@@ -96,7 +97,7 @@ export function TaskChecklist({ task }: TaskChecklistProps) {
         </div>
       )}
       {checklist.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <LinesSkeleton label="Loading checklist" />
       ) : (
         <ul className="space-y-1">
           {items.map((item) => (

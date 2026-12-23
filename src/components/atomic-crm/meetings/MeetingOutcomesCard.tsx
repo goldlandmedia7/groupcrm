@@ -27,6 +27,7 @@ import {
   type MeetingOutcome,
   type OutcomeKind,
 } from "./outcomesApi";
+import { LinesSkeleton } from "../misc/Skeletons";
 
 const KIND_STYLES: Record<OutcomeKind, string> = {
   action: "border-primary/40 text-primary",
@@ -133,7 +134,7 @@ export function MeetingOutcomesCard({
       </CardHeader>
       <CardContent className="space-y-3">
         {outcomes.isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <LinesSkeleton label="Loading outcomes" />
         ) : outcomes.error ? (
           <p className="text-sm text-destructive">
             {outcomes.error instanceof Error

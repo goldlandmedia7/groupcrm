@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { Notification } from "@/components/admin/notification";
 import { Error } from "@/components/admin/error";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "../misc/Skeletons";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
 import { DataImportProvider } from "../dataImport/DataImportProvider";
@@ -42,11 +42,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                 id="main-content"
               >
                 <ErrorBoundary FallbackComponent={Error}>
-                  <Suspense
-                    fallback={<Skeleton className="h-12 w-12 rounded-full" />}
-                  >
-                    {children}
-                  </Suspense>
+                  <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
                 </ErrorBoundary>
               </main>
             </div>

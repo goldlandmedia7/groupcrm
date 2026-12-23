@@ -1,5 +1,4 @@
 import { useGetList } from "ra-core";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import type { Contact, ContactNote } from "../types";
 import { DashboardActivityLog } from "./DashboardActivityLog";
@@ -11,6 +10,7 @@ import { Welcome } from "./Welcome";
 import { EmployeeOfTheMonthWidget } from "./EmployeeOfTheMonthWidget";
 import { UrgentFollowupsWidget } from "./UrgentFollowupsWidget";
 import { MyDayBannerWidget } from "./MyDayBannerWidget";
+import { DashboardSkeleton } from "../misc/Skeletons";
 
 export const Dashboard = () => {
   const {
@@ -47,7 +47,7 @@ export const Dashboard = () => {
   const isPending = isPendingContact || isPendingContactNotes || isPendingDeal;
 
   if (isPending) {
-    return <Skeleton className="h-64 w-full" />;
+    return <DashboardSkeleton />;
   }
 
   if (!totalContact) {

@@ -28,6 +28,7 @@ import { CreateInvoiceModal, type NewInvoice } from "./CreateInvoiceModal";
 import { InvoiceViewModal } from "./InvoiceViewModal";
 import { RecordPaymentModal } from "./RecordPaymentModal";
 import type { Invoice } from "../types";
+import { CardListSkeleton, StatCardsSkeleton } from "../misc/Skeletons";
 import { ConfirmDeleteDialog } from "../misc/ConfirmDeleteDialog";
 
 export const InvoicesPage = () => {
@@ -54,7 +55,11 @@ export const InvoicesPage = () => {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
 
-  const { data: invoices = [], refetch } = useGetList<Invoice>("invoices", {
+  const {
+    data: invoices = [],
+    isPending,
+    refetch,
+  } = useGetList<Invoice>("invoices", {
     pagination: { page: 1, perPage: 100 },
     sort: { field: "issue_date", order: "DESC" },
   });
@@ -221,88 +226,92 @@ export const InvoicesPage = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-card/40 border-border/80 shadow-sm">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                Total Net Invoiced
-              </p>
-              <p className="text-2xl font-black text-foreground mt-1">
-                {formatAED(metrics.totalBilled)}
-              </p>
-              <span className="text-[10px] text-muted-foreground">
-                {invoices.length} Invoices Issued
-              </span>
-            </div>
-            <div className="p-3 rounded-2xl bg-primary/10 text-primary border border-primary/20">
-              <Receipt className="w-5 h-5" />
-            </div>
-          </CardContent>
-        </Card>
+      {isPending ? (
+        <StatCardsSkeleton />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card className="bg-card/40 border-border/80 shadow-sm">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  Total Net Invoiced
+                </p>
+                <p className="text-2xl font-black text-foreground mt-1">
+                  {formatAED(metrics.totalBilled)}
+                </p>
+                <span className="text-[10px] text-muted-foreground">
+                  {invoices.length} Invoices Issued
+                </span>
+              </div>
+              <div className="p-3 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+                <Receipt className="w-5 h-5" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="bg-card/40 border-border/80 shadow-sm">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                Collections Received
-              </p>
-              <p className="text-2xl font-black text-emerald-400 mt-1">
-                {formatAED(metrics.totalCollected)}
-              </p>
-              <span className="text-[10px] text-emerald-500/80">
-                {metrics.totalBilled > 0
-                  ? Math.round(
-                      (metrics.totalCollected / metrics.totalBilled) * 100,
-                    )
-                  : 0}
-                % Collection Rate
-              </span>
-            </div>
-            <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <DollarSign className="w-5 h-5" />
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="bg-card/40 border-border/80 shadow-sm">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  Collections Received
+                </p>
+                <p className="text-2xl font-black text-emerald-400 mt-1">
+                  {formatAED(metrics.totalCollected)}
+                </p>
+                <span className="text-[10px] text-emerald-500/80">
+                  {metrics.totalBilled > 0
+                    ? Math.round(
+                        (metrics.totalCollected / metrics.totalBilled) * 100,
+                      )
+                    : 0}
+                  % Collection Rate
+                </span>
+              </div>
+              <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <DollarSign className="w-5 h-5" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="bg-card/40 border-border/80 shadow-sm">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                UAE DLP Retention Held
-              </p>
-              <p className="text-2xl font-black text-blue-400 mt-1">
-                {formatAED(metrics.totalRetention)}
-              </p>
-              <span className="text-[10px] text-blue-400/80">
-                10% Standard Escrow
-              </span>
-            </div>
-            <div className="p-3 rounded-2xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              <Lock className="w-5 h-5" />
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="bg-card/40 border-border/80 shadow-sm">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  UAE DLP Retention Held
+                </p>
+                <p className="text-2xl font-black text-blue-400 mt-1">
+                  {formatAED(metrics.totalRetention)}
+                </p>
+                <span className="text-[10px] text-blue-400/80">
+                  10% Standard Escrow
+                </span>
+              </div>
+              <div className="p-3 rounded-2xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <Lock className="w-5 h-5" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="bg-card/40 border-border/80 shadow-sm">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                Pending / Overdue
-              </p>
-              <p className="text-2xl font-black text-amber-400 mt-1">
-                {formatAED(metrics.overdueReceivables)}
-              </p>
-              <span className="text-[10px] text-amber-400/80">
-                Requires Follow-up
-              </span>
-            </div>
-            <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          <Card className="bg-card/40 border-border/80 shadow-sm">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  Pending / Overdue
+                </p>
+                <p className="text-2xl font-black text-amber-400 mt-1">
+                  {formatAED(metrics.overdueReceivables)}
+                </p>
+                <span className="text-[10px] text-amber-400/80">
+                  Requires Follow-up
+                </span>
+              </div>
+              <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-card/60 p-4 rounded-2xl border border-border">
@@ -390,6 +399,7 @@ export const InvoicesPage = () => {
       </div>
 
       {/* Invoice List */}
+      {isPending && <CardListSkeleton label="Loading invoices" count={4} />}
       <div className="space-y-3">
         {filteredInvoices.map((inv) => (
           <Card
@@ -533,7 +543,7 @@ export const InvoicesPage = () => {
           </Card>
         ))}
 
-        {filteredInvoices.length === 0 && (
+        {!isPending && filteredInvoices.length === 0 && (
           <div className="text-center py-12 text-muted-foreground border border-dashed rounded-2xl">
             <Receipt className="w-10 h-10 mx-auto opacity-30 mb-2" />
             <p className="text-sm font-semibold">No tax invoices found.</p>

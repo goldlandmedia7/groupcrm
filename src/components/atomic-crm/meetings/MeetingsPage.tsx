@@ -39,6 +39,7 @@ import type { Meeting, MeetingParticipantRecord } from "../types";
 import { generateJoinCode, generateRoomName } from "./meetingCodes";
 import { sweepEmptyMeetings } from "./livekitService";
 import { describeMeetingTiming } from "./meetingTiming";
+import { CardListSkeleton } from "../misc/Skeletons";
 
 export const MeetingsPage = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
@@ -396,14 +397,11 @@ export const MeetingsPage = () => {
 
       {/* Meetings Grid */}
       {isPending ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-44 rounded-lg bg-muted/40 animate-pulse"
-            />
-          ))}
-        </div>
+        <CardListSkeleton
+          label="Loading meetings"
+          count={6}
+          className="grid grid-cols-1 gap-4 space-y-0 md:grid-cols-2 lg:grid-cols-3"
+        />
       ) : filteredMeetings.length === 0 ? (
         <Card className="p-12 text-center">
           <Video className="h-12 w-12 mx-auto text-muted-foreground opacity-40 mb-3" />

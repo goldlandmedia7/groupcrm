@@ -12,6 +12,7 @@ import {
   recordDiscussionQueryKey,
   type DiscussionRecordType,
 } from "./recordDiscussionApi";
+import { LinesSkeleton } from "../misc/Skeletons";
 
 interface RecordDiscussionProps {
   recordType: DiscussionRecordType;
@@ -132,7 +133,7 @@ export function RecordDiscussionPanel({
 
       <div className="mt-2 text-xs text-muted-foreground">
         {isPending ? (
-          <p>Loading…</p>
+          <LinesSkeleton label="Loading discussion" lines={2} />
         ) : isError ? (
           <p>The discussion could not be loaded.</p>
         ) : !data ? (

@@ -32,6 +32,7 @@ import {
   useWorkLiveUpdates,
 } from "../work/useWorkData";
 import { generateRecurringTasks, listReports } from "../work/workApi";
+import { CardListSkeleton } from "../misc/Skeletons";
 
 type WorkTab = "mine" | "team" | "reports" | "recurring";
 
@@ -233,7 +234,7 @@ function WorkWorkspace() {
       )}
 
       {tasksQuery.isLoading ? (
-        <p className="p-6 text-sm text-muted-foreground">Loading tasks…</p>
+        <CardListSkeleton label="Loading tasks" count={5} />
       ) : tab === "team" && managesPeople ? (
         <TeamBoard
           tasks={tasks}

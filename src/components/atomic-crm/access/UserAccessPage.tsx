@@ -39,6 +39,7 @@ import { ReviewsTab } from "./ReviewsTab";
 import { MembershipChip } from "./MembershipChip";
 import { expireMemberships } from "./lifecycleApi";
 import { usePendingRequestCount } from "./usePendingRequestCount";
+import { CardListSkeleton } from "../misc/Skeletons";
 
 const ACCESS_TABS = [
   "users",
@@ -783,11 +784,7 @@ export function UserAccessPage() {
 }
 
 function Loading() {
-  return (
-    <div className="flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground">
-      <LoaderCircle className="size-4 animate-spin" /> Loading access data…
-    </div>
-  );
+  return <CardListSkeleton label="Loading access data" count={4} />;
 }
 function Empty({ title, text }: { title: string; text: string }) {
   return (

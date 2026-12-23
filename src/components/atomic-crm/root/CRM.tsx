@@ -49,13 +49,7 @@ const FeedPage = lazy(() =>
 );
 
 const LazyRoute = ({ children }: { children: ReactNode }) => (
-  <Suspense
-    fallback={
-      <div className="p-6 text-xs text-muted-foreground">Loading...</div>
-    }
-  >
-    {children}
-  </Suspense>
+  <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
 );
 import { Layout } from "../layout/Layout";
 import { MobileLayout } from "../layout/MobileLayout";
@@ -102,6 +96,7 @@ import { NoteShowPage } from "../notes/NoteShowPage.tsx";
 import meetings from "../meetings";
 import { UserAccessPage } from "../access/UserAccessPage";
 import { RequestAccessPage } from "../access/RequestAccessPage";
+import { PageSkeleton } from "../misc/Skeletons";
 const GuestWaitingRoomPage = lazy(() =>
   import("../meetings/GuestWaitingRoomPage").then((m) => ({
     default: m.GuestWaitingRoomPage,

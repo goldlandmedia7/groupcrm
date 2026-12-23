@@ -10,6 +10,7 @@ import { TopToolbar } from "../layout/TopToolbar";
 import { CompanyEmpty } from "./CompanyEmpty";
 import { CompanyListFilter } from "./CompanyListFilter";
 import { ImageList } from "./GridList";
+import { ListPageSkeleton } from "../misc/Skeletons";
 
 export const CompanyList = () => {
   const { identity } = useGetIdentity();
@@ -31,7 +32,14 @@ const CompanyListLayout = () => {
   const { data, isPending, filterValues } = useListContext();
   const hasFilters = filterValues && Object.keys(filterValues).length > 0;
 
-  if (isPending) return null;
+  if (isPending)
+    return (
+      <ListPageSkeleton
+        label="Loading companies"
+        header={false}
+        className="mt-4"
+      />
+    );
   if (!data?.length && !hasFilters) return <CompanyEmpty />;
 
   return (
