@@ -27,7 +27,16 @@ const quote = (
     deal_id: dealId,
     currency: "AED",
     status,
-    line_items: [],
+    line_items: [
+      {
+        id: "line-1",
+        description: "Fit-out works",
+        unit: "L.S.",
+        quantity: 1,
+        unit_price: 1000,
+        total: 1000,
+      },
+    ],
     subtotal: 1000,
     vat_rate: 0.05,
     vat_amount: 50,
@@ -60,12 +69,26 @@ const expectRowText = (
   // Generous timeout: the list loads slowly when the whole suite runs at once.
   vi.waitFor(() => check(row.element().textContent ?? ""), { timeout: 5000 });
 
-const renderPage = () =>
+const renderPage = (canAccess?: (params: { action: string }) => boolean) =>
   render(
-    <StoryWrapper data={data() as never}>
+    <StoryWrapper
+      data={data() as never}
+      authProvider={
+        canAccess ? { canAccess: async (params) => canAccess(params) } : {}
+      }
+    >
       <QuotesPage />
     </StoryWrapper>,
   );
+
+const openMenu = async (
+  screen: Awaited<ReturnType<typeof renderPage>>,
+  quoteNumber: string,
+) => {
+  await screen
+    .getByRole("button", { name: `Actions for ${quoteNumber}` })
+    .click();
+};
 
 describe("QuotesPage", () => {
   beforeEach(async () => {
@@ -116,5 +139,53 @@ describe("QuotesPage", () => {
     await page.getByRole("menuitem", { name: "Mark as sent" }).click();
 
     await expectRowText(row, (text) => expect(text).toContain("Sent"));
+  });
+
+  it("edits a quotation from its row menu", async () => {
+    const screen = await renderPage();
+    const row = rowFor(screen, "QT-2026-0011");
+    await expectRowText(row, (text) => expect(text).toContain("First Client"));
+
+    await openMenu(screen, "QT-2026-0011");
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Edit QT-2026-0011" }))
+      .toBeVisible();
+    await screen
+      .getByPlaceholder("e.g. Eng. Tariq Al-Falasi")
+      .fill("Renamed Client");
+    await screen.getByRole("button", { name: "Save changes" }).click();
+
+    await expectRowText(row, (text) => {
+      expect(text).toContain("Renamed Client");
+      expect(text).toContain("Draft");
+    });
+  });
+
+  it("deletes a quotation after asking", async () => {
+    const screen = await renderPage();
+    await expect.element(rowFor(screen, "QT-2026-0011")).toBeVisible();
+
+    await openMenu(screen, "QT-2026-0011");
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await screen.getByRole("button", { name: "Delete quotation" }).click();
+
+    await expect
+      .element(rowFor(screen, "QT-2026-0011"))
+      .not.toBeInTheDocument();
+    await expect.element(rowFor(screen, "QT-2026-0012")).toBeVisible();
+  });
+
+  it("offers edit and delete only to people allowed to", async () => {
+    const screen = await renderPage(
+      ({ action }) => action !== "edit" && action !== "delete",
+    );
+
+    await openMenu(screen, "QT-2026-0011");
+    await expect
+      .element(page.getByRole("menuitem", { name: "Mark as sent" }))
+      .toBeVisible();
+    expect(page.getByRole("menuitem", { name: "Edit" }).query()).toBeNull();
+    expect(page.getByRole("menuitem", { name: "Delete" }).query()).toBeNull();
   });
 });

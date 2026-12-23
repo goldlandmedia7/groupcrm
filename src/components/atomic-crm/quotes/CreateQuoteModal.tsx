@@ -37,8 +37,13 @@ interface CreateQuoteModalProps {
   onClose: () => void;
   /** Open leads (enquiries); a quote is sent to a lead, not a project. */
   leads: Deal[];
-  /** Saves the quotation; rejects with a readable error when it fails. */
-  onCreateQuote: (quote: NewQuotation) => Promise<void>;
+  /** The quotation being edited; leave out to create a new one. */
+  quote?: Quotation | null;
+  /**
+   * Saves the quotation; rejects with a readable error when it fails. When
+   * editing, the status, issue date and company are left as they are.
+   */
+  onSave: (quote: NewQuotation) => Promise<void>;
 }
 
 type LineDraft = QuoteFormInput["lineItems"][number];
@@ -65,14 +70,59 @@ const newLine = (): LineDraft => ({
   unit_price: "",
 });
 
+const DEFAULT_TERMS =
+  "Authority fees (DM / DCD / DEWA) are billed at actual cost. Prices in AED.";
+
+/** A yyyy-mm-dd date as local midnight, so adding days never shifts a day. */
+const localDate = (value: string) => new Date(`${value}T00:00:00`);
+
+const daysBetween = (from: string, to: string) =>
+  Math.round(
+    (localDate(to).getTime() - localDate(from).getTime()) / 86_400_000,
+  );
+
+/** Form values for an existing quotation. */
+const valuesFromQuote = (quote: Quotation): QuoteFormInput => ({
+  tenantId: quote.tenant_id,
+  dealId: quote.deal_id != null ? String(quote.deal_id) : "",
+  // The form allows 1 to 365 days of validity.
+  validDays:
+    quote.valid_until && quote.issue_date
+      ? Math.min(
+          365,
+          Math.max(1, daysBetween(quote.issue_date, quote.valid_until)),
+        )
+      : 30,
+  clientName: quote.client_name ?? "",
+  clientCompany:
+    quote.client_company && quote.client_company !== quote.client_name
+      ? quote.client_company
+      : "",
+  clientPhone: quote.client_phone ?? "",
+  clientEmail: quote.client_email ?? "",
+  trnNumber: quote.trn_number ?? "",
+  lineItems: (quote.line_items ?? []).map((line, index) => ({
+    id: line.id || `item-${quote.id}-${index}`,
+    description: line.description ?? "",
+    unit: (QUOTE_UNITS as readonly string[]).includes(line.unit)
+      ? line.unit
+      : "L.S.",
+    quantity: String(line.quantity ?? ""),
+    unit_price: String(line.unit_price ?? ""),
+  })),
+  notes: quote.notes ?? "",
+});
+
 export const CreateQuoteModal = (props: CreateQuoteModalProps) =>
   props.isOpen ? <QuoteForm {...props} /> : null;
 
 const QuoteForm = ({
   onClose,
   leads,
-  onCreateQuote,
+  quote,
+  onSave,
 }: CreateQuoteModalProps) => {
+  const isEditing = Boolean(quote);
   const dataProvider = useDataProvider();
   const { handleBackdropClick, requestClose, discardPrompt } =
     useModalShortcuts({ isOpen: true, onClose, guardUnsavedChanges: true });
@@ -82,25 +132,36 @@ const QuoteForm = ({
     [tenants],
   );
 
-  const [values, setValues] = useState<QuoteFormInput>({
-    tenantId: tenant?.tenant_id ?? companies[0]?.tenant_id ?? 1,
-    dealId: "",
-    validDays: 30,
-    clientName: "",
-    clientCompany: "",
-    clientPhone: "",
-    clientEmail: "",
-    trnNumber: "",
-    lineItems: [newLine()],
-    notes:
-      "Authority fees (DM / DCD / DEWA) are billed at actual cost. Prices in AED.",
-  });
+  const [values, setValues] = useState<QuoteFormInput>(() =>
+    quote
+      ? valuesFromQuote(quote)
+      : {
+          tenantId: tenant?.tenant_id ?? companies[0]?.tenant_id ?? 1,
+          dealId: "",
+          validDays: 30,
+          clientName: "",
+          clientCompany: "",
+          clientPhone: "",
+          clientEmail: "",
+          trnNumber: "",
+          lineItems: [newLine()],
+          notes: DEFAULT_TERMS,
+        },
+  );
+  // An edited quotation keeps its own payment schedule.
+  const milestones = quote?.payment_milestones?.length
+    ? quote.payment_milestones
+    : DEFAULT_MILESTONES;
+  const validityOptions = [
+    ...new Set([...VALIDITY_OPTIONS, Number(values.validDays)]),
+  ].sort((a, b) => a - b);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
-    if (!isSupabaseBackendAvailable()) return;
+    // An edited quotation keeps the TRN it was issued with.
+    if (isEditing || !isSupabaseBackendAvailable()) return;
     let cancelled = false;
     lastIssuerDetails(Number(values.tenantId))
       .then((details) => {
@@ -114,7 +175,7 @@ const QuoteForm = ({
     return () => {
       cancelled = true;
     };
-  }, [values.tenantId]);
+  }, [values.tenantId, isEditing]);
 
   const clearError = (field: string) => {
     if (!errors[field]) return;
@@ -163,9 +224,11 @@ const QuoteForm = ({
       lineItems: current.lineItems.filter((_, i) => i !== index),
     }));
 
+  // Archived leads are left out, except the one this quotation already uses.
   const tenantLeads = leads.filter(
     (lead) =>
-      Number(lead.tenant_id) === Number(values.tenantId) && !lead.archived_at,
+      Number(lead.tenant_id) === Number(values.tenantId) &&
+      (!lead.archived_at || String(lead.id) === String(quote?.deal_id ?? "")),
   );
 
   // Choosing a lead fills in its organisation and first contact, but never
@@ -201,7 +264,7 @@ const QuoteForm = ({
         current.clientPhone || contact?.phone_jsonb?.[0]?.number || "",
     }));
   };
-  const totals = quoteTotals(values.lineItems, VAT_RATE);
+  const totals = quoteTotals(values.lineItems, quote?.vat_rate ?? VAT_RATE);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,27 +283,29 @@ const QuoteForm = ({
       total: lineTotal(line.quantity, line.unit_price),
     }));
     const company = companies.find((c) => c.tenant_id === data.tenantId);
+    const issueDate = quote?.issue_date ?? todayInput();
     setSaving(true);
     try {
-      await onCreateQuote({
-        tenant_id: data.tenantId,
-        company_name: company?.legal_name ?? "",
+      await onSave({
+        tenant_id: quote?.tenant_id ?? data.tenantId,
+        company_name: quote?.company_name ?? company?.legal_name ?? "",
         trn_number: data.trnNumber,
         client_name: data.clientName,
         client_company: data.clientCompany || data.clientName,
         client_phone: data.clientPhone || undefined,
         client_email: data.clientEmail || undefined,
-        deal_id: lead?.id,
-        issue_date: todayInput(),
-        valid_until: addDaysInput(data.validDays),
+        // null (not undefined) so clearing the lead on an edit is saved.
+        deal_id: lead?.id ?? (isEditing ? null : undefined),
+        issue_date: issueDate,
+        valid_until: addDaysInput(data.validDays, localDate(issueDate)),
         currency: "AED",
-        status: "draft",
+        status: quote?.status ?? "draft",
         line_items: lineItems,
         subtotal: totals.subtotal,
-        vat_rate: VAT_RATE,
+        vat_rate: quote?.vat_rate ?? VAT_RATE,
         vat_amount: totals.vat,
         total_amount: totals.total,
-        payment_milestones: DEFAULT_MILESTONES.map((m) => ({
+        payment_milestones: milestones.map((m) => ({
           ...m,
           amount: Math.round(totals.total * m.percentage) / 100,
         })),
@@ -248,7 +313,14 @@ const QuoteForm = ({
       });
       onClose();
     } catch (cause) {
-      setSaveError(errorMessage(cause, "Could not create the quotation."));
+      setSaveError(
+        errorMessage(
+          cause,
+          isEditing
+            ? "Could not save the quotation."
+            : "Could not create the quotation.",
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -272,11 +344,12 @@ const QuoteForm = ({
               id={`${FORM_ID}-title`}
               className="text-base font-semibold tracking-tight text-foreground"
             >
-              New quotation
+              {quote ? `Edit ${quote.quote_number}` : "New quotation"}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Totals include 5% VAT. The quotation number is assigned when you
-              save.
+              {quote
+                ? "Totals include VAT. The quotation number and company stay the same."
+                : "Totals include 5% VAT. The quotation number is assigned when you save."}
             </p>
           </div>
           <button
@@ -306,6 +379,7 @@ const QuoteForm = ({
               </label>
               <select
                 {...bind("tenantId")}
+                disabled={isEditing}
                 onChange={(e) => {
                   update("tenantId", Number(e.target.value));
                   update("dealId", "");
@@ -370,7 +444,7 @@ const QuoteForm = ({
                 {...bind("validDays")}
                 className={fieldClass(errors, "validDays")}
               >
-                {VALIDITY_OPTIONS.map((days) => (
+                {validityOptions.map((days) => (
                   <option key={days} value={days}>
                     {days} days
                   </option>
@@ -631,7 +705,7 @@ const QuoteForm = ({
                 Payment schedule
               </span>
               <div className="space-y-1.5">
-                {DEFAULT_MILESTONES.map((ms) => (
+                {milestones.map((ms) => (
                   <div
                     key={ms.id}
                     className="flex items-center justify-between text-[11px] text-muted-foreground py-0.5 border-b border-border/40 last:border-0"
@@ -657,7 +731,10 @@ const QuoteForm = ({
                 </span>
               </div>
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>VAT (5%)</span>
+                <span>
+                  VAT ({Math.round((quote?.vat_rate ?? VAT_RATE) * 10000) / 100}
+                  %)
+                </span>
                 <span className="font-medium text-foreground tabular-nums">
                   {formatAED(totals.vat)}
                 </span>
@@ -699,7 +776,11 @@ const QuoteForm = ({
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={saving}>
-              {saving ? "Saving…" : "Create quotation"}
+              {saving
+                ? "Saving…"
+                : isEditing
+                  ? "Save changes"
+                  : "Create quotation"}
             </Button>
           </div>
         </form>

@@ -14,6 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { availableActions, type ActionSpec } from "./taskActions";
 import { TaskChecklist } from "./TaskChecklist";
+import { TaskRecordLink } from "./TaskRecordLink";
+import { taskRecord } from "./taskRecord";
 import { formatDue } from "./taskGroups";
 import { WORK_KEY } from "./useWorkData";
 import { addTaskComment, listTaskActivity } from "./workApi";
@@ -144,6 +146,16 @@ export function TaskDrawer({
                 <dd>{value}</dd>
               </div>
             ))}
+            {taskRecord(task) && (
+              <>
+                <dt className="text-muted-foreground">
+                  {task.project_id ? "Project" : "Lead"}
+                </dt>
+                <dd className="min-w-0">
+                  <TaskRecordLink task={task} />
+                </dd>
+              </>
+            )}
             {task.hold_reason && (
               <>
                 <dt className="text-muted-foreground">On hold</dt>

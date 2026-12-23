@@ -69,6 +69,22 @@ export async function addConversationParticipants(
   return (data as string[] | null) ?? [];
 }
 
+/**
+ * Whether the signed-in person may add and remove members (the server's
+ * rule: admins, owners, holders of conversations.manage, and for a lead or
+ * project discussion anyone who may edit that record).
+ */
+export async function canManageConversationMembers(
+  conversationId: number,
+): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().rpc(
+    "crm_can_manage_conversation_members",
+    { _conversation_id: conversationId },
+  );
+  if (error) throw toChatError(error, "Could not check your access.");
+  return data === true;
+}
+
 export async function removeConversationParticipant(
   conversationId: number,
   userId: string,

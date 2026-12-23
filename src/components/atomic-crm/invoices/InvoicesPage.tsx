@@ -1,5 +1,12 @@
 import { useState, useMemo } from "react";
-import { useGetList, useCreate, useNotify } from "ra-core";
+import {
+  useCanAccess,
+  useCreate,
+  useDelete,
+  useGetList,
+  useNotify,
+  useUpdate,
+} from "ra-core";
 import { useRealtimeSync, broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import {
   Receipt,
@@ -11,6 +18,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Lock,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,10 +29,23 @@ import { InvoiceViewModal } from "./InvoiceViewModal";
 import { RecordPaymentModal } from "./RecordPaymentModal";
 import type { Invoice } from "../types";
 import { CardListSkeleton, StatCardsSkeleton } from "../misc/Skeletons";
+import { ConfirmDeleteDialog } from "../misc/ConfirmDeleteDialog";
 
 export const InvoicesPage = () => {
   const notify = useNotify();
   const [create] = useCreate();
+  const [update] = useUpdate<Invoice>();
+  const [deleteOne] = useDelete<Invoice>();
+  const { canAccess: canEdit = false } = useCanAccess({
+    resource: "invoices",
+    action: "edit",
+  });
+  const { canAccess: canDelete = false } = useCanAccess({
+    resource: "invoices",
+    action: "delete",
+  });
+  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
+  const [deletingInvoice, setDeletingInvoice] = useState<Invoice | null>(null);
 
   const [entityFilter, setEntityFilter] = useState<number | "all">("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -101,6 +123,33 @@ export const InvoicesPage = () => {
   const handleCreateInvoice = async (data: NewInvoice) => {
     // returnPromise makes a failed save reject so the form can show it.
     await create("invoices", { data }, { returnPromise: true });
+    broadcastCrmMutation("invoices");
+    refetch();
+  };
+
+  // The server keeps the number and company, recomputes the totals, and
+  // freezes the amounts once a payment has been received.
+  const handleUpdateInvoice = async (invoice: Invoice, data: NewInvoice) => {
+    const changes: Partial<NewInvoice> = { ...data };
+    delete changes.tenant_id;
+    delete changes.balance_due;
+    await update(
+      "invoices",
+      { id: invoice.id, data: changes, previousData: invoice },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify(`${invoice.invoice_number} saved`, { type: "success" });
+    broadcastCrmMutation("invoices");
+    refetch();
+  };
+
+  const handleDeleteInvoice = async (invoice: Invoice) => {
+    await deleteOne(
+      "invoices",
+      { id: invoice.id, previousData: invoice },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify(`${invoice.invoice_number} deleted`, { type: "success" });
     broadcastCrmMutation("invoices");
     refetch();
   };
@@ -462,6 +511,32 @@ export const InvoicesPage = () => {
                   >
                     <Eye className="w-3.5 h-3.5" /> View
                   </Button>
+
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditingInvoice(inv)}
+                      className="text-xs gap-1"
+                      aria-label={`Edit ${inv.invoice_number}`}
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> Edit
+                    </Button>
+                  )}
+
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setDeletingInvoice(inv)}
+                      className="size-8 text-muted-foreground hover:text-destructive"
+                      aria-label={`Delete ${inv.invoice_number}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -483,8 +558,39 @@ export const InvoicesPage = () => {
       <CreateInvoiceModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        onCreateInvoice={handleCreateInvoice}
+        onSave={handleCreateInvoice}
       />
+
+      {editingInvoice && (
+        <CreateInvoiceModal
+          key={editingInvoice.id}
+          isOpen
+          invoice={editingInvoice}
+          onClose={() => setEditingInvoice(null)}
+          onSave={(data) => handleUpdateInvoice(editingInvoice, data)}
+        />
+      )}
+
+      {deletingInvoice && (
+        <ConfirmDeleteDialog
+          id="invoice-delete"
+          title="Delete invoice?"
+          description={
+            <p>
+              <span className="font-semibold">
+                {deletingInvoice.invoice_number}
+              </span>{" "}
+              for {deletingInvoice.client_name} will be deleted for everyone.
+              Only invoices with no payments recorded can be deleted. This
+              cannot be undone. The change is kept in the audit log.
+            </p>
+          }
+          deleteLabel="Delete invoice"
+          keepLabel="Keep invoice"
+          onDelete={() => handleDeleteInvoice(deletingInvoice)}
+          onClose={() => setDeletingInvoice(null)}
+        />
+      )}
 
       <InvoiceViewModal
         invoice={selectedInvoice}

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { showSystemNotification } from "@/lib/systemNotification";
 import { useNavigate } from "react-router";
 import { useCanAccess } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +15,8 @@ import {
 import { cn } from "@/lib/utils";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { getSupabaseClient } from "../providers/supabase/supabase";
+import { PushNotificationsItem } from "./PushNotificationsItem";
+import { refreshPushSubscription } from "./pushSubscription";
 import { useWorkContext } from "./useWorkData";
 import { listWorkNotifications, markNotificationsRead } from "./workApi";
 import type { WorkNotification } from "./workTypes";
@@ -64,6 +67,11 @@ function LiveNotificationBell({ userId }: { userId: string }) {
     action: "manage",
   });
   const queryKey = ["work-notifications", userId];
+
+  // Keep this device's alerts going to whoever is signed in now.
+  useEffect(() => {
+    void refreshPushSubscription().catch(() => undefined);
+  }, [userId]);
   const { data: items = [] } = useQuery({
     queryKey,
     queryFn: () => listWorkNotifications(userId),
@@ -103,7 +111,11 @@ function LiveNotificationBell({ userId }: { userId: string }) {
             Notification.permission === "granted" &&
             row.title
           ) {
-            new Notification(row.title, { body: row.body ?? undefined });
+            void showSystemNotification(row.title, {
+              body: row.body ?? undefined,
+              route: targetOf(row as WorkNotification, false),
+              tag: row.id ? `alert-${row.id}` : undefined,
+            });
           }
         },
       )
@@ -222,6 +234,8 @@ function LiveNotificationBell({ userId }: { userId: string }) {
             ))}
           </div>
         )}
+        <DropdownMenuSeparator />
+        <PushNotificationsItem />
       </DropdownMenuContent>
     </DropdownMenu>
   );

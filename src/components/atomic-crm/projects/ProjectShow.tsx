@@ -16,6 +16,7 @@ import {
   MessageSquareText,
   Pencil,
   Trash2,
+  History,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +40,7 @@ import {
   RecordDiscussionPanel,
 } from "../messenger/RecordDiscussion";
 import { ProjectNotesTab } from "./notes/ProjectNotesTab";
+import { RecordHistory } from "../history/RecordHistory";
 import { ProjectAuthorityBadges } from "./ProjectAuthorityBadges";
 import { EditProjectModal } from "./EditProjectModal";
 import { DeleteProjectDialog } from "./DeleteProjectDialog";
@@ -58,7 +60,8 @@ export const ProjectShow = () => {
     | "gantt"
     | "team"
     | "documents"
-    | "notes";
+    | "notes"
+    | "history";
   const validTabs: TabType[] = [
     "milestones",
     "daily_logs",
@@ -67,6 +70,7 @@ export const ProjectShow = () => {
     "team",
     "documents",
     "notes",
+    "history",
   ];
 
   const initialTab = searchParams.get("tab") as TabType;
@@ -492,6 +496,19 @@ export const ProjectShow = () => {
             <MessageSquareText className="w-4 h-4" />
             Notes & Reviews
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleTabSelect("history")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all border-b-2 whitespace-nowrap ${
+              activeTab === "history"
+                ? "border-primary text-primary bg-primary/5"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
+            }`}
+          >
+            <History className="w-4 h-4" />
+            History
+          </button>
         </div>
       </div>
 
@@ -535,6 +552,18 @@ export const ProjectShow = () => {
         )}
 
         {activeTab === "notes" && <ProjectNotesTab project={project} />}
+
+        {activeTab === "history" && (
+          <section className="max-w-3xl space-y-3">
+            <div>
+              <h2 className="font-semibold">History</h2>
+              <p className="text-sm text-muted-foreground">
+                Who changed what on this project, newest first.
+              </p>
+            </div>
+            <RecordHistory kind="project" recordId={Number(project.id)} />
+          </section>
+        )}
       </div>
     </div>
   );

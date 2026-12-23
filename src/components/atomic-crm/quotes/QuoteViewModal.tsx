@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import type { Quotation } from "../types";
 import { PrintableDocument } from "../documents/PrintableDocument";
+import { RecordHistoryToggle } from "../history/RecordHistory";
 import { formatAED, printDocument } from "../documents/printing";
 import { letterheadFor } from "../documents/letterheads";
 import { QuoteActionsMenu } from "./QuoteActionsMenu";
@@ -21,6 +22,8 @@ interface QuoteViewModalProps {
   onStatusChange?: (quote: Quotation, newStatus: QuoteStatus) => void;
   /** Lead id -> name, to show which enquiry the quote is for. */
   leadNames?: ReadonlyMap<string, string>;
+  onEdit?: (quote: Quotation) => void;
+  onDelete?: (quote: Quotation) => void;
 }
 
 /** The usual next step for a quotation, offered as the main button. */
@@ -37,6 +40,8 @@ export const QuoteViewModal = ({
   onClose,
   onStatusChange,
   leadNames = new Map(),
+  onEdit,
+  onDelete,
 }: QuoteViewModalProps) => {
   const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
 
@@ -113,6 +118,8 @@ export const QuoteViewModal = ({
                 quote={quote}
                 leadNames={leadNames}
                 onStatusChange={onStatusChange}
+                onEdit={onEdit}
+                onDelete={onDelete}
               />
             )}
             <button
@@ -134,6 +141,11 @@ export const QuoteViewModal = ({
             leadNames={leadNames}
           />
         </PrintableDocument>
+        <RecordHistoryToggle
+          kind="quotation"
+          recordId={Number(quote.id)}
+          className="border-t pt-4 print:hidden"
+        />
       </div>
     </div>
   );

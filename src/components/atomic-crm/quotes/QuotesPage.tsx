@@ -1,10 +1,18 @@
 import { useMemo, useState } from "react";
-import { useCreate, useGetList, useNotify, useUpdate } from "ra-core";
+import {
+  useCanAccess,
+  useCreate,
+  useDelete,
+  useGetList,
+  useNotify,
+  useUpdate,
+} from "ra-core";
 import { FileText, Plus, Search } from "lucide-react";
 import { broadcastCrmMutation, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Deal, Quotation } from "../types";
+import { ConfirmDeleteDialog } from "../misc/ConfirmDeleteDialog";
 import { CreateQuoteModal, type NewQuotation } from "./CreateQuoteModal";
 import { QuoteList } from "./QuoteList";
 import { QuotesSummary } from "./QuotesSummary";
@@ -49,12 +57,23 @@ export const QuotesPage = () => {
   const notify = useNotify();
   const [create] = useCreate();
   const [update] = useUpdate();
+  const [deleteOne] = useDelete<Quotation>();
+  const { canAccess: canEdit = false } = useCanAccess({
+    resource: "quotations",
+    action: "edit",
+  });
+  const { canAccess: canDelete = false } = useCanAccess({
+    resource: "quotations",
+    action: "delete",
+  });
 
   const [companyFilter, setCompanyFilter] = useState<CompanyFilter>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | QuoteStatus>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [viewingQuote, setViewingQuote] = useState<Quotation | null>(null);
+  const [editingQuote, setEditingQuote] = useState<Quotation | null>(null);
+  const [deletingQuote, setDeletingQuote] = useState<Quotation | null>(null);
 
   const {
     data: quotes = [],
@@ -87,6 +106,58 @@ export const QuotesPage = () => {
     broadcastCrmMutation("quotations");
     refetch();
   };
+
+  // Status, issue date and company stay as they were; the server keeps the
+  // number and recomputes the totals.
+  const handleUpdateQuote = async (quote: Quotation, data: NewQuotation) => {
+    const changes: Partial<NewQuotation> = { ...data };
+    delete changes.status;
+    delete changes.issue_date;
+    delete changes.tenant_id;
+    await update(
+      "quotations",
+      { id: quote.id, data: changes, previousData: quote },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify(`${quote.quote_number} saved`, { type: "success" });
+    broadcastCrmMutation("quotations");
+    refetch();
+  };
+
+  const handleDeleteQuote = async (quote: Quotation) => {
+    await deleteOne(
+      "quotations",
+      { id: quote.id, previousData: quote },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify(`${quote.quote_number} deleted`, { type: "success" });
+    broadcastCrmMutation("quotations");
+    refetch();
+  };
+
+  const markRejected = async (quote: Quotation) => {
+    await update(
+      "quotations",
+      { id: quote.id, data: { status: "rejected" }, previousData: quote },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify(`${quote.quote_number} marked as rejected`, { type: "success" });
+    broadcastCrmMutation("quotations");
+    refetch();
+  };
+
+  const startEdit = canEdit
+    ? (quote: Quotation) => {
+        setViewingQuote(null);
+        setEditingQuote(quote);
+      }
+    : undefined;
+  const startDelete = canDelete
+    ? (quote: Quotation) => {
+        setViewingQuote(null);
+        setDeletingQuote(quote);
+      }
+    : undefined;
 
   const handleStatusChange = async (quote: Quotation, status: QuoteStatus) => {
     try {
@@ -257,6 +328,8 @@ export const QuotesPage = () => {
           showCompany={companyFilter === "all" && companiesInList.size > 1}
           onOpen={setViewingQuote}
           onStatusChange={handleStatusChange}
+          onEdit={startEdit}
+          onDelete={startDelete}
         />
       )}
 
@@ -264,8 +337,45 @@ export const QuotesPage = () => {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         leads={leads}
-        onCreateQuote={handleCreateQuote}
+        onSave={handleCreateQuote}
       />
+
+      {editingQuote && (
+        <CreateQuoteModal
+          key={editingQuote.id}
+          isOpen
+          quote={editingQuote}
+          onClose={() => setEditingQuote(null)}
+          leads={leads}
+          onSave={(data) => handleUpdateQuote(editingQuote, data)}
+        />
+      )}
+
+      {deletingQuote && (
+        <ConfirmDeleteDialog
+          id="quote-delete"
+          title="Delete quotation?"
+          description={
+            <p>
+              <span className="font-semibold">
+                {deletingQuote.quote_number}
+              </span>{" "}
+              for {deletingQuote.client_name} will be deleted for everyone. This
+              cannot be undone. The change is kept in the audit log.
+            </p>
+          }
+          deleteLabel="Delete quotation"
+          keepLabel="Keep quotation"
+          onDelete={() => handleDeleteQuote(deletingQuote)}
+          onClose={() => setDeletingQuote(null)}
+          fallback={{
+            label: "Mark as rejected",
+            appliesTo: (message) => message.includes("approved quotation"),
+            hint: "Marking it rejected keeps the record and shows the client did not go ahead.",
+            run: () => markRejected(deletingQuote),
+          }}
+        />
+      )}
 
       <QuoteViewModal
         quote={viewingQuote}
@@ -273,6 +383,8 @@ export const QuotesPage = () => {
         onClose={() => setViewingQuote(null)}
         onStatusChange={handleStatusChange}
         leadNames={leadNames}
+        onEdit={startEdit}
+        onDelete={startDelete}
       />
     </div>
   );

@@ -29,6 +29,7 @@ import { Separator } from "@/components/ui/separator";
 import { CompanyAvatar } from "../companies/CompanyAvatar";
 import { NoteCreate } from "../notes/NoteCreate";
 import { NotesIterator } from "../notes/NotesIterator";
+import { RecordHistoryToggle } from "../history/RecordHistory";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import type { Deal } from "../types";
 import { ContactList } from "./ContactList";
@@ -188,6 +189,12 @@ const DealShowContent = () => {
             recordType="deal"
             recordId={record.id}
             className="my-4 sm:m-4"
+          />
+
+          <RecordHistoryToggle
+            kind="lead"
+            recordId={Number(record.id)}
+            className="my-4 rounded-lg border p-4 sm:m-4"
           />
 
           <div className="my-4 sm:m-4">

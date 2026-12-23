@@ -771,7 +771,7 @@ export type Quotation = {
   client_company: string;
   client_phone?: string;
   client_email?: string;
-  deal_id?: Identifier;
+  deal_id?: Identifier | null;
   project_id?: Identifier;
   project_name?: string;
   issue_date: string;
@@ -797,9 +797,9 @@ export type Invoice = {
   operating_company: "goldland" | "abbadi" | "casavera";
   company_name: string;
   trn_number: string;
-  quotation_ref?: string;
-  project_id?: Identifier;
-  project_name?: string;
+  quotation_ref?: string | null;
+  project_id?: Identifier | null;
+  project_name?: string | null;
   client_name: string;
   client_company: string;
   client_phone?: string;
