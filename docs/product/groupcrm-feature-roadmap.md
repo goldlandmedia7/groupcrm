@@ -10,8 +10,8 @@ Effort: S (≤1 day), M (2-4 days), L (a week or more).
 |---|---|---|---|
 | 1 | Fix CI (`npm test` failing on every develop run since 2026-12-17) | A red pipeline hides real regressions; nothing can be called verified | S |
 | 2 | Admin two-step login (native Supabase TOTP MFA, recovery path first) | Admins can change everyone's access; password-only today | M |
-| 3 | Employee-of-the-Month widget: replace automatic award with human nomination or remove | Conflicts with security rule 7 | S |
-| 4 | Gantt tab: remove invented phases; show real tasks and milestones only | Shows false information to managers | S |
+| 3 | ~~Employee-of-the-Month widget~~ Done 2026-12-23: removed from the dashboard; recognition stays in feed appreciation posts | Conflicts with security rule 7 | S |
+| 4 | ~~Gantt tab~~ Done 2026-12-23: real milestones and project tasks only, dates from the records | Shows false information to managers | S |
 | 5 | Security Advisor / `supabase db lint` warnings on QA | Catch policy and function hardening gaps | S-M |
 | 6 | Full regression pass on QA (two users, two companies) | Many large merges landed 2026-12-18 | M |
 

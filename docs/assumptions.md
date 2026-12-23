@@ -361,3 +361,18 @@ Each entry names the decision, why, and how to reverse it.
    already audited.
 5. Shown as a History tab on projects and a collapsible History section on leads,
    quotations and invoices (loaded only when opened). Bank IBANs are not logged.
+## Real project timeline, no automatic award (fix/real-gantt-no-auto-award)
+
+1. The project Gantt tab shows only real data: milestones on their due date and the
+   project's own tasks (`tasks.project_id`, same source as the Project Tasks tab)
+   from when they started (else were created) to their due date. Items without a
+   due date are counted, not drawn; cancelled tasks are left out. The invented
+   construction phases, estimated progress percentages, "critical path" labels, the
+   fixed Oct 2026 - Jan 2027 range and the fixed "today" are gone.
+2. Tasks are no longer matched by their text containing the project name; only the
+   `project_id` link counts, so unrelated tasks no longer appear.
+3. The Gantt is read-only. Milestones are ticked off on the Milestones tab (which
+   also updates project progress) and tasks on the Project Tasks tab.
+4. The dashboard "Top Contributor" widget, which picked a person automatically from
+   a task/deal score, is removed (security rule 7). People recognise colleagues
+   through appreciation posts in the company feed instead.
