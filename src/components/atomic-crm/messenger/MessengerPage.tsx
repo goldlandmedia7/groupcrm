@@ -57,6 +57,7 @@ import type { Conversation, Meeting, Message, Project } from "../types";
 import { persistOptimisticMessage } from "./persistMessage";
 import { getAuthUserId } from "../providers/commons/canAccess";
 import { CALL_DIALOG_CLASS } from "../meetings/callDialog";
+import { ChatSkeleton, MessageListSkeleton } from "../misc/Skeletons";
 
 /** Icon-only on phones and tablets (44px tap target), labelled from xl. */
 const HEADER_ACTION_CLASS =
@@ -208,24 +209,31 @@ export const MessengerPage = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Fetch conversations, messages, and projects
-  const { data: serverConversations = [], refetch: refetchConversations } =
-    useGetList<Conversation>("conversations", {
-      pagination: { page: 1, perPage: 100 },
-      sort: { field: "id", order: "ASC" },
-    });
+  const {
+    data: serverConversations = [],
+    isPending: conversationsPending,
+    refetch: refetchConversations,
+  } = useGetList<Conversation>("conversations", {
+    pagination: { page: 1, perPage: 100 },
+    sort: { field: "id", order: "ASC" },
+  });
 
   // Newest 200 messages of the open conversation (the previous query loaded
   // the 300 oldest messages across all conversations, so new ones vanished).
-  const { data: serverMessagesNewestFirst, refetch: refetchMessages } =
-    useGetList<Message>(
-      "messages",
-      {
-        filter: { conversation_id: selectedConvId },
-        pagination: { page: 1, perPage: 200 },
-        sort: { field: "created_at", order: "DESC" },
-      },
-      { enabled: Boolean(selectedConvId) },
-    );
+  // isLoading, not isPending: the query is disabled until a chat is chosen.
+  const {
+    data: serverMessagesNewestFirst,
+    isLoading: messagesLoading,
+    refetch: refetchMessages,
+  } = useGetList<Message>(
+    "messages",
+    {
+      filter: { conversation_id: selectedConvId },
+      pagination: { page: 1, perPage: 200 },
+      sort: { field: "created_at", order: "DESC" },
+    },
+    { enabled: Boolean(selectedConvId) },
+  );
   const serverMessages = useMemo(
     () => [...(serverMessagesNewestFirst ?? [])].reverse(),
     [serverMessagesNewestFirst],
@@ -708,6 +716,8 @@ export const MessengerPage = () => {
     }
   };
 
+  if (conversationsPending) return <ChatSkeleton />;
+
   return (
     <div className="w-full h-[calc(100vh-5rem)] flex flex-col pb-4">
       {/* Top Banner Row */}
@@ -1068,7 +1078,9 @@ export const MessengerPage = () => {
 
           {/* Messages Scroll Area */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs scrollbar-thin">
-            {currentMessages.length === 0 ? (
+            {messagesLoading && currentMessages.length === 0 ? (
+              <MessageListSkeleton />
+            ) : currentMessages.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-8 text-muted-foreground space-y-2">
                 <Hash className="w-10 h-10 stroke-1 opacity-50" />
                 {activeConversation && activeRecordLink ? (

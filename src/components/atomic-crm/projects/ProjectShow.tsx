@@ -45,6 +45,7 @@ import { DeleteProjectDialog } from "./DeleteProjectDialog";
 import { ProjectLeadName } from "./ProjectLeadName";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import type { Project } from "../types";
+import { DetailSkeleton } from "../misc/Skeletons";
 
 export const ProjectShow = () => {
   const { id } = useParams<{ id: string }>();
@@ -152,13 +153,7 @@ export const ProjectShow = () => {
   };
 
   if (isPending || !project) {
-    return (
-      <div className="w-full space-y-4 p-6">
-        <div className="h-8 w-48 bg-muted animate-pulse rounded" />
-        <div className="h-64 bg-muted animate-pulse rounded-2xl" />
-        <div className="h-40 bg-muted animate-pulse rounded-2xl" />
-      </div>
-    );
+    return <DetailSkeleton label="Loading project" className="w-full" />;
   }
 
   const formatAED = (value: number) => {

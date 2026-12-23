@@ -12,6 +12,7 @@ import { ProjectImportDialog } from "./import/ProjectImportDialog";
 import { ProjectTable } from "./ProjectTable";
 import { ProjectsSummary } from "./ProjectsSummary";
 import { PROJECT_STATUSES } from "./projectStatus";
+import { StatCardsSkeleton, TableSkeleton } from "../misc/Skeletons";
 
 /** Projects are filtered on the page, so load them all at once. */
 const PROJECTS_PAGE_SIZE = 1000;
@@ -195,7 +196,11 @@ export const ProjectList = () => {
         </div>
       </div>
 
-      <ProjectsSummary projects={tenantProjects} />
+      {isPending ? (
+        <StatCardsSkeleton />
+      ) : (
+        <ProjectsSummary projects={tenantProjects} />
+      )}
 
       <div className="space-y-2">
         <div
@@ -254,14 +259,7 @@ export const ProjectList = () => {
       </div>
 
       {isPending ? (
-        <div className="space-y-2" aria-busy="true">
-          {Array.from({ length: 5 }, (_, i) => (
-            <div
-              key={i}
-              className="h-14 animate-pulse rounded-md bg-muted/40"
-            />
-          ))}
-        </div>
+        <TableSkeleton label="Loading projects" columns={6} />
       ) : filteredProjects.length === 0 ? (
         <Card className="space-y-3 p-12 text-center">
           <Layers className="mx-auto h-10 w-10 text-muted-foreground opacity-50" />

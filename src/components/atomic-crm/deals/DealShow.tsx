@@ -37,6 +37,7 @@ import {
   formatDealCategories,
   formatISODateString,
 } from "./dealUtils";
+import { DetailSkeleton } from "../misc/Skeletons";
 
 export const DealShow = ({ open, id }: { open: boolean; id?: string }) => {
   const redirect = useRedirect();
@@ -61,7 +62,7 @@ const DealShowContent = () => {
   const translate = useTranslate();
   const { dealStages, dealCategories, currency } = useConfigurationContext();
   const record = useRecordContext<Deal>();
-  if (!record) return null;
+  if (!record) return <DetailSkeleton label="Loading lead" aside={false} />;
 
   return (
     <>

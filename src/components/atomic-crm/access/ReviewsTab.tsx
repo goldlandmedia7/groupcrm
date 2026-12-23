@@ -12,6 +12,7 @@ import {
 import { isReviewDue, reviewRevokeNote } from "./lifecycleSchemas";
 import { errorMessage } from "./errorMessage";
 import { FieldMessage } from "./OffboardDialog";
+import { LinesSkeleton } from "../misc/Skeletons";
 
 export function ReviewsTab({
   users,
@@ -215,7 +216,7 @@ function ReviewChecklist({
         </p>
       )}
       {items === null ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <LinesSkeleton label="Loading reviews" lines={4} />
       ) : (
         <ul className="divide-y">
           {items.map((item) => (

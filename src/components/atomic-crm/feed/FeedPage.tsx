@@ -30,6 +30,7 @@ import { errorMessage } from "../misc/validation/formErrors";
 import { addFeedComment, listMyFeedLikes, toggleFeedLike } from "./feedApi";
 import { commentSchema } from "./feedSchema";
 import type { FeedPost } from "../types";
+import { FeedSkeleton } from "../misc/Skeletons";
 
 export const FeedPage = () => {
   const { identity } = useGetIdentity();
@@ -47,7 +48,11 @@ export const FeedPage = () => {
   >(null);
   const [commentText, setCommentText] = useState("");
 
-  const { data: posts = [], refetch } = useGetList<FeedPost>("feed_posts", {
+  const {
+    data: posts = [],
+    isPending,
+    refetch,
+  } = useGetList<FeedPost>("feed_posts", {
     pagination: { page: 1, perPage: 50 },
     sort: { field: "created_at", order: "DESC" },
   });
@@ -311,6 +316,7 @@ export const FeedPage = () => {
       </div>
 
       {/* Stream Posts */}
+      {isPending && <FeedSkeleton />}
       <div className="space-y-4">
         {filteredPosts.map((post) => {
           const isLiked = Boolean(likedPosts[post.id]);

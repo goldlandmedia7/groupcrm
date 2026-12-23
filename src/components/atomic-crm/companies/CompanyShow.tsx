@@ -44,6 +44,7 @@ import {
 } from "./CompanyAside";
 import { CompanyAvatar } from "./CompanyAvatar";
 import { CompanyContactsMobile } from "./CompanyContactsMobile";
+import { CardListSkeleton, DetailSkeleton } from "../misc/Skeletons";
 
 export const CompanyShow = (props: ShowBaseProps = {}) => {
   const isMobile = useIsMobile();
@@ -58,7 +59,9 @@ export const CompanyShow = (props: ShowBaseProps = {}) => {
 const CompanyShowContentMobile = () => {
   const translate = useTranslate();
   const { record, isPending } = useShowContext<Company>();
-  if (isPending || !record) return null;
+  if (isPending)
+    return <DetailSkeleton label="Loading company" aside={false} />;
+  if (!record) return null;
 
   return (
     <>
@@ -110,7 +113,9 @@ const CompanyShowContent = () => {
     navigate(`/companies/${record?.id}/show/${value}`);
   };
 
-  if (isPending || !record) return null;
+  if (isPending)
+    return <DetailSkeleton label="Loading company" className="mt-2" />;
+  if (!record) return null;
 
   return (
     <div className="mt-2 flex pb-2 gap-8">
@@ -199,7 +204,8 @@ const ContactsIterator = () => {
   const location = useLocation();
   const { data: contacts, error, isPending } = useListContext<Contact>();
 
-  if (isPending || error) return null;
+  if (isPending) return <CardListSkeleton label="Loading contacts" count={3} />;
+  if (error) return null;
 
   return (
     <div className="pt-0">
@@ -270,7 +276,8 @@ const DealsIterator = () => {
   const [locale = "en"] = useLocaleState();
   const { data: deals, error, isPending } = useListContext<Deal>();
   const { dealStages, dealCategories, currency } = useConfigurationContext();
-  if (isPending || error) return null;
+  if (isPending) return <CardListSkeleton label="Loading leads" count={3} />;
+  if (error) return null;
   return (
     <div>
       <div>

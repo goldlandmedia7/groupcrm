@@ -1,6 +1,6 @@
 import { Error } from "@/components/admin/error";
 import { Notification } from "@/components/admin/notification";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "../misc/Skeletons";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { ScrollRestoration } from "react-router";
@@ -31,9 +31,7 @@ export const MobileShell = ({ children }: { children: ReactNode }) => {
       <MobileTopBar slotRef={setHeaderSlot} />
       <main className={MOBILE_MAIN_CLASS} id="main-content">
         <ErrorBoundary FallbackComponent={Error}>
-          <Suspense fallback={<Skeleton className="h-12 w-12 rounded-full" />}>
-            {children}
-          </Suspense>
+          <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
         </ErrorBoundary>
       </main>
       <MobileNavigation />

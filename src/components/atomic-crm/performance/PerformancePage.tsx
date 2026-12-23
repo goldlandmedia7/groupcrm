@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useActiveTenant } from "@/hooks/useTenant";
 import type { DailyReport, Deal, Project, Sale, Task } from "../types";
+import { ListPageSkeleton } from "../misc/Skeletons";
 
 interface EmployeeScore {
   id: string;
@@ -76,33 +77,42 @@ export const PerformancePage = () => {
   const { activeTenantId, isGroup } = useActiveTenant();
   const [selectedFamily, setSelectedFamily] = useState<string>("all");
 
-  const { data: sales = [], refetch: refetchSales } = useGetList<Sale>(
-    "sales",
-    {
-      pagination: { page: 1, perPage: 100 },
-      sort: { field: "id", order: "ASC" },
-    },
-  );
-  const { data: tasks = [], refetch: refetchTasks } = useGetList<Task>(
-    "tasks",
-    {
-      pagination: { page: 1, perPage: 500 },
-    },
-  );
-  const { data: projects = [], refetch: refetchProjects } = useGetList<Project>(
-    "projects",
-    { pagination: { page: 1, perPage: 200 } },
-  );
-  const { data: deals = [], refetch: refetchDeals } = useGetList<Deal>(
-    "deals",
-    {
-      pagination: { page: 1, perPage: 500 },
-    },
-  );
-  const { data: dailyReports = [], refetch: refetchReports } =
-    useGetList<DailyReport>("daily_reports", {
-      pagination: { page: 1, perPage: 500 },
-    });
+  const {
+    data: sales = [],
+    isPending: salesPending,
+    refetch: refetchSales,
+  } = useGetList<Sale>("sales", {
+    pagination: { page: 1, perPage: 100 },
+    sort: { field: "id", order: "ASC" },
+  });
+  const {
+    data: tasks = [],
+    isPending: tasksPending,
+    refetch: refetchTasks,
+  } = useGetList<Task>("tasks", {
+    pagination: { page: 1, perPage: 500 },
+  });
+  const {
+    data: projects = [],
+    isPending: projectsPending,
+    refetch: refetchProjects,
+  } = useGetList<Project>("projects", {
+    pagination: { page: 1, perPage: 200 },
+  });
+  const {
+    data: deals = [],
+    isPending: dealsPending,
+    refetch: refetchDeals,
+  } = useGetList<Deal>("deals", {
+    pagination: { page: 1, perPage: 500 },
+  });
+  const {
+    data: dailyReports = [],
+    isPending: reportsPending,
+    refetch: refetchReports,
+  } = useGetList<DailyReport>("daily_reports", {
+    pagination: { page: 1, perPage: 500 },
+  });
 
   useEffect(() => {
     const handleMutation = () => {
@@ -227,6 +237,18 @@ export const PerformancePage = () => {
   });
 
   const winner = filteredEmployees[0];
+
+  if (
+    salesPending ||
+    tasksPending ||
+    projectsPending ||
+    dealsPending ||
+    reportsPending
+  ) {
+    return (
+      <ListPageSkeleton label="Loading performance" stats={4} columns={6} />
+    );
+  }
 
   return (
     <div className="w-full space-y-6 pb-12">

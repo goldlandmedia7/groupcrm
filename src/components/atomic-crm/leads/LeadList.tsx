@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { canManageLeadRules } from "./leadRulesApi";
 import { LeadAssignmentRulesDialog } from "./LeadAssignmentRulesDialog";
+import { BoardSkeleton } from "../misc/Skeletons";
 
 const supabase = getSupabaseClient();
 
@@ -161,9 +162,7 @@ export const LeadList = () => {
         )}
         <CardContent>
           {isLoading ? (
-            <div className="h-64 flex items-center justify-center text-muted-foreground">
-              Loading leads…
-            </div>
+            <BoardSkeleton label="Loading leads" columns={3} className="mt-4" />
           ) : (
             <>
               {/* Kanban Board Style */}
