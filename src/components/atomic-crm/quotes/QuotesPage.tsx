@@ -7,7 +7,8 @@ import {
   useNotify,
   useUpdate,
 } from "ra-core";
-import { FileText, Plus, Search } from "lucide-react";
+import { FileText, Plus, ScrollText, Search } from "lucide-react";
+import { Link } from "react-router";
 import { broadcastCrmMutation, useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -236,6 +237,16 @@ export const QuotesPage = () => {
               </option>
             ))}
           </select>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 gap-1.5 text-xs"
+            nativeButton={false}
+            render={<Link to="/quotes/terms" />}
+          >
+            <ScrollText className="h-3.5 w-3.5" />
+            General terms
+          </Button>
           <Button
             size="sm"
             className="h-9 gap-1.5 text-xs"

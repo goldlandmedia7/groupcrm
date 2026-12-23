@@ -4,6 +4,22 @@ import { render } from "vitest-browser-react";
 import { StoryWrapper } from "@/test/StoryWrapper";
 import type { Company, Contact, Deal, Quotation } from "../types";
 import { CreateQuoteModal, type NewQuotation } from "./CreateQuoteModal";
+import { DEMO_TERMS } from "./terms/defaultTerms";
+
+// The company's published master terms, without a backend.
+vi.mock("./terms/quotationTermsApi", () => ({
+  fetchPublishedTerms: () => Promise.resolve(DEMO_TERMS),
+  fetchSnippets: () => Promise.resolve([]),
+  saveSnippet: () => Promise.resolve(),
+  deleteSnippet: () => Promise.resolve(),
+}));
+
+type Screen = Awaited<ReturnType<typeof render>>;
+/** A step of the form, from the step bar. */
+const step = (screen: Screen, name: string) =>
+  screen
+    .getByRole("navigation", { name: "Quotation steps" })
+    .getByRole("button", { name: new RegExp(name) });
 
 const lead = {
   id: 7,
@@ -65,6 +81,12 @@ describe("CreateQuoteModal", () => {
       .element(screen.getByPlaceholder("client@company.ae"))
       .toHaveValue("sam@example.com");
 
+    // The lead's name becomes the project unless one was typed.
+    await expect
+      .element(screen.getByLabelText("Project", { exact: true }))
+      .toHaveValue("Villa extension enquiry");
+
+    await step(screen, "Pricing & payment").click();
     await screen.getByLabelText("Item 1 description").fill("Structural works");
     await screen.getByLabelText("Item 1 rate").fill("1000");
     await screen.getByRole("button", { name: "Create quotation" }).click();
@@ -73,7 +95,135 @@ describe("CreateQuoteModal", () => {
     const saved = onCreateQuote.mock.calls[0][0];
     expect(saved.deal_id).toBe(7);
     expect(saved.client_company).toBe("Sample Holdings LLC");
+    expect(saved.project_name).toBe("Villa extension enquiry");
     expect(saved).not.toHaveProperty("project_id");
+    // The company's published general terms come with it (demo: version 1).
+    expect(saved.terms_snapshot?.version).toBe(1);
+    expect(saved.total_amount).toBe(1050);
+    expect(saved.payment_milestones.map((m) => m.amount)).toEqual([525, 525]);
+  });
+
+  it("keeps scope and exclusions to this quotation, in the order given", async () => {
+    const onSave = vi.fn<(quote: NewQuotation) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    const screen = await render(
+      <StoryWrapper data={data}>
+        <CreateQuoteModal
+          isOpen
+          onClose={() => undefined}
+          leads={[lead]}
+          onSave={onSave}
+        />
+      </StoryWrapper>,
+    );
+    await screen
+      .getByPlaceholder("e.g. Eng. Tariq Al-Falasi")
+      .fill("Sam Client");
+    await screen.getByLabelText("Location").fill("Dubai");
+
+    await step(screen, "Scope of works").click();
+    await expect.element(screen.getByText(/No scope yet/)).toBeVisible();
+    await screen.getByRole("button", { name: "Add Scope item" }).click();
+    await screen
+      .getByLabelText("Scope item 1", { exact: true })
+      .fill("Obtain DCD permit");
+    await screen.getByRole("button", { name: "Add Scope item" }).click();
+    await screen
+      .getByLabelText("Scope item 2", { exact: true })
+      .fill("Obtain DM approval\nfor the mezzanine floor");
+    await screen.getByRole("button", { name: "Move Scope item 2 up" }).click();
+
+    await step(screen, "Exclusions").click();
+    await screen.getByRole("button", { name: "Add Exclusion" }).click();
+    await screen
+      .getByLabelText("Exclusion 1", { exact: true })
+      .fill("Authority fees");
+
+    await step(screen, "Pricing & payment").click();
+    await screen.getByLabelText("Item 1 rate").fill("35500");
+
+    await step(screen, "Preview").click();
+    await expect
+      .element(screen.getByText("Work quotation").first())
+      .toBeVisible();
+    await expect
+      .element(screen.getByText("Location: Dubai").first())
+      .toBeVisible();
+    await expect
+      .element(
+        screen
+          .getByRole("heading", { name: "General terms & conditions" })
+          .first(),
+      )
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Create quotation" }).click();
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const saved = onSave.mock.calls[0][0];
+    expect(saved.scope_items?.map((i) => i.text)).toEqual([
+      "Obtain DM approval\nfor the mezzanine floor",
+      "Obtain DCD permit",
+    ]);
+    expect(saved.exclusion_items?.map((i) => i.text)).toEqual([
+      "Authority fees",
+    ]);
+    expect(saved.project_location).toBe("Dubai");
+    expect(saved.vat_amount).toBe(1775);
+    expect(saved.total_amount).toBe(37275);
+  });
+
+  it("refuses a schedule that does not add up and takes you to it", async () => {
+    const onSave = vi.fn<(quote: NewQuotation) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    const screen = await render(
+      <StoryWrapper data={data}>
+        <CreateQuoteModal
+          isOpen
+          onClose={() => undefined}
+          leads={[lead]}
+          onSave={onSave}
+        />
+      </StoryWrapper>,
+    );
+    await screen
+      .getByPlaceholder("e.g. Eng. Tariq Al-Falasi")
+      .fill("Sam Client");
+    await step(screen, "Pricing & payment").click();
+    await screen.getByLabelText("Item 1 rate").fill("1000");
+    await screen.getByLabelText("Milestone 1 percentage").fill("60");
+    await step(screen, "Client & project").click();
+
+    await screen.getByRole("button", { name: "Create quotation" }).click();
+    await expect
+      .element(
+        screen
+          .getByText("Percentages add up to 110%; they must make 100%.")
+          .first(),
+      )
+      .toBeVisible();
+    expect(onSave).not.toHaveBeenCalled();
+
+    // A fixed advance, with the rest split 50/50 by percentage.
+    await screen
+      .getByLabelText("Milestone 1 type")
+      .selectOptions("Fixed amount");
+    await screen.getByLabelText("Milestone 1 amount (AED)").fill("50");
+    await screen.getByRole("button", { name: "Add milestone" }).click();
+    await screen.getByLabelText("Milestone 3 percentage").fill("50");
+    await screen.getByLabelText("Milestone 3 condition").fill("On completion");
+    await screen.getByRole("button", { name: "Create quotation" }).click();
+
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const saved = onSave.mock.calls[0][0];
+    expect(saved.payment_milestones.map((m) => m.amount)).toEqual([
+      50, 500, 500,
+    ]);
+    expect(saved.payment_milestones[0]).toMatchObject({
+      type: "fixed",
+      fixed_amount: 50,
+    });
   });
 
   it("edits a quotation without changing its date, status or schedule", async () => {
@@ -136,9 +286,13 @@ describe("CreateQuoteModal", () => {
     await expect
       .element(screen.getByLabelText("Issuing company *"))
       .toBeDisabled();
+    await step(screen, "Pricing & payment").click();
     await expect
       .element(screen.getByLabelText("Item 1 description"))
       .toHaveValue("Fit-out works");
+    await expect
+      .element(screen.getByText(/issued without master general terms/))
+      .toBeVisible();
 
     await screen.getByLabelText("Item 1 rate").fill("200");
     await screen.getByRole("button", { name: "Save changes" }).click();
@@ -151,5 +305,7 @@ describe("CreateQuoteModal", () => {
     expect(saved.deal_id).toBe(8);
     expect(saved.total_amount).toBe(2100);
     expect(saved.payment_milestones.map((m) => m.amount)).toEqual([1050, 1050]);
+    // An older quotation never picks up terms it was not issued with.
+    expect(saved.terms_snapshot).toBeNull();
   });
 });

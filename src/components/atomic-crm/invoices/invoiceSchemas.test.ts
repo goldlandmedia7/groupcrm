@@ -131,6 +131,16 @@ describe("quoteSchema", () => {
       },
     ],
     notes: "",
+    issueDate: TODAY,
+    projectName: "",
+    projectLocation: "",
+    projectCategory: "",
+    scopeTitle: "",
+    scopeStyle: "bullet",
+    scopeItems: [],
+    exclusionItems: [],
+    vatPercent: "5",
+    milestones: [],
   };
 
   it("accepts a quotation and totals it like the database", () => {

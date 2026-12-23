@@ -1,11 +1,13 @@
 import { z } from "zod";
 import {
   amount,
+  isDateOnly,
   optionalEmail,
   optionalPhone,
   optionalText,
   requiredText,
 } from "../misc/validation/fields";
+import { scheduleProblem } from "./paymentSchedule";
 
 export const QUOTE_UNITS = [
   "L.S.",
@@ -16,7 +18,16 @@ export const QUOTE_UNITS = [
   "HOURS",
 ] as const;
 export const MAX_LINE_ITEMS = 200;
+export const MAX_SECTION_ITEMS = 100;
+export const MAX_MILESTONES = 20;
 export const VALIDITY_OPTIONS = [15, 30, 60, 90] as const;
+export const PROJECT_CATEGORIES = [
+  "Authority Approvals",
+  "Interior Fit-out",
+  "MEP",
+  "Civil Works",
+  "Maintenance",
+] as const;
 
 const lineItemSchema = z.object({
   id: z.string(),
@@ -34,7 +45,28 @@ const optionalTrn = z
     "TRN must be 15 digits",
   );
 
-export const quoteSchema = z.object({
+const sectionItemSchema = z.object({
+  id: z.string(),
+  text: requiredText("Item text", 2000),
+  note: optionalText("Note", 1000),
+});
+
+const milestoneSchema = z
+  .object({
+    id: z.string(),
+    type: z.enum(["percentage", "fixed"]),
+    value: amount("Amount"),
+    description: requiredText("Milestone description", 500),
+    dueDate: z
+      .string()
+      .refine((v) => v === "" || isDateOnly(v), "Enter a valid date"),
+  })
+  .refine((m) => m.type === "fixed" || m.value <= 100, {
+    message: "A percentage cannot be more than 100",
+    path: ["value"],
+  });
+
+const baseQuoteSchema = z.object({
   tenantId: z.coerce.number().int().min(1, "Choose the company").max(3),
   /** Lead (enquiry) the quote is sent to; empty for none. */
   dealId: z.string(),
@@ -55,7 +87,37 @@ export const quoteSchema = z.object({
       MAX_LINE_ITEMS,
       `A quotation can have at most ${MAX_LINE_ITEMS} items`,
     ),
-  notes: optionalText("Terms", 2000),
+  notes: optionalText("Additional conditions", 2000),
+  issueDate: z.string().refine(isDateOnly, "Enter a valid quotation date"),
+  projectName: optionalText("Project name", 200),
+  projectLocation: optionalText("Location", 200),
+  projectCategory: optionalText("Category", 100),
+  scopeTitle: optionalText("Scope heading", 200),
+  scopeStyle: z.enum(["bullet", "numbered"]),
+  scopeItems: z
+    .array(sectionItemSchema)
+    .max(MAX_SECTION_ITEMS, `At most ${MAX_SECTION_ITEMS} scope items`),
+  exclusionItems: z
+    .array(sectionItemSchema)
+    .max(MAX_SECTION_ITEMS, `At most ${MAX_SECTION_ITEMS} exclusions`),
+  vatPercent: amount("VAT", { max: 100 }),
+  milestones: z
+    .array(milestoneSchema)
+    .max(MAX_MILESTONES, `At most ${MAX_MILESTONES} payment milestones`),
+});
+
+export const quoteSchema = baseQuoteSchema.superRefine((values, ctx) => {
+  const { total } = quoteTotals(values.lineItems, values.vatPercent / 100);
+  const problem = scheduleProblem(
+    values.milestones.map((m) => ({
+      type: m.type,
+      percentage: m.type === "percentage" ? m.value : 0,
+      fixed_amount: m.type === "fixed" ? m.value : 0,
+    })),
+    total,
+  );
+  if (problem)
+    ctx.addIssue({ code: "custom", message: problem, path: ["milestones"] });
 });
 
 export type QuoteFormInput = z.input<typeof quoteSchema>;
@@ -85,27 +147,3 @@ export const quoteTotals = (
   const vat = round2(subtotal * vatRate);
   return { subtotal, vat, total: round2(subtotal + vat) };
 };
-
-/** Default staged schedule for UAE fit-out work; always sums to 100%. */
-export const DEFAULT_MILESTONES = [
-  {
-    id: "ms-1",
-    percentage: 10,
-    description: "Advance payment on contract signing",
-  },
-  {
-    id: "ms-2",
-    percentage: 30,
-    description: "On authority approvals and first fix",
-  },
-  {
-    id: "ms-3",
-    percentage: 30,
-    description: "On delivery of joinery and finishes",
-  },
-  {
-    id: "ms-4",
-    percentage: 30,
-    description: "On final inspection and handover",
-  },
-];

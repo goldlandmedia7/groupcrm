@@ -46,6 +46,9 @@ const MessengerPage = lazy(() =>
 const QuotesPage = lazy(() =>
   import("../quotes/QuotesPage").then((m) => ({ default: m.QuotesPage })),
 );
+const QuotationTermsPage = lazy(
+  () => import("../quotes/terms/QuotationTermsPage"),
+);
 const InvoicesPage = lazy(() =>
   import("../invoices/InvoicesPage").then((m) => ({ default: m.InvoicesPage })),
 );
@@ -337,6 +340,20 @@ const DesktopAdmin = (
           }
         />
         <Route
+          path="/quotes/terms"
+          element={
+            <CanAccess
+              resource="quotes"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <QuotationTermsPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
           path="/invoices"
           element={
             <CanAccess
@@ -582,6 +599,20 @@ const MobileAdmin = (
               >
                 <LazyRoute>
                   <QuotesPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/quotes/terms"
+            element={
+              <CanAccess
+                resource="quotes"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <QuotationTermsPage />
                 </LazyRoute>
               </CanAccess>
             }

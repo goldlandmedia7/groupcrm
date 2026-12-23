@@ -755,10 +755,56 @@ export interface QuoteLineItem {
 
 export interface QuotePaymentMilestone {
   id: string;
+  /** "percentage" (the default for older quotations) or a fixed amount. */
+  type?: "percentage" | "fixed";
   percentage: number;
+  fixed_amount?: number;
   description: string;
+  /** Optional yyyy-mm-dd due date. */
+  due_date?: string | null;
+  /** Server-computed. */
   amount: number;
 }
+
+/** One entry of a quotation's scope of works or exclusions. */
+export interface QuoteSectionItem {
+  id: string;
+  text: string;
+  note?: string;
+}
+
+export interface QuoteTermsClause {
+  id: string;
+  text: string;
+  /** Sub-points shown as a), b), c). */
+  items?: string[];
+}
+
+/** The master terms content, as published and as frozen into a quotation. */
+export interface QuoteTermsContent {
+  introduction: string;
+  preamble: string;
+  clauses: QuoteTermsClause[];
+  closing: string;
+  signatory_name: string;
+  signatory_title: string;
+}
+
+export type QuoteTermsSnapshot = QuoteTermsContent & { version: number };
+
+export type QuotationTermsVersion = QuoteTermsContent & {
+  id: number;
+  tenant_id: number;
+  version: number;
+  status: "draft" | "published" | "archived";
+  change_note: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+  published_by: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
 export type Quotation = {
   quote_number: string;
@@ -773,7 +819,7 @@ export type Quotation = {
   client_email?: string;
   deal_id?: Identifier | null;
   project_id?: Identifier;
-  project_name?: string;
+  project_name?: string | null;
   issue_date: string;
   valid_until: string;
   currency: "AED";
@@ -785,6 +831,15 @@ export type Quotation = {
   total_amount: number;
   payment_milestones: QuotePaymentMilestone[];
   notes?: string;
+  project_location?: string | null;
+  project_category?: string | null;
+  scope_title?: string | null;
+  scope_style?: "bullet" | "numbered";
+  scope_items?: QuoteSectionItem[];
+  exclusion_items?: QuoteSectionItem[];
+  /** Server-set on creation; never changes afterwards. */
+  terms_version_id?: number | null;
+  terms_snapshot?: QuoteTermsSnapshot | null;
   created_by?: Identifier;
   creator_name?: string;
   created_at: string;

@@ -12,7 +12,7 @@ const STRING_LITERAL =
   /(["'`])(?:(?!\1)[^\\\n]|\\.)*livekit(?:(?!\1)[^\\\n]|\\.)*\1/gi;
 const JSX_TEXT = />[^<>{}]*livekit[^<>{}]*</gi;
 const ALLOWED =
-  /^["'`](LiveKitConfigError["'`]$|@livekit\/|\.\/livekit|\.\.\/meetings\/livekit|@\/components\/atomic-crm\/meetings\/livekit|livekit-client)/i;
+  /^["'`](LiveKitConfigError["'`]$|@livekit\/|\.\/livekit|(?:\.\.\/)+meetings\/livekit|@\/components\/atomic-crm\/meetings\/livekit|livekit-client)/i;
 
 describe("meeting wording", () => {
   it("never shows the video provider's name on screen", () => {

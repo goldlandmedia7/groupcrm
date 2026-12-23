@@ -58,6 +58,8 @@ interface SignatureBlockProps {
   letterhead: Letterhead | null;
   /** Right-hand box, e.g. the client's acceptance. Omit for one signature. */
   counterparty?: string;
+  /** Name and title under the company signature; "Authorised signatory" when empty. */
+  signatory?: string;
 }
 
 /** Company signature (with the stamp when the company has one). */
@@ -65,6 +67,7 @@ export const SignatureBlock = ({
   companyName,
   letterhead,
   counterparty,
+  signatory,
 }: SignatureBlockProps) => (
   <div className="grid grid-cols-2 gap-8 pt-1 text-[11px] break-inside-avoid">
     <div>
@@ -82,7 +85,7 @@ export const SignatureBlock = ({
         )}
       </div>
       <p className="border-t border-slate-300 pt-1 text-slate-500">
-        Authorised signatory
+        {signatory || "Authorised signatory"}
       </p>
     </div>
     {counterparty && (
