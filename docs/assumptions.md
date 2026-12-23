@@ -255,6 +255,14 @@ Each entry names the decision, why, and how to reverse it.
 - Phone sizes: buttons and inputs are 40 px tall below the `sm` breakpoint, inputs use
   16 px text so iOS does not zoom, and the hotline is a tap-to-call link.
 
+## Managing conversation members (feat/chat-members, migration 20261222120000)
+
+1. Members of a conversation can be added and removed by: CRM administrators; the conversation's owners and admins; members holding `conversations.manage` in its company; and, for a lead or project discussion, anyone who may edit that lead or project (`deals.edit`/`deals.manage` or `projects.edit`/`projects.manage`, with the same record scope as editing it). Before, adding and removing used different rules and lead/project discussions could only be managed by administrators, because they have no owner.
+2. Renaming and deleting a conversation still follow the owner/admin rule (`crm_can_manage_conversation`); record editors only manage membership.
+3. Someone removed by another person (`conversation_participants.removed_by`) cannot rejoin a lead or project discussion from the record page; they are told to ask someone who manages it. Leaving by choice still allows rejoining. Being added back, or becoming the project engineer, a team member or the lead owner, clears the removal.
+4. Owners still cannot be removed by anyone but an administrator, and direct messages still cannot gain members.
+5. The members dialog asks the server who may manage (`crm_can_manage_conversation_members`) and falls back to the role rule if it cannot answer.
+6. `supabase/tests/record_discussions.sql` now prints pgTAP output like the other database tests, so `supabase test db` can run it.
 ## Projects list layout (feat/projects-list-redesign)
 
 1. The Projects page follows the Quotations layout: a plain title, four figures
@@ -289,3 +297,67 @@ Each entry names the decision, why, and how to reverse it.
    it is not built yet.
 6. Every edit and delete is written to the audit log and shows in the record's
    history (existing `crm_quotations_audit` / `crm_invoices_audit` triggers).
+## Mobile app (feat/mobile-app)
+
+1. Connect ships to phones as an installable web app (PWA): the same build as the
+   website, so every module and every fix reaches phones on the next deploy with
+   no app-store release. A native store app (Capacitor or a Trusted Web Activity
+   wrapper) is a separate decision: it needs Google Play / Apple developer accounts.
+2. App icons are generated from the Connect emblem in
+   `public/logos/connect-crm-platform-light.png`; maskable icons keep the emblem in
+   the safe zone on the emblem's own dark green. They are left out of the offline
+   precache (the phone keeps its own copy once installed).
+3. The install card shows on phones only: Chrome's install dialog where the browser
+   offers one, Add to Home Screen steps on iPhone and iPad. "Not now" hides it for
+   30 days; it never shows inside the installed app.
+4. System notifications go through the service worker (the only way an installed
+   app shows them on Android and iPhone) and open the related page when tapped.
+   Alerts for a closed app come through Web Push (see "Push notifications" below).
+5. Offline, a banner says changes are not saved. Data is not queued for later
+   sending: a save made offline fails with its normal error.
+
+## Push notifications (feat/web-push)
+
+1. Alerts reach a device even when Connect is closed, through Web Push. A person
+   turns it on per device from the bell menu ("Get alerts when Connect is closed");
+   the browser asks for permission only then. On iPhone and iPad it works only in
+   the installed app (iOS 16.4 or later), so the menu shows the Add to Home Screen
+   steps instead.
+2. Every alert row in `user_notifications` is pushed; there are no per-type
+   settings yet. An alert already read by the time the sender runs is skipped.
+   Calls and messages are sent as high urgency.
+3. The database trigger sends only the alert id to the `push-send` edge function
+   (through pg_net, with a shared secret kept in Vault); the function reads the
+   alert with the service role. The push itself carries the title, up to 160
+   characters of the body and the page to open, encrypted for the device.
+4. `push_subscriptions` rows belong to one person. People can see and remove only
+   their own devices; saving goes through `crm_save_push_subscription`, so a
+   browser that someone else signs into moves to that person. Signing out
+   removes this device, so the next person on a shared device gets no alerts
+   meant for the previous one.
+5. A device the push service reports as gone (404/410), or that failed 10 times in
+   a row, is removed. Alerts not delivered within 24 hours are dropped.
+6. The VAPID key pair lives only in edge-function secrets (`VAPID_KEYS_JSON`,
+   `VAPID_SUBJECT`); the browser gets the public key from the authenticated
+   `push-config` function, never from a `VITE_` variable. Changing the keys makes
+   every device turn alerts on again.
+7. Sending uses `jsr:@negrel/webpush@0.5.0` (MIT, pinned). Its author notes it has
+   not had an independent cryptography review; it implements the standard
+   RFC 8291 / RFC 8292 message encryption and VAPID signing.
+## Change history (feat/record-history, migration 20261223100000)
+
+1. Who changed what is written by database triggers into `user_access_audit_events`
+   (insert-only), so every change is recorded whether it comes from the app, an
+   import or an RPC. Changes with no signed-in person (system jobs) are not logged.
+2. Recorded: projects (fields, plus milestones, daily log, team and documents as
+   added / removed / changed items), project comments and reviews, leads (`deals`),
+   quotations and invoices. Moving a lead on the board (`index`) is not logged.
+   Quotation line items and payment terms are logged as "changed", not copied.
+   Text longer than 1000 characters is cut in the log.
+3. A person can read a record's history exactly when they can open the record: the
+   read policy checks the record through its own RLS. Other audit events (access
+   changes, meetings) stay readable only with `audit.list` / `audit.show`.
+4. History starts when the migration is applied, except for projects, which were
+   already audited.
+5. Shown as a History tab on projects and a collapsible History section on leads,
+   quotations and invoices (loaded only when opened). Bank IBANs are not logged.

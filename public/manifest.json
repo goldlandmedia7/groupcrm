@@ -1,6 +1,24 @@
 {
+  "id": "./",
   "short_name": "Connect",
   "name": "Connect – Goldland CRM",
+  "description": "Leads, projects, quotations, invoices, tasks and messages for Goldland, Abbadi Tech and Casavera.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "theme_color": "#ffffff",
+  "background_color": "#02201b",
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "favicon.ico",
@@ -66,9 +84,58 @@
       "type": "image/png"
     }
   ],
-  "start_url": ".",
-  "display": "standalone",
-  "orientation": "portrait",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "shortcuts": [
+    {
+      "name": "My Day",
+      "short_name": "My Day",
+      "description": "Today's tasks and reports",
+      "url": "./#/my-day",
+      "icons": [
+        {
+          "src": "appIcon/192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Leads",
+      "short_name": "Leads",
+      "description": "Open the leads board",
+      "url": "./#/deals",
+      "icons": [
+        {
+          "src": "appIcon/192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "short_name": "Messages",
+      "description": "Chats and discussions",
+      "url": "./#/messages",
+      "icons": [
+        {
+          "src": "appIcon/192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "short_name": "Projects",
+      "description": "Projects and site progress",
+      "url": "./#/projects",
+      "icons": [
+        {
+          "src": "appIcon/192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }

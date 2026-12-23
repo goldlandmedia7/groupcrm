@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   fetchConversationParticipants: vi.fn(),
   addConversationParticipants: vi.fn(),
   removeConversationParticipant: vi.fn(),
+  canManageConversationMembers: vi.fn(),
 }));
 
 vi.mock("./chatApi", async (importOriginal) => ({
@@ -109,6 +110,83 @@ describe("ConversationMembersDialog", () => {
     api.addConversationParticipants.mockReset();
     api.removeConversationParticipant.mockReset();
     api.fetchConversationParticipants.mockResolvedValue(participantRows);
+    // Not answering: the dialog falls back to the conversation role.
+    api.canManageConversationMembers.mockReset();
+    api.canManageConversationMembers.mockRejectedValue(new Error("offline"));
+  });
+
+  it("lets someone who may edit the lead manage its discussion without being an owner", async () => {
+    api.canManageConversationMembers.mockResolvedValue(true);
+    api.fetchConversationParticipants.mockResolvedValue([
+      { ...participantRows[1], conversation_id: 9 },
+      {
+        conversation_id: 9,
+        user_id: COLLEAGUE,
+        participant_role: "member",
+        joined_at: "2026-12-17T09:02:00Z",
+      },
+    ]);
+    api.removeConversationParticipant.mockResolvedValue(undefined);
+    const leadChat: Conversation = {
+      ...channel,
+      id: 9,
+      type: "lead",
+      name: "Lead: Villa extension",
+      discussion_deal_id: 41,
+    };
+    const screen = await render(
+      <StoryWrapper data={seed()}>
+        <ConversationMembersDialog
+          conversation={leadChat}
+          currentUserId={MEMBER}
+          isAdministrator={false}
+          open
+          onOpenChange={() => undefined}
+          onLeft={() => undefined}
+        />
+      </StoryWrapper>,
+    );
+
+    await expect.element(screen.getByText("Add members")).toBeVisible();
+    await expect
+      .element(screen.getByRole("checkbox", { name: /Omar Owner/ }))
+      .toBeVisible();
+
+    await screen.getByRole("button", { name: "Remove Cole Colleague" }).click();
+    await expect
+      .element(screen.getByText(/cannot rejoin it themselves/))
+      .toBeVisible();
+    await screen
+      .getByRole("button", { name: "Remove from conversation" })
+      .click();
+
+    await expect
+      .poll(() => api.removeConversationParticipant.mock.calls)
+      .toEqual([[9, COLLEAGUE]]);
+    expect(api.canManageConversationMembers).toHaveBeenCalledWith(9);
+  });
+
+  it("hides management when the server says no, whatever the role", async () => {
+    api.canManageConversationMembers.mockResolvedValue(false);
+    const screen = await render(
+      <StoryWrapper data={seed()}>
+        <ConversationMembersDialog
+          conversation={channel}
+          currentUserId={OWNER}
+          isAdministrator={false}
+          open
+          onOpenChange={() => undefined}
+          onLeft={() => undefined}
+        />
+      </StoryWrapper>,
+    );
+
+    await expect.element(screen.getByText("Mia Member")).toBeVisible();
+    await expect
+      .poll(() => api.canManageConversationMembers.mock.calls.length)
+      .toBe(1);
+    await expect.poll(() => screen.getByText("Add members").query()).toBeNull();
+    expect(screen.getByRole("button", { name: /^Remove / }).query()).toBeNull();
   });
 
   it("lets the owner add a colleague from the same company only", async () => {

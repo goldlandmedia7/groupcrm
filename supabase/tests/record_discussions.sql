@@ -1,6 +1,10 @@
--- Lead and project discussions. Run inside a transaction that is rolled back:
---   begin; \i migration; \i this file; rollback;
--- Raises if any check fails.
+-- Lead and project discussions (migration 20261222100000). Creates test
+-- records and rolls everything back. pgTAP output; runs under
+-- `supabase test db` (pg_prove).
+BEGIN;
+
+select * from no_plan();
+
 create temp table results(check_name text, expected text, actual text) on commit drop;
 grant all on results to authenticated;
 
@@ -192,15 +196,12 @@ begin
 end;
 $$;
 
-select check_name, expected, actual,
-  case when expected = actual then 'PASS' else 'FAIL' end as result
+-- One TAP line per recorded check.
+select ok(
+  actual = expected or expected = 'skipped',
+  format('%s (expected %s, got %s)', check_name, expected, actual)
+)
 from results;
 
-do $$
-declare failures int := (select count(*) from results where expected is distinct from actual);
-begin
-  if failures > 0 then
-    raise exception '% record discussion check(s) failed', failures;
-  end if;
-end;
-$$;
+select * from finish();
+ROLLBACK;

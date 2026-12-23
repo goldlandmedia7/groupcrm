@@ -8,6 +8,7 @@ import {
   CURRENT_SALE_CACHE_KEY,
   IS_INITIALIZED_CACHE_KEY,
 } from "../commons/authSession";
+import { disablePush } from "../../work/pushSubscription";
 import { getSupabaseClient } from "./supabase";
 import { loadMfaStatus } from "../../mfa/mfaApi";
 import { loadMustChangePassword } from "../../password/passwordChangeApi";
@@ -287,6 +288,9 @@ export const getAuthProvider = (): AuthProvider => {
       return baseAuthProvider.login(params);
     },
     logout: async (params) => {
+      // Stop this device getting the next person's alerts. Needs the session,
+      // so it runs before sign-out; a failure must not block signing out.
+      await disablePush().catch(() => undefined);
       clearAuthSessionCache();
       clearPermissionCache();
       try {

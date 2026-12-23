@@ -11,6 +11,8 @@ import { AccessSync } from "../root/AccessSync";
 import { MfaGate } from "../mfa/MfaGate";
 import { PasswordChangeGate } from "../password/PasswordChangeGate";
 import { MobileNavigation } from "./MobileNavigation";
+import { InstallAppPrompt } from "./InstallAppPrompt";
+import { OfflineBanner } from "./OfflineBanner";
 import { PullToRefresh } from "./PullToRefresh";
 import { CallCenter } from "../calls/CallCenter";
 import { MobileTopBar } from "./MobileHeader";
@@ -29,6 +31,7 @@ export const MobileShell = ({ children }: { children: ReactNode }) => {
   return (
     <MobileShellContext.Provider value={shell}>
       <MobileTopBar slotRef={setHeaderSlot} />
+      <OfflineBanner className="fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-30" />
       <main className={MOBILE_MAIN_CLASS} id="main-content">
         <ErrorBoundary FallbackComponent={Error}>
           <Suspense fallback={<Skeleton className="h-12 w-12 rounded-full" />}>
@@ -36,6 +39,7 @@ export const MobileShell = ({ children }: { children: ReactNode }) => {
           </Suspense>
         </ErrorBoundary>
       </main>
+      <InstallAppPrompt />
       <MobileNavigation />
     </MobileShellContext.Provider>
   );
