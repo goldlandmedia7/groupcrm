@@ -18,7 +18,7 @@ Evidence column names the folder / table / function to check.
 | Lead management | Done | `leads/` (list, create, show), `leads` table with owner, source, stage, follow-up date; record scope |
 | Deal pipelines | Done | `deals/` Kanban, per-company stages (`ConvertLeadToProjectModal` stage map) |
 | Contacts and client organisations | Done | `contacts/`, `companies/` (table `organizations`), CSV import/export, merge |
-| Activities and follow-up reminders | Partial | Notes, tasks with due dates, `UrgentFollowupsWidget`; no scheduled reminder delivery (no job scheduler on QA) |
+| Activities and follow-up reminders | Done | Notes, tasks with due dates; daily digest of overdue tasks, missed follow-ups and overdue invoices (`crm_send_overdue_reminders`, pg_cron, 2026-12-23) |
 | Product catalogue | Missing | Quotation lines are free text; no `products` table |
 | Quotations | Done | `quotes/`, server-assigned numbers, server-computed VAT/totals, milestones |
 | Invoices | Done | `invoices/`, server numbering, VAT, retention |
@@ -69,7 +69,7 @@ Evidence column names the folder / table / function to check.
 | Automated assignment | Missing | assignment is manual (scope-checked) |
 | Approval workflows | Partial | task review, access requests; no generic approvals (expenses, leave) |
 | Notifications on events | Done | `crm_notify` from triggers/RPCs |
-| Scheduled jobs | Missing | no pg_cron on QA; expiry sweeps run on page open |
+| Scheduled jobs | Partial | pg_cron on QA: meeting reminders, direct-call expiry, notification purge, daily overdue reminders; membership expiry and recurring tasks still run on page open |
 | Escalations | Missing | — |
 | Business rules engine | Missing | rules are code; acceptable for now |
 | Audit logs | Done | `user_access_audit_events` (insert-only), meeting audit, task activity |

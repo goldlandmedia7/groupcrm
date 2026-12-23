@@ -30,27 +30,32 @@ const timeAgo = (iso: string): string => {
   return new Date(iso).toLocaleDateString();
 };
 
+// Daily reminder digests point at a whole page; only these pages are accepted.
+const DIGEST_PATHS = new Set(["/my-day", "/deals", "/invoices"]);
+
 // An access-request alert reaches two people: the administrator who decides it
 // (sent to the Requests tab) and the requester told of the decision (sent to
 // their own requests, since Users & access is closed to them).
 const targetOf = (item: WorkNotification, canManageUsers: boolean): string =>
-  item.payload?.meeting_id
-    ? `/meetings/${item.payload.meeting_id}/show`
-    : item.payload?.request_id
-      ? canManageUsers
-        ? "/users-access?tab=requests"
-        : "/request-access"
-      : item.payload?.call_id
-        ? "/messages"
-        : item.payload?.deal_id
-          ? `/deals/${item.payload.deal_id}/show`
-          : item.payload?.lead_id
-            ? `/leads/${item.payload.lead_id}/show`
-            : item.payload?.task_id
-              ? `/my-day?task=${item.payload.task_id}`
-              : item.payload?.report_id
-                ? "/my-day?tab=reports"
-                : "/my-day";
+  item.payload?.path && DIGEST_PATHS.has(item.payload.path)
+    ? item.payload.path
+    : item.payload?.meeting_id
+      ? `/meetings/${item.payload.meeting_id}/show`
+      : item.payload?.request_id
+        ? canManageUsers
+          ? "/users-access?tab=requests"
+          : "/request-access"
+        : item.payload?.call_id
+          ? "/messages"
+          : item.payload?.deal_id
+            ? `/deals/${item.payload.deal_id}/show`
+            : item.payload?.lead_id
+              ? `/leads/${item.payload.lead_id}/show`
+              : item.payload?.task_id
+                ? `/my-day?task=${item.payload.task_id}`
+                : item.payload?.report_id
+                  ? "/my-day?tab=reports"
+                  : "/my-day";
 
 /** Task and report alerts for the signed-in person, updated live. */
 export function NotificationBell() {

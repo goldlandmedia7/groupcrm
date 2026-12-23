@@ -361,6 +361,30 @@ Each entry names the decision, why, and how to reverse it.
    already audited.
 5. Shown as a History tab on projects and a collapsible History section on leads,
    quotations and invoices (loaded only when opened). Bank IBANs are not logged.
+## Overdue reminders (feat/overdue-reminders, migration 20261223160000)
+
+1. Once a day at 08:00 Dubai time (pg_cron, `0 4 * * *` UTC) each person gets at
+   most one in-app notification per company for each kind of late work, also sent
+   as a web push: overdue tasks, missed lead follow-ups, overdue invoices. A digest
+   ("3 overdue tasks", with the oldest due date) rather than one alert per item, so
+   a backlog never floods anyone and the first run is safe.
+2. Who is reminded: tasks - the assignee, for open tasks (to do, in progress, on
+   hold, awaiting review) due before today; follow-ups - the lead's owner, else its
+   creator, on the Leads board (`deals.next_follow_up`) and the owner in the lead
+   inbox (`leads.next_followup_at`), skipping archived and won/lost/junk leads;
+   invoices - the person who created the invoice, while a balance remains after
+   the due date. Assumed until finance asks otherwise: the creator chases payment.
+3. A reminder goes only to active accounts that still hold the module's list
+   permission in that company (`crm_has_permission`), so leavers and people whose
+   access changed are not told about records they can no longer open.
+4. `reminder_digests_sent` (person, company, kind, day) makes the job safe to rerun:
+   a second run on the same day sends nothing. People can read only their own rows;
+   nobody can write it except the job. The function runs only from the scheduler
+   or the service role and refuses any day other than today.
+5. Clicking a reminder opens My Day, Leads or Invoices. The notification bell accepts
+   a page path only from a fixed list.
+6. Not changed: an invoice's stored `status` only becomes "overdue" when the invoice
+   is next saved; the reminder checks the due date and balance directly.
 ## Shared calendar v1 (feat/shared-calendar)
 
 1. `/calendar` reads four existing sources through the data provider, one request

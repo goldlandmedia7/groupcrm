@@ -19,7 +19,7 @@ Effort: S (≤1 day), M (2-4 days), L (a week or more).
 
 | # | Item | Depends on | Effort |
 |---|---|---|---|
-| 7 | Scheduled jobs (Supabase Cron / pg_cron on QA): membership expiry, recurring tasks, follow-up reminders, overdue invoices | platform enablement | M |
+| 7 | Scheduled jobs (Supabase Cron / pg_cron on QA): ~~follow-up reminders, overdue invoices~~ done 2026-12-23 as a daily digest (with overdue tasks); still to move to jobs: membership expiry, recurring tasks | platform enablement | M |
 | 8 | Receivables report: invoices by status, aging, payments received per company | finance (done) | M |
 | 9 | Subtasks and checklists on tasks | task workflow (done) | M |
 | 10 | ~~Meeting outcomes~~ Done 2026-12-19: notes, decisions and action items on the meeting page; action items become tasks | meetings, tasks | M |
