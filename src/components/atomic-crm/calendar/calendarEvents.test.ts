@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   closingToEvent,
   dayKey,
+  dealFollowupToEvent,
   followupToEvent,
   groupByDay,
   meetingToEvent,
@@ -69,6 +70,38 @@ describe("mapping records to calendar items", () => {
       next_followup_at: "2027-01-21T10:30:00+04:00",
     });
     expect(withService?.title).toBe("Follow up: Fit-out");
+  });
+
+  it("prefers the lead's own title for an inbox follow-up", () => {
+    const event = followupToEvent({
+      id: 11,
+      title: "Retail unit fit-out",
+      next_followup_at: "2027-01-21T10:30:00+04:00",
+      contacts: { first_name: "Sara", last_name: "Khan" },
+    });
+    expect(event?.title).toBe("Follow up: Retail unit fit-out");
+  });
+
+  it("shows a Leads board follow-up from the deal's next_follow_up", () => {
+    const event = dealFollowupToEvent({
+      id: 6,
+      name: "Warehouse MEP upgrade",
+      stage: "WARM",
+      next_follow_up: "2027-01-19T11:00:00+04:00",
+    });
+    expect(event).toMatchObject({
+      kind: "followup",
+      title: "Follow up: Warehouse MEP upgrade",
+      allDay: false,
+      href: "/deals/6/show",
+    });
+    expect(
+      dealFollowupToEvent({
+        id: 7,
+        stage: "WON",
+        next_follow_up: "2027-01-19T11:00:00+04:00",
+      }),
+    ).toBeNull();
   });
 
   it("drops follow-ups and closing dates once a lead is won, lost or junk", () => {

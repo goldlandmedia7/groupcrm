@@ -32,6 +32,14 @@ const data = {
       archived_at: null,
       tenant_id: 1,
     },
+    {
+      id: 6,
+      name: "Warehouse MEP upgrade",
+      stage: "WARM",
+      next_follow_up: "2027-01-19T07:00:00.000Z",
+      archived_at: null,
+      tenant_id: 1,
+    },
   ],
   leads: [
     {
@@ -39,6 +47,7 @@ const data = {
       stage: "WARM",
       service: "Office renovation",
       next_followup_at: "2027-01-21T10:30:00.000Z",
+      archived_at: null,
       tenant_id: 1,
     },
   ],
@@ -81,6 +90,11 @@ describe("CalendarPage", () => {
     await expect
       .element(screen.getByRole("link", { name: /Client handover/ }))
       .toHaveAttribute("href", "/meetings/4/show");
+    await expect
+      .element(
+        screen.getByRole("link", { name: /Follow up: Warehouse MEP upgrade/ }),
+      )
+      .toHaveAttribute("href", "/deals/6/show");
     expect(screen.getByText("Cancelled task").query()).toBeNull();
   });
 
@@ -120,6 +134,7 @@ describe("CalendarPage", () => {
       .toBeVisible();
     expect(screen.getByText(/Villa fit-out/).query()).toBeNull();
     expect(screen.getByText(/Office renovation/).query()).toBeNull();
+    expect(screen.getByText(/Warehouse MEP upgrade/).query()).toBeNull();
     expect(
       screen.getByRole("button", { name: "Lead follow-ups" }).query(),
     ).toBeNull();

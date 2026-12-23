@@ -5,13 +5,16 @@ import { useActiveTenant } from "@/hooks/useTenant";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { getAuthUserId } from "../providers/commons/canAccess";
 import {
+  CALENDAR_KINDS,
   closingToEvent,
+  dealFollowupToEvent,
   followupToEvent,
   meetingToEvent,
   taskToEvent,
   type CalendarEvent,
   type CalendarEventKind,
   type ClosingRow,
+  type DealFollowupRow,
   type FollowupRow,
   type MeetingRow,
   type TaskRow,
@@ -95,6 +98,7 @@ export function useCalendarEvents(query: CalendarQuery): CalendarData {
         ...companyFilter,
         "next_followup_at@gte": fromInstant,
         "next_followup_at@lt": toInstant,
+        "archived_at@is": null,
         ...(isMine ? { owner_id: salesId } : {}),
       },
       meta: { columns: ["*", "contacts(first_name,last_name)"] },
@@ -102,6 +106,10 @@ export function useCalendarEvents(query: CalendarQuery): CalendarData {
     { enabled: wants("followup", leadsAccess.canAccess), meta: NO_PERSIST },
   );
 
+  // A lead on the board is "mine" when I own it or created it.
+  const dealOwnerFilter = isMine
+    ? { "@or": { "owner_id@eq": salesId, "sales_id@eq": salesId } }
+    : {};
   const closings = useGetList<ClosingRow & { id: number }>(
     "deals",
     {
@@ -112,10 +120,27 @@ export function useCalendarEvents(query: CalendarQuery): CalendarData {
         "archived_at@is": null,
         "expected_closing_date@gte": fromDay,
         "expected_closing_date@lt": toDay,
-        ...(isMine ? { sales_id: salesId } : {}),
+        ...dealOwnerFilter,
       },
     },
     { enabled: wants("closing", dealsAccess.canAccess), meta: NO_PERSIST },
+  );
+
+  // Follow-ups on the Leads board are stored on the deal (next_follow_up).
+  const dealFollowups = useGetList<DealFollowupRow & { id: number }>(
+    "deals",
+    {
+      pagination: LIST,
+      sort: { field: "next_follow_up", order: "ASC" },
+      filter: {
+        ...companyFilter,
+        "archived_at@is": null,
+        "next_follow_up@gte": fromInstant,
+        "next_follow_up@lt": toInstant,
+        ...dealOwnerFilter,
+      },
+    },
+    { enabled: wants("followup", dealsAccess.canAccess), meta: NO_PERSIST },
   );
 
   const wantsMeetings = wants("meeting", meetingsAccess.canAccess);
@@ -146,6 +171,7 @@ export function useCalendarEvents(query: CalendarQuery): CalendarData {
     void tasks.refetch();
     void followups.refetch();
     void closings.refetch();
+    void dealFollowups.refetch();
     void meetings.refetch();
   });
 
@@ -162,6 +188,7 @@ export function useCalendarEvents(query: CalendarQuery): CalendarData {
     return [
       ...(tasks.data ?? []).map(taskToEvent),
       ...(followups.data ?? []).map(followupToEvent),
+      ...(dealFollowups.data ?? []).map(dealFollowupToEvent),
       ...(closings.data ?? []).map(closingToEvent),
       ...myMeetings.map(meetingToEvent),
     ].filter(
@@ -173,6 +200,7 @@ export function useCalendarEvents(query: CalendarQuery): CalendarData {
     tasks.data,
     followups.data,
     closings.data,
+    dealFollowups.data,
     meetings.data,
     invitations.data,
     isMine,
@@ -183,9 +211,13 @@ export function useCalendarEvents(query: CalendarQuery): CalendarData {
   const sources = [
     { kind: "task", access: tasksAccess, list: tasks },
     { kind: "followup", access: leadsAccess, list: followups },
+    { kind: "followup", access: dealsAccess, list: dealFollowups },
     { kind: "closing", access: dealsAccess, list: closings },
     { kind: "meeting", access: meetingsAccess, list: meetings },
   ] as const;
+  const allowedKinds = CALENDAR_KINDS.filter((kind) =>
+    sources.some((s) => s.kind === kind && s.access.canAccess),
+  );
 
   return {
     events,
@@ -196,6 +228,6 @@ export function useCalendarEvents(query: CalendarQuery): CalendarData {
           query.kinds.has(s.kind) && s.access.canAccess && s.list.isPending,
       ),
     hasError: sources.some((s) => s.list.isError),
-    allowedKinds: sources.filter((s) => s.access.canAccess).map((s) => s.kind),
+    allowedKinds,
   };
 }

@@ -51,12 +51,22 @@ export interface TaskRow {
   done_date?: string | null;
 }
 
+/** A row of the lead inbox (table leads). */
 export interface FollowupRow {
   id: number | string;
+  title?: string | null;
   stage?: string | null;
   service?: string | null;
   next_followup_at?: string | null;
   contacts?: { first_name?: string | null; last_name?: string | null } | null;
+}
+
+/** A lead on the Leads board (table deals), with its follow-up date. */
+export interface DealFollowupRow {
+  id: number | string;
+  name?: string | null;
+  stage?: string | null;
+  next_follow_up?: string | null;
 }
 
 export interface ClosingRow {
@@ -118,12 +128,29 @@ export function followupToEvent(row: FollowupRow): CalendarEvent | null {
   return {
     id: `followup-${row.id}`,
     kind: "followup",
-    title: `Follow up: ${person || row.service?.trim() || `lead #${row.id}`}`,
+    title: `Follow up: ${row.title?.trim() || person || row.service?.trim() || `lead #${row.id}`}`,
     start: at,
     end: null,
     allDay: false,
     isDone: false,
     href: `/leads/${row.id}/show`,
+  };
+}
+
+export function dealFollowupToEvent(
+  row: DealFollowupRow,
+): CalendarEvent | null {
+  const at = instant(row.next_follow_up);
+  if (!at || CLOSED_STAGE.test(row.stage ?? "")) return null;
+  return {
+    id: `deal-followup-${row.id}`,
+    kind: "followup",
+    title: `Follow up: ${row.name?.trim() || `lead #${row.id}`}`,
+    start: at,
+    end: null,
+    allDay: false,
+    isDone: false,
+    href: `/deals/${row.id}/show`,
   };
 }
 
