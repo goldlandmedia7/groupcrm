@@ -283,8 +283,35 @@ Each entry names the decision, why, and how to reverse it.
    30 days; it never shows inside the installed app.
 4. System notifications go through the service worker (the only way an installed
    app shows them on Android and iPhone) and open the related page when tapped.
-   They still need the app to be open or in the background. Push to a closed app
-   needs Web Push (VAPID keys in edge-function secrets, a subscriptions table and a
-   sender function): not done yet.
+   Alerts for a closed app come through Web Push (see "Push notifications" below).
 5. Offline, a banner says changes are not saved. Data is not queued for later
    sending: a save made offline fails with its normal error.
+
+## Push notifications (feat/web-push)
+
+1. Alerts reach a device even when Connect is closed, through Web Push. A person
+   turns it on per device from the bell menu ("Get alerts when Connect is closed");
+   the browser asks for permission only then. On iPhone and iPad it works only in
+   the installed app (iOS 16.4 or later), so the menu shows the Add to Home Screen
+   steps instead.
+2. Every alert row in `user_notifications` is pushed; there are no per-type
+   settings yet. An alert already read by the time the sender runs is skipped.
+   Calls and messages are sent as high urgency.
+3. The database trigger sends only the alert id to the `push-send` edge function
+   (through pg_net, with a shared secret kept in Vault); the function reads the
+   alert with the service role. The push itself carries the title, up to 160
+   characters of the body and the page to open, encrypted for the device.
+4. `push_subscriptions` rows belong to one person. People can see and remove only
+   their own devices; saving goes through `crm_save_push_subscription`, so a
+   browser that someone else signs into moves to that person. Signing out
+   removes this device, so the next person on a shared device gets no alerts
+   meant for the previous one.
+5. A device the push service reports as gone (404/410), or that failed 10 times in
+   a row, is removed. Alerts not delivered within 24 hours are dropped.
+6. The VAPID key pair lives only in edge-function secrets (`VAPID_KEYS_JSON`,
+   `VAPID_SUBJECT`); the browser gets the public key from the authenticated
+   `push-config` function, never from a `VITE_` variable. Changing the keys makes
+   every device turn alerts on again.
+7. Sending uses `jsr:@negrel/webpush@0.5.0` (MIT, pinned). Its author notes it has
+   not had an independent cryptography review; it implements the standard
+   RFC 8291 / RFC 8292 message encryption and VAPID signing.

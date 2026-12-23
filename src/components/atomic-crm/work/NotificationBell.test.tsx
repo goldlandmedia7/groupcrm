@@ -13,6 +13,13 @@ vi.mock("./workApi", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...api,
 }));
+const push = vi.hoisted(() => ({
+  getPushState: vi.fn(),
+  enablePush: vi.fn(),
+  disablePush: vi.fn(),
+  refreshPushSubscription: vi.fn(),
+}));
+vi.mock("./pushSubscription", () => push);
 vi.mock("../meetings/livekitService", () => ({
   isSupabaseBackendAvailable: () => true,
 }));
@@ -54,6 +61,9 @@ const authProvider: AuthProvider = {
 describe("NotificationBell", () => {
   beforeEach(() => {
     Object.values(api).forEach((mock) => mock.mockReset());
+    Object.values(push).forEach((mock) => mock.mockReset());
+    push.getPushState.mockResolvedValue("off");
+    push.refreshPushSubscription.mockResolvedValue(undefined);
     api.markNotificationsRead.mockResolvedValue(undefined);
     api.listWorkNotifications.mockResolvedValue([
       {
@@ -284,5 +294,54 @@ describe("NotificationBell", () => {
     await expect
       .element(screen.getByRole("button", { name: "Notifications, 1 unread" }))
       .toBeVisible();
+  });
+  const openBell = async () => {
+    const screen = await render(
+      <MemoryRouter>
+        <CoreAdminContext authProvider={authProvider} store={memoryStore()}>
+          <NotificationBell />
+        </CoreAdminContext>
+      </MemoryRouter>,
+    );
+    await screen
+      .getByRole("button", { name: "Notifications, 1 unread" })
+      .click();
+    return screen;
+  };
+
+  it("turns on alerts for when Connect is closed, and explains a refusal", async () => {
+    push.enablePush.mockRejectedValueOnce(
+      new Error("Notifications were not allowed."),
+    );
+    push.enablePush.mockResolvedValueOnce(undefined);
+    const screen = await openBell();
+
+    const turnOn = screen.getByRole("menuitem", {
+      name: "Get alerts when Connect is closed",
+    });
+    await turnOn.click();
+    await expect
+      .element(screen.getByText("Notifications were not allowed."))
+      .toBeVisible();
+
+    push.getPushState.mockResolvedValue("on");
+    await turnOn.click();
+    await expect
+      .element(
+        screen.getByRole("menuitem", {
+          name: "Turn off alerts on this device",
+        }),
+      )
+      .toBeVisible();
+    expect(push.enablePush).toHaveBeenCalledTimes(2);
+    expect(push.refreshPushSubscription).toHaveBeenCalled();
+  });
+
+  it("tells iPhone users to add Connect to the Home Screen first", async () => {
+    push.getPushState.mockResolvedValue("needs-install");
+    const screen = await openBell();
+
+    await expect.element(screen.getByText(/Add to Home Screen/)).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: /alerts/ }).query()).toBeNull();
   });
 });

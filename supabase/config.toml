@@ -201,5 +201,11 @@ verify_jwt = true
 verify_jwt = true
 [functions.meeting-livekit-webhook]
 verify_jwt = false
+# Push notifications. push-send is called only by the database trigger and
+# checks its own shared secret (x-push-secret); push-config needs a session.
+[functions.push-send]
+verify_jwt = false
+[functions.push-config]
+verify_jwt = true
 [functions.mcp]
 verify_jwt = false
