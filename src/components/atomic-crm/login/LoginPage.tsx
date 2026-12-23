@@ -13,8 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Notification } from "@/components/admin/notification";
 import { useConfigurationContext } from "@/components/atomic-crm/root/ConfigurationContext.tsx";
 import { loginSchema } from "./loginSchema";
-
-const connectLogo = `${import.meta.env.BASE_URL}logos/connect-crm-platform-light.png`;
+import { AppLogo } from "../brand/AppLogo";
 
 const OPERATING_ENTITIES = [
   {
@@ -38,7 +37,7 @@ const OPERATING_ENTITIES = [
 ];
 
 export const LoginPage = (props: { redirectTo?: string }) => {
-  const { title, darkModeLogo, lightModeLogo } = useConfigurationContext();
+  const { title } = useConfigurationContext();
   const { redirectTo = "/" } = props;
   const [loading, setLoading] = useState(false);
   const [emailInput, setEmailInput] = useState("");
@@ -79,16 +78,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
       <div className="relative hidden lg:flex lg:w-5/12 flex-col justify-between p-10 bg-secondary border-e border-border">
         <div>
           <div className="flex items-center gap-2.5">
-            <img
-              className="[.light_&]:hidden h-7 w-auto shrink-0"
-              src={darkModeLogo}
-              alt={title}
-            />
-            <img
-              className="[.dark_&]:hidden h-7 w-auto shrink-0"
-              src={lightModeLogo}
-              alt={title}
-            />
+            <AppLogo size="md" monogramOnly decorative />
             <div>
               <h2 className="text-lg font-bold tracking-tight text-secondary-foreground">
                 {title}
@@ -141,11 +131,14 @@ export const LoginPage = (props: { redirectTo?: string }) => {
       {/* Right Column: Real-Time Employee Authentication */}
       <div className="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 md:p-10 overflow-y-auto">
         <div className="w-full max-w-md space-y-6">
-          <img
-            src={connectLogo}
-            alt="Connect CRM Platform"
-            className="mx-auto h-28 w-28 sm:h-36 sm:w-36 object-contain rounded-lg"
-          />
+          <div className="flex justify-center">
+            <AppLogo
+              size="xl"
+              stacked
+              tagline="Goldland CRM"
+              imageClassName="mx-auto h-28 w-28 sm:h-36 sm:w-36 object-contain rounded-lg"
+            />
+          </div>
           <div className="text-center space-y-1.5">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Employee Sign In

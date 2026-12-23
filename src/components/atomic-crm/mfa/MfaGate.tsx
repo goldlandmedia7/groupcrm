@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useAuthProvider, useGetIdentity, useLogout, useNotify } from "ra-core";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
-import { useConfigurationContext } from "../root/ConfigurationContext";
+import { AppLogo } from "../brand/AppLogo";
+import { BrandLoader } from "../brand/BrandLoader";
 import { MfaCodeForm } from "./MfaCodeForm";
 import { MfaEnrollPanel } from "./MfaEnrollPanel";
 import { MFA_STATUS_KEY, mfaStep, verifyTotp, type MfaStatus } from "./mfaApi";
@@ -40,14 +41,7 @@ function MfaCheck({
     void queryClient.invalidateQueries({ queryKey: [MFA_STATUS_KEY] });
 
   if (identity?.id == null || isPending) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <LoaderCircle
-          className="size-6 animate-spin text-muted-foreground"
-          aria-label="Checking sign-in"
-        />
-      </div>
-    );
+    return <BrandLoader fullScreen message="Checking sign-in" />;
   }
 
   // Fail closed: if the requirement cannot be checked, do not open the CRM.
@@ -132,23 +126,9 @@ function MfaScreen({
   children: ReactNode;
 }) {
   const logout = useLogout();
-  const {
-    darkModeLogo,
-    lightModeLogo,
-    title: appName,
-  } = useConfigurationContext();
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">
-      <img
-        className="[.light_&]:hidden h-16 w-auto"
-        src={darkModeLogo}
-        alt={appName}
-      />
-      <img
-        className="[.dark_&]:hidden h-16 w-auto"
-        src={lightModeLogo}
-        alt={appName}
-      />
+      <AppLogo size="lg" stacked imageClassName="h-16 w-auto" />
       <Card className="w-full max-w-sm">
         <CardContent className="space-y-4">
           <div className="flex items-center gap-2">

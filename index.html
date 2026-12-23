@@ -62,92 +62,294 @@
         touch-action: manipulation;
       }
 
-      .loader-container {
+      /* First-paint splash. Mirrors src/components/atomic-crm/brand/brand.css
+         (that stylesheet only loads with the app); keep the two in step. */
+      .boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: 1.75rem;
+        background:
+          radial-gradient(
+            60% 45% at 50% 42%,
+            rgba(212, 162, 63, 0.14),
+            transparent 70%
+          ),
+          radial-gradient(
+            40% 35% at 58% 56%,
+            rgba(34, 197, 94, 0.08),
+            transparent 70%
+          ),
+          #fafaf7;
+        transition:
+          opacity 420ms ease,
+          transform 420ms ease;
+      }
+      html.dark .boot-splash {
+        background:
+          radial-gradient(
+            60% 45% at 50% 42%,
+            rgba(212, 162, 63, 0.16),
+            transparent 70%
+          ),
+          radial-gradient(
+            40% 35% at 58% 56%,
+            rgba(34, 197, 94, 0.1),
+            transparent 70%
+          ),
+          #0b0f0d;
+      }
+      .boot-splash.is-leaving {
+        opacity: 0;
+        transform: scale(1.02);
+        pointer-events: none;
+      }
+      .boot-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      .boot-splash .brand-mark {
+        --brand-size: 4.5rem;
+        --brand-ink: #b07a1f;
+        --brand-green: #22c55e;
+        display: inline-flex;
         flex-direction: column;
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        background-color: #fafafa;
+        align-items: center;
+        gap: 1.4rem;
+        line-height: 1;
       }
-
-      /* CSS Spinner from https://projects.lukehaas.me/css-loaders/ */
-
-      .loader,
-      .loader:before,
-      .loader:after {
-        border-radius: 50%;
+      html.dark .boot-splash .brand-mark {
+        --brand-ink: #e8c272;
       }
-
-      .loader {
-        color: #283593;
-        font-size: 11px;
-        text-indent: -99999em;
-        margin: 55px auto;
+      .boot-splash .brand-monogram {
+        width: var(--brand-size);
+        height: var(--brand-size);
+        border-radius: 26%;
+        background:
+          radial-gradient(
+            120% 120% at 20% 10%,
+            rgba(246, 220, 155, 0.22),
+            transparent 55%
+          ),
+          linear-gradient(145deg, #143325, #0e2219 60%, #08150f);
+        box-shadow:
+          inset 0 0 0 1px rgba(246, 220, 155, 0.28),
+          0 0.4rem 1.4rem -0.2rem rgba(14, 34, 25, 0.45);
+        display: grid;
+        place-items: center;
+      }
+      .boot-splash .brand-monogram svg {
+        width: 74%;
+        height: 74%;
+        overflow: visible;
+      }
+      .boot-splash .brand-wordmark {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.55rem;
+      }
+      .boot-splash .brand-word {
         position: relative;
-        width: 10em;
-        height: 10em;
-        box-shadow: inset 0 0 0 1em;
-        -webkit-transform: translateZ(0);
-        -ms-transform: translateZ(0);
-        transform: translateZ(0);
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        font-weight: 800;
+        letter-spacing: -0.035em;
+        font-kerning: none;
+        font-size: 2.8rem;
+        white-space: nowrap;
+        color: var(--brand-ink);
       }
-
-      .loader:before,
-      .loader:after {
+      .boot-splash .brand-word::after {
+        content: attr(data-text);
         position: absolute;
-        content: "";
+        inset: 0;
+        background: linear-gradient(
+          100deg,
+          transparent 38%,
+          rgba(255, 246, 220, 0.95) 50%,
+          transparent 62%
+        );
+        background-size: 250% 100%;
+        background-position: 100% 0;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+        opacity: 0;
+      }
+      .boot-splash .brand-letter {
+        display: inline-block;
+      }
+      .boot-splash .brand-tagline {
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.32em;
+        text-transform: uppercase;
+        color: #8b7a5a;
+      }
+      .boot-splash .brand-dots {
+        display: inline-flex;
+        gap: 0.45rem;
+      }
+      .boot-splash .brand-dots span {
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 999px;
+        background: #d4a23f;
+        opacity: 0.25;
+      }
+      .boot-splash .brand-dots span:nth-child(3) {
+        background: #22c55e;
       }
 
-      .loader:before {
-        width: 5.2em;
-        height: 10.2em;
-        background: #fafafa;
-        border-radius: 10.2em 0 0 10.2em;
-        top: -0.1em;
-        left: -0.1em;
-        -webkit-transform-origin: 5.2em 5.1em;
-        transform-origin: 5.2em 5.1em;
-        -webkit-animation: load2 2s infinite ease 1.5s;
-        animation: load2 2s infinite ease 1.5s;
-      }
-
-      .loader:after {
-        width: 5.2em;
-        height: 10.2em;
-        background: #fafafa;
-        border-radius: 0 10.2em 10.2em 0;
-        top: -0.1em;
-        left: 5.1em;
-        -webkit-transform-origin: 0px 5.1em;
-        transform-origin: 0px 5.1em;
-        -webkit-animation: load2 2s infinite ease;
-        animation: load2 2s infinite ease;
-      }
-
-      @-webkit-keyframes load2 {
-        0% {
-          -webkit-transform: rotate(0deg);
-          transform: rotate(0deg);
+      @media (prefers-reduced-motion: no-preference) {
+        .boot-splash .brand-monogram {
+          animation:
+            brand-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both,
+            brand-glow 2600ms ease-in-out 1000ms infinite;
         }
+        .boot-splash .brand-arc {
+          stroke-dasharray: 100;
+          animation: brand-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) 150ms both;
+        }
+        .boot-splash .brand-check {
+          stroke-dasharray: 100;
+          animation: brand-draw 450ms cubic-bezier(0.65, 0, 0.35, 1) 850ms both;
+        }
+        .boot-splash .brand-letter {
+          animation: brand-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation-delay: calc(300ms + var(--i) * 55ms);
+        }
+        .boot-splash .brand-tagline {
+          animation: brand-fade 700ms ease-out 900ms both;
+        }
+        .boot-splash .brand-word::after {
+          animation: brand-shimmer 2600ms ease-in-out 1000ms infinite both;
+        }
+        .boot-splash .brand-dots span {
+          animation: brand-wave 1.2s ease-in-out infinite;
+        }
+        .boot-splash .brand-dots span:nth-child(2) {
+          animation-delay: 0.12s;
+        }
+        .boot-splash .brand-dots span:nth-child(3) {
+          animation-delay: 0.24s;
+        }
+        .boot-splash .brand-dots span:nth-child(4) {
+          animation-delay: 0.36s;
+        }
+        .boot-splash .brand-dots span:nth-child(5) {
+          animation-delay: 0.48s;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-splash,
+        .boot-splash.is-leaving {
+          transition: none;
+          transform: none;
+        }
+        .boot-splash .brand-dots span {
+          opacity: 0.6;
+        }
+      }
+      @keyframes brand-pop {
+        from {
+          transform: scale(0.6) rotate(-8deg);
+          opacity: 0;
+        }
+        to {
+          transform: scale(1) rotate(0);
+          opacity: 1;
+        }
+      }
+      @keyframes brand-draw {
+        from {
+          stroke-dashoffset: 100;
+        }
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes brand-rise {
+        from {
+          transform: translateY(0.45em);
+          opacity: 0;
+          filter: blur(4px);
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+          filter: blur(0);
+        }
+      }
+      @keyframes brand-fade {
+        from {
+          opacity: 0;
+          transform: translateY(0.3em);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes brand-shimmer {
+        from {
+          background-position: 100% 0;
+          opacity: 1;
+        }
+        90% {
+          opacity: 1;
+        }
+        to {
+          background-position: 0% 0;
+          opacity: 0;
+        }
+      }
+      @keyframes brand-glow {
+        0%,
         100% {
-          -webkit-transform: rotate(360deg);
-          transform: rotate(360deg);
+          box-shadow:
+            inset 0 0 0 1px rgba(246, 220, 155, 0.28),
+            0 0 0 0 rgba(212, 162, 63, 0);
+        }
+        50% {
+          box-shadow:
+            inset 0 0 0 1px rgba(246, 220, 155, 0.45),
+            0 0 1.4em 0.1em rgba(212, 162, 63, 0.35);
         }
       }
-
-      @keyframes load2 {
-        0% {
-          -webkit-transform: rotate(0deg);
-          transform: rotate(0deg);
-        }
+      @keyframes brand-wave {
+        0%,
+        60%,
         100% {
-          -webkit-transform: rotate(360deg);
-          transform: rotate(360deg);
+          opacity: 0.25;
+          transform: translateY(0) scale(1);
+        }
+        30% {
+          opacity: 1;
+          transform: translateY(-0.3rem) scale(1.15);
         }
       }
     </style>
@@ -173,33 +375,131 @@
           .catch(function () {});
       }
 
-      // Safety timeout: if React app takes longer than 12s on cold start, offer 1-click cache clear & reload
-      setTimeout(function () {
-        var loader = document.querySelector(".loader");
-        if (
-          loader &&
-          document.getElementById("root") &&
-          document.getElementById("root").contains(loader)
-        ) {
-          var container = document.querySelector(".loader-container");
-          if (container) {
-            container.innerHTML =
-              '<div style="text-align:center;font-family:system-ui,-apple-system,sans-serif;padding:32px;color:#0f172a;max-width:420px;background:#ffffff;border-radius:12px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.1);border:1px solid #e2e8f0;">' +
-              '<h2 style="font-size:18px;font-weight:700;margin-bottom:8px;color:#0f172a;">Connect – Goldland CRM</h2>' +
-              '<p style="font-size:13px;color:#64748b;margin-bottom:20px;line-height:1.5;">Browser cache or offline storage is taking longer than expected to synchronize.</p>' +
-              '<button onclick="try{localStorage.clear();sessionStorage.clear();}catch(e){}location.href=\'/\';" style="background:#d97706;color:white;border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;box-shadow:0 2px 4px rgba(217,119,6,0.2);">Reset cache and open Connect</button>' +
-              "</div>";
+      // Match the saved theme before first paint, so the splash is not white
+      // for a dark-mode user. The app's store keeps it as "<prefix>.theme".
+      (function () {
+        var theme = "system";
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (key && /\.theme$/.test(key)) {
+              theme = JSON.parse(localStorage.getItem(key)) || theme;
+            }
           }
+        } catch (e) {}
+        var dark =
+          theme === "dark" ||
+          (theme !== "light" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.add(dark ? "dark" : "light");
+      })();
+
+      // Safety timeout: if the app has not rendered anything after 12s on a cold
+      // start, offer a one-click cache clear and reload.
+      setTimeout(function () {
+        var splash = document.getElementById("boot-splash");
+        var root = document.getElementById("root");
+        if (splash && root && root.childElementCount === 0) {
+          splash.innerHTML =
+            '<div style="text-align:center;font-family:system-ui,-apple-system,sans-serif;padding:32px;color:#0f172a;max-width:420px;background:#ffffff;border-radius:12px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.1);border:1px solid #e2e8f0;">' +
+            '<h2 style="font-size:18px;font-weight:700;margin-bottom:8px;color:#0f172a;">Connect – Goldland CRM</h2>' +
+            '<p style="font-size:13px;color:#64748b;margin-bottom:20px;line-height:1.5;">Browser cache or offline storage is taking longer than expected to synchronize.</p>' +
+            '<button onclick="try{localStorage.clear();sessionStorage.clear();}catch(e){}location.href=\'/\';" style="background:#d97706;color:white;border:none;padding:10px 20px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;box-shadow:0 2px 4px rgba(217,119,6,0.2);">Reset cache and open Connect</button>' +
+            "</div>";
         }
       }, 12000);
     </script>
   </head>
   <body>
-    <div id="root">
-      <div class="loader-container">
-        <div class="loader">Loading...</div>
-      </div>
+    <div id="boot-splash" class="boot-splash" role="status" aria-live="polite">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="brand-monogram">
+          <svg viewBox="0 0 32 32" fill="none" focusable="false">
+            <defs>
+              <linearGradient
+                id="boot-gold"
+                x1="4"
+                y1="4"
+                x2="28"
+                y2="28"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0" stop-color="#f6dc9b" />
+                <stop offset="0.55" stop-color="#d4a23f" />
+                <stop offset="1" stop-color="#9c6a17" />
+              </linearGradient>
+            </defs>
+            <path
+              class="brand-arc"
+              d="M23.07 8.93A10 10 0 1 0 23.07 23.07"
+              stroke="url(#boot-gold)"
+              stroke-width="4"
+              stroke-linecap="round"
+              pathLength="100"
+            />
+            <path
+              class="brand-check"
+              d="M15.5 16.2l3.6 3.6 8.4-8.6"
+              stroke="#22c55e"
+              stroke-width="3.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              pathLength="100"
+            />
+          </svg>
+        </span>
+        <span class="brand-wordmark">
+          <span class="brand-word" data-text="Connect"
+            ><span class="brand-letter" style="--i: 0">C</span
+            ><span class="brand-letter" style="--i: 1">o</span
+            ><span class="brand-letter" style="--i: 2">n</span
+            ><span class="brand-letter" style="--i: 3">n</span
+            ><span class="brand-letter" style="--i: 4">e</span
+            ><span class="brand-letter" style="--i: 5">c</span
+            ><span class="brand-letter" style="--i: 6">t</span></span
+          >
+          <span class="brand-tagline">Goldland CRM</span>
+        </span>
+      </span>
+      <span class="brand-dots" aria-hidden="true"
+        ><span></span><span></span><span></span><span></span><span></span
+      ></span>
+      <span class="boot-sr">Loading Connect</span>
     </div>
+    <div id="root"></div>
+    <script>
+      // Fade the splash once the app shows real content (not its own brand
+      // loader, which looks the same), and never before the intro has played.
+      (function () {
+        var splash = document.getElementById("boot-splash");
+        var root = document.getElementById("root");
+        if (!splash || !root) return;
+        var shownAt = Date.now();
+        var MIN_MS = 900;
+        var ready = function () {
+          return (
+            root.childElementCount > 0 &&
+            !root.querySelector("[data-brand-loader]")
+          );
+        };
+        var leave = function () {
+          observer.disconnect();
+          setTimeout(
+            function () {
+              splash.classList.add("is-leaving");
+              setTimeout(function () {
+                splash.remove();
+              }, 450);
+            },
+            Math.max(0, MIN_MS - (Date.now() - shownAt)),
+          );
+        };
+        var observer = new MutationObserver(function () {
+          if (ready()) leave();
+        });
+        observer.observe(root, { childList: true, subtree: true });
+      })();
+    </script>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

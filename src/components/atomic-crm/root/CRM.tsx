@@ -56,6 +56,8 @@ const FeedPage = lazy(() =>
   import("../feed/FeedPage").then((m) => ({ default: m.FeedPage })),
 );
 
+const FullScreenBrandLoader = () => <BrandLoader fullScreen />;
+
 const LazyRoute = ({ children }: { children: ReactNode }) => (
   <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
 );
@@ -63,6 +65,7 @@ import { Layout } from "../layout/Layout";
 import { MobileLayout } from "../layout/MobileLayout";
 import { TenantProvider } from "@/hooks/useTenant";
 import { LoginPage } from "../login/LoginPage";
+import { BrandLoader } from "../brand/BrandLoader";
 import { SignupPage } from "../login/SignupPage";
 import { ConfirmationRequired } from "../login/ConfirmationRequired";
 import { ImportPage } from "../misc/ImportPage";
@@ -256,6 +259,7 @@ const DesktopAdmin = (
     <Admin
       layout={props.layout ?? Layout}
       dashboard={props.dashboard ?? Dashboard}
+      loading={FullScreenBrandLoader}
       {...props}
     >
       <CustomRoutes noLayout>
@@ -531,6 +535,7 @@ const MobileAdmin = (
         queryClient={queryClient}
         layout={props.layout ?? MobileLayout}
         dashboard={props.dashboard ?? MobileDashboard}
+        loading={FullScreenBrandLoader}
         {...props}
       >
         <CustomRoutes noLayout>

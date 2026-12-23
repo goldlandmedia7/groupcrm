@@ -8,24 +8,18 @@ import { Welcome } from "./Welcome";
 import MobileHeader from "../layout/MobileHeader";
 import { MobileContent } from "../layout/MobileContent";
 import { useConfigurationContext } from "../root/ConfigurationContext";
+import { AppLogo } from "../brand/AppLogo";
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => {
-  const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
+  const { title } = useConfigurationContext();
   return (
     <>
       <MobileHeader>
         <div className="flex min-w-0 items-center gap-2 text-secondary-foreground no-underline py-3">
-          <img
-            className="[.light_&]:hidden h-6 shrink-0"
-            src={darkModeLogo}
-            alt={title}
-          />
-          <img
-            className="[.dark_&]:hidden h-6 shrink-0"
-            src={lightModeLogo}
-            alt={title}
-          />
-          <h1 className="truncate text-xl font-semibold">{title}</h1>
+          <h1 className="min-w-0 truncate text-xl font-semibold">
+            <span className="sr-only">{title}</span>
+            <AppLogo size="sm" decorative imageClassName="h-6 shrink-0" />
+          </h1>
         </div>
       </MobileHeader>
       <MobileContent>{children}</MobileContent>
