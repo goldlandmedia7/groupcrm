@@ -33,7 +33,7 @@ Evidence column names the folder / table / function to check.
 | Feature | Status | Evidence / note |
 |---|---|---|
 | Kanban / team board | Done | `work/TeamBoard.tsx`, My Day |
-| Gantt | Broken | `projects/GanttTimelineTab.tsx` mixes real tasks with hard-coded `mockPhases`; shows invented phases |
+| Gantt | Partial | `projects/GanttTimelineTab.tsx` shows real milestones and project tasks (fixed 2026-12-23); no dependencies |
 | Subtasks | Missing | no parent task column |
 | Checklists | Missing | (keyword hits are unrelated) |
 | Recurring tasks | Done | `task_recurrences`, `crm_generate_recurring_tasks` (runs when My Day opens) |
@@ -95,7 +95,7 @@ Evidence column names the folder / table / function to check.
 | Task completion | Partial | `performance/PerformancePage.tsx` from tasks, deals, reports |
 | Project health | Partial | project progress/stages; no health indicator |
 | Financial reporting | Missing | invoices/payments exist; no receivables/aging report |
-| Employee performance | **Risk** | `dashboard/EmployeeOfTheMonthWidget.tsx` auto-scores people (`completedTasks*10 + wonDeals*20`) and names a winner. Project security rule 7: automation never decides awards. Needs a product decision (remove, or make it a human nomination) |
+| Employee performance | **Risk** | Dashboard widget removed 2026-12-23. Still open: `performance/PerformancePage.tsx` spotlights an automatic "Top Contributor". Was: `EmployeeOfTheMonthWidget.tsx` auto-scored people (`completedTasks*10 + wonDeals*20`) and names a winner. Project security rule 7: automation never decides awards. Needs a product decision (remove, or make it a human nomination) |
 | Management KPIs | Partial | widgets only |
 
 ## G. UX and mobile
