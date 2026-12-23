@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { StoryWrapper } from "@/test/StoryWrapper";
-import type { Company, Contact, Deal } from "../types";
+import type { Company, Contact, Deal, Quotation } from "../types";
 import { CreateQuoteModal, type NewQuotation } from "./CreateQuoteModal";
 
 const lead = {
@@ -44,7 +44,7 @@ describe("CreateQuoteModal", () => {
           isOpen
           onClose={() => undefined}
           leads={[lead, archivedLead]}
-          onCreateQuote={onCreateQuote}
+          onSave={onCreateQuote}
         />
       </StoryWrapper>,
     );
@@ -74,5 +74,82 @@ describe("CreateQuoteModal", () => {
     expect(saved.deal_id).toBe(7);
     expect(saved.client_company).toBe("Sample Holdings LLC");
     expect(saved).not.toHaveProperty("project_id");
+  });
+
+  it("edits a quotation without changing its date, status or schedule", async () => {
+    const quote = {
+      id: 41,
+      tenant_id: 1,
+      quote_number: "QT-2026-0041",
+      operating_company: "goldland",
+      company_name: "Sample Company LLC",
+      trn_number: "100000000000003",
+      client_name: "Sam Client",
+      client_company: "Sample Holdings LLC",
+      deal_id: 8,
+      issue_date: "2026-11-01",
+      valid_until: "2026-11-22",
+      currency: "AED",
+      status: "sent",
+      line_items: [
+        {
+          id: "line-1",
+          description: "Fit-out works",
+          unit: "SQM",
+          quantity: 10,
+          unit_price: 100,
+          total: 1000,
+        },
+      ],
+      subtotal: 1000,
+      vat_rate: 0.05,
+      vat_amount: 50,
+      total_amount: 1050,
+      payment_milestones: [
+        { id: "m1", percentage: 50, description: "Advance", amount: 525 },
+        { id: "m2", percentage: 50, description: "Handover", amount: 525 },
+      ],
+      notes: "Prices in AED.",
+    } as unknown as Quotation;
+    const onSave = vi.fn<(quote: NewQuotation) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    const screen = await render(
+      <StoryWrapper data={data}>
+        <CreateQuoteModal
+          isOpen
+          quote={quote}
+          onClose={() => undefined}
+          leads={[lead, archivedLead]}
+          onSave={onSave}
+        />
+      </StoryWrapper>,
+    );
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Edit QT-2026-0041" }))
+      .toBeVisible();
+    // The quotation's own (archived) lead stays selectable.
+    await expect
+      .element(screen.getByLabelText("Lead / enquiry"))
+      .toHaveValue("8");
+    await expect
+      .element(screen.getByLabelText("Issuing company *"))
+      .toBeDisabled();
+    await expect
+      .element(screen.getByLabelText("Item 1 description"))
+      .toHaveValue("Fit-out works");
+
+    await screen.getByLabelText("Item 1 rate").fill("200");
+    await screen.getByRole("button", { name: "Save changes" }).click();
+
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const saved = onSave.mock.calls[0][0];
+    expect(saved.status).toBe("sent");
+    expect(saved.issue_date).toBe("2026-11-01");
+    expect(saved.valid_until).toBe("2026-11-22");
+    expect(saved.deal_id).toBe(8);
+    expect(saved.total_amount).toBe(2100);
+    expect(saved.payment_milestones.map((m) => m.amount)).toEqual([1050, 1050]);
   });
 });

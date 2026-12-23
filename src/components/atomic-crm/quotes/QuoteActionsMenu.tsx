@@ -1,4 +1,10 @@
-import { Eye, MessageCircle, MoreHorizontal } from "lucide-react";
+import {
+  Eye,
+  MessageCircle,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,14 +26,20 @@ interface QuoteActionsMenuProps {
   leadNames: ReadonlyMap<string, string>;
   onView?: (quote: Quotation) => void;
   onStatusChange: (quote: Quotation, status: QuoteStatus) => void;
+  /** Shown only to people allowed to edit quotations. */
+  onEdit?: (quote: Quotation) => void;
+  /** Shown only to people allowed to delete quotations. */
+  onDelete?: (quote: Quotation) => void;
 }
 
-/** Row menu: open, share and move a quotation through its statuses. */
+/** Row menu: open, edit, share, move through statuses and delete. */
 export const QuoteActionsMenu = ({
   quote,
   leadNames,
   onView,
   onStatusChange,
+  onEdit,
+  onDelete,
 }: QuoteActionsMenuProps) => (
   <DropdownMenu>
     <DropdownMenuTrigger
@@ -49,6 +61,11 @@ export const QuoteActionsMenu = ({
           <Eye className="size-4" /> View and print
         </DropdownMenuItem>
       )}
+      {onEdit && (
+        <DropdownMenuItem onClick={() => onEdit(quote)}>
+          <Pencil className="size-4" /> Edit
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onClick={() =>
           window.open(quoteWhatsAppUrl(quote, leadNames), "_blank", "noopener")
@@ -65,6 +82,17 @@ export const QuoteActionsMenu = ({
           {STATUS_ACTION[s.id]}
         </DropdownMenuItem>
       ))}
+      {onDelete && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => onDelete(quote)}
+          >
+            <Trash2 className="size-4" /> Delete
+          </DropdownMenuItem>
+        </>
+      )}
     </DropdownMenuContent>
   </DropdownMenu>
 );

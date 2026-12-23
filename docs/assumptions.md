@@ -267,3 +267,25 @@ Each entry names the decision, why, and how to reverse it.
 4. A contract value of 0 (common for imported projects) shows as "Not set", not "AED 0".
 5. The stage dropdown was removed because the stage chips do the same job; the status
    dropdown stays.
+
+## Editing and deleting quotations and invoices (feat/quote-edit-delete)
+
+1. Quotations and invoices can be edited and deleted like projects. Who may do
+   it comes from the existing permissions: `quotations.edit` / `invoices.edit`
+   (sales, accountants, managers, company admins) and `quotations.delete` /
+   `invoices.delete` (Super Admins and group administrators only).
+2. Editing keeps the document number, the issuing company, the issue date of a
+   quotation and its status; the server recomputes every total. A quotation keeps
+   its own payment schedule when edited.
+3. A quotation that has been invoiced (an invoice in the same company quotes its
+   number) cannot be deleted, and its items, VAT and schedule cannot change; its
+   client details, notes and status still can.
+4. An approved quotation cannot be deleted: the client accepted it. The delete
+   dialog offers "Mark as rejected" instead; it can be deleted after that.
+5. An invoice with any payment recorded cannot be deleted, so money received is
+   never lost. Its amounts and issue date are already frozen after the first
+   payment; client details, due date, bank details and notes can still change.
+   A credit-note flow would be the proper way to reverse an issued tax invoice;
+   it is not built yet.
+6. Every edit and delete is written to the audit log and shows in the record's
+   history (existing `crm_quotations_audit` / `crm_invoices_audit` triggers).

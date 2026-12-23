@@ -35,8 +35,10 @@ export type NewInvoice = Omit<
 interface CreateInvoiceModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** The invoice being edited; leave out to create a new one. */
+  invoice?: Invoice | null;
   /** Saves the invoice; rejects with a readable error when the save fails. */
-  onCreateInvoice: (newInvoice: NewInvoice) => Promise<void>;
+  onSave: (newInvoice: NewInvoice) => Promise<void>;
 }
 
 const FORM_ID = "create-invoice";
@@ -51,10 +53,39 @@ const formatAED = (value: number) =>
 const inputClass = (errors: FieldErrors, field: string, extra = "") =>
   `w-full bg-muted/40 border rounded-xl px-3 py-2.5 text-foreground ${errors[field] ? "border-destructive" : "border-border"} ${extra}`;
 
+/** Percent shown in the form for a stored rate (0.05 -> "5"). */
+const percent = (rate: number | null | undefined) =>
+  String(Math.round((rate ?? 0) * 10000) / 100);
+
+const valuesFromInvoice = (invoice: Invoice): InvoiceFormInput => ({
+  tenantId: invoice.tenant_id,
+  projectId: invoice.project_id != null ? String(invoice.project_id) : "",
+  quotationRef: invoice.quotation_ref ?? "",
+  clientName: invoice.client_name ?? "",
+  clientCompany:
+    invoice.client_company && invoice.client_company !== invoice.client_name
+      ? invoice.client_company
+      : "",
+  clientPhone: invoice.client_phone ?? "",
+  clientEmail: invoice.client_email ?? "",
+  grossAmount: String(invoice.gross_amount ?? ""),
+  vatPercent: percent(invoice.vat_rate),
+  retentionPercent: percent(invoice.retention_rate),
+  issueDate: invoice.issue_date ?? todayInput(),
+  dueDate: invoice.due_date ?? "",
+  trnNumber: invoice.trn_number ?? "",
+  bankName: invoice.bank_name ?? "",
+  bankIban: invoice.bank_iban ?? "",
+  notes: invoice.notes ?? "",
+});
+
 export const CreateInvoiceModal = (props: CreateInvoiceModalProps) =>
   props.isOpen ? <InvoiceForm {...props} /> : null;
 
-const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
+const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
+  const isEditing = Boolean(invoice);
+  // Amounts are frozen on the server once money has been received.
+  const amountsLocked = (invoice?.amount_paid ?? 0) > 0;
   const notify = useNotify();
   const { handleBackdropClick, requestClose, discardPrompt } =
     useModalShortcuts({ isOpen: true, onClose, guardUnsavedChanges: true });
@@ -64,24 +95,28 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
     [tenants],
   );
 
-  const [values, setValues] = useState<InvoiceFormInput>({
-    tenantId: tenant?.tenant_id ?? companies[0]?.tenant_id ?? 1,
-    projectId: "",
-    quotationRef: "",
-    clientName: "",
-    clientCompany: "",
-    clientPhone: "",
-    clientEmail: "",
-    grossAmount: "",
-    vatPercent: "5",
-    retentionPercent: "0",
-    issueDate: todayInput(),
-    dueDate: addDaysInput(30),
-    trnNumber: "",
-    bankName: "",
-    bankIban: "",
-    notes: "",
-  });
+  const [values, setValues] = useState<InvoiceFormInput>(() =>
+    invoice
+      ? valuesFromInvoice(invoice)
+      : {
+          tenantId: tenant?.tenant_id ?? companies[0]?.tenant_id ?? 1,
+          projectId: "",
+          quotationRef: "",
+          clientName: "",
+          clientCompany: "",
+          clientPhone: "",
+          clientEmail: "",
+          grossAmount: "",
+          vatPercent: "5",
+          retentionPercent: "0",
+          issueDate: todayInput(),
+          dueDate: addDaysInput(30),
+          trnNumber: "",
+          bankName: "",
+          bankIban: "",
+          notes: "",
+        },
+  );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -95,9 +130,9 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
     filter: { tenant_id: values.tenantId },
   });
 
-  // Prefill the company's TRN and bank from its last invoice.
+  // Prefill the company's TRN and bank from its last invoice (new ones only).
   useEffect(() => {
-    if (!isSupabaseBackendAvailable()) return;
+    if (isEditing || !isSupabaseBackendAvailable()) return;
     let cancelled = false;
     lastIssuerDetails(Number(values.tenantId))
       .then((details) => {
@@ -113,7 +148,7 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
     return () => {
       cancelled = true;
     };
-  }, [values.tenantId]);
+  }, [values.tenantId, isEditing]);
 
   const update = (field: keyof InvoiceFormInput, value: string | number) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -156,12 +191,18 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
     const project = projects?.find((p) => String(p.id) === data.projectId);
     setSaving(true);
     try {
-      await onCreateInvoice({
+      await onSave({
         tenant_id: data.tenantId,
         trn_number: data.trnNumber,
-        quotation_ref: data.quotationRef || undefined,
-        project_id: project ? Number(project.id) : undefined,
-        project_name: project?.name,
+        // null (not undefined) so clearing a link on an edit is saved.
+        quotation_ref: data.quotationRef || (isEditing ? null : undefined),
+        project_id: project
+          ? Number(project.id)
+          : isEditing && !data.projectId
+            ? null
+            : undefined,
+        project_name:
+          project?.name ?? (isEditing && !data.projectId ? null : undefined),
         client_name: data.clientName,
         client_company: data.clientCompany || data.clientName,
         client_phone: data.clientPhone || undefined,
@@ -180,12 +221,21 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
         bank_iban: data.bankIban || undefined,
         notes: data.notes || undefined,
       });
-      notify(`Invoice created for ${formatAED(totals.net)}`, {
-        type: "success",
-      });
+      if (!isEditing) {
+        notify(`Invoice created for ${formatAED(totals.net)}`, {
+          type: "success",
+        });
+      }
       onClose();
     } catch (cause) {
-      setSaveError(errorMessage(cause, "Could not create the invoice."));
+      setSaveError(
+        errorMessage(
+          cause,
+          isEditing
+            ? "Could not save the invoice."
+            : "Could not create the invoice.",
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -213,10 +263,14 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
                 id={`${FORM_ID}-title`}
                 className="text-base font-bold text-foreground"
               >
-                Create tax invoice
+                {invoice
+                  ? `Edit ${invoice.invoice_number}`
+                  : "Create tax invoice"}
               </h3>
               <p className="text-xs text-muted-foreground">
-                The invoice number is assigned when you save.
+                {invoice
+                  ? "The invoice number and company stay the same."
+                  : "The invoice number is assigned when you save."}
               </p>
             </div>
           </div>
@@ -247,6 +301,7 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
               </label>
               <select
                 {...bind("tenantId")}
+                disabled={isEditing}
                 onChange={(e) => {
                   update("tenantId", Number(e.target.value));
                   update("projectId", "");
@@ -297,6 +352,15 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
                 className={inputClass(errors, "quotationRef")}
               >
                 <option value="">None</option>
+                {/* Keep the saved reference even if that quote is not listed. */}
+                {values.quotationRef &&
+                  !quotes?.some(
+                    (q) => q.quote_number === values.quotationRef,
+                  ) && (
+                    <option value={String(values.quotationRef)}>
+                      {values.quotationRef}
+                    </option>
+                  )}
                 {quotes?.map((q) => (
                   <option key={q.id} value={q.quote_number}>
                     {q.quote_number} • {q.client_name}
@@ -314,6 +378,7 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
               <input
                 type="date"
                 max={todayInput()}
+                disabled={amountsLocked}
                 {...bind("issueDate")}
                 className={inputClass(errors, "issueDate")}
               />
@@ -427,6 +492,7 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
                 inputMode="decimal"
                 min={0.01}
                 step="0.01"
+                disabled={amountsLocked}
                 {...bind("grossAmount")}
                 className={inputClass(errors, "grossAmount", "font-bold")}
               />
@@ -449,6 +515,7 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
                 min={0}
                 max={100}
                 step="0.01"
+                disabled={amountsLocked}
                 {...bind("vatPercent")}
                 className={inputClass(errors, "vatPercent")}
               />
@@ -467,6 +534,7 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
                 min={0}
                 max={50}
                 step="0.01"
+                disabled={amountsLocked}
                 {...bind("retentionPercent")}
                 className={inputClass(errors, "retentionPercent")}
               />
@@ -477,6 +545,14 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
               />
             </div>
           </div>
+
+          {amountsLocked && (
+            <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs">
+              Payments have been received on this invoice, so its amounts and
+              issue date are locked. Client details, due date, bank and notes
+              can still change.
+            </p>
+          )}
 
           <div className="p-4 bg-muted/30 border border-border/60 rounded-xl space-y-2 text-xs">
             <div className="flex justify-between text-muted-foreground">
@@ -592,7 +668,13 @@ const InvoiceForm = ({ onClose, onCreateInvoice }: CreateInvoiceModalProps) => {
               className="bg-primary text-primary-foreground text-xs font-semibold gap-1.5"
             >
               <Calculator className="w-4 h-4" />
-              {saving ? "Creating…" : "Create invoice"}
+              {saving
+                ? isEditing
+                  ? "Saving…"
+                  : "Creating…"
+                : isEditing
+                  ? "Save changes"
+                  : "Create invoice"}
             </Button>
           </div>
         </form>
