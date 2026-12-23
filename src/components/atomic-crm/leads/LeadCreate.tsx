@@ -14,8 +14,6 @@ import { useDuplicateCheck } from "../duplicates/useDuplicateCheck";
 import { useQuery } from "@tanstack/react-query";
 import { ruleForNewLead } from "./leadRulesApi";
 
-const supabase = getSupabaseClient();
-
 interface LeadFormData {
   id?: string;
   source: string;
@@ -86,7 +84,7 @@ export const LeadCreate = () => {
         .join(" · ") || "New lead";
     try {
       // created_by / updated_by are set by the database from the session.
-      const { data, error } = await supabase
+      const { data, error } = await getSupabaseClient()
         .from("leads")
         .insert({
           tenant_id: tenantId,

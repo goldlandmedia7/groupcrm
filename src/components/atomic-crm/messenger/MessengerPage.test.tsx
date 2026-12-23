@@ -19,6 +19,10 @@ vi.mock("./chatApi", async (importOriginal) => ({
   fetchConversationParticipants: async () => [],
   markConversationRead,
 }));
+// Live updates need a real Supabase server; these tests are about the page.
+vi.mock("@/hooks/useRealtimeMessaging", () => ({
+  useRealtimeMessaging: () => undefined,
+}));
 vi.mock("../meetings/livekitService", async (importOriginal) => ({
   ...(await importOriginal<typeof LivekitServiceModule>()),
   isSupabaseBackendAvailable: () => true,
