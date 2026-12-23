@@ -188,7 +188,7 @@ Each entry names the decision, why, and how to reverse it.
 3. Dropping a lead on the Won column opens the conversion instead of moving the card; cancelling leaves the lead where it was. The lead page has "Convert to project", or a link to the project once converted; the project shows its advance and a link back to the lead.
 4. The previous conversion was broken on QA: it wrote `deal_id` and `company_id` to projects (columns that did not exist) and set the stage to lowercase "won", which is not one of the lead stages.
 5. The advance is kept on the project, not as an invoice payment: leads usually have no invoice in the CRM when the advance arrives. If the advance is later invoiced, record it on that invoice as usual.
-6. Project creation is audited with the lead and the advance; later changes to the advance are audited as project updates. Database checks: `supabase/tests/lead_to_project_conversion.sql` (17 checks, rolled back).
+6. Project creation is audited with the lead and the advance; later changes to the advance are audited as project updates. Database checks: `supabase/qa-checks/lead_to_project_conversion.sql` (17 checks, rolled back).
 
 ## Quotations are sent to leads (feat/quotes-for-leads)
 

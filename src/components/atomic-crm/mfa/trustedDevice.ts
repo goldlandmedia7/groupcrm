@@ -1,3 +1,4 @@
+import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { getSupabaseClient } from "../providers/supabase/supabase";
 
 /** How long a trusted browser skips the code (enforced by the database). */
@@ -89,6 +90,9 @@ export async function isThisDeviceTrusted(userId: string): Promise<boolean> {
 
 /** The header proving a trusted browser to the access-management function. */
 export async function deviceTrustHeaders(): Promise<Record<string, string>> {
+  // No server configured (demo mode, unit tests): there is no session to
+  // trust, and creating a client would throw "supabaseUrl is required".
+  if (!isSupabaseBackendAvailable()) return {};
   const { data } = await getSupabaseClient().auth.getSession();
   const userId = data.session?.user.id;
   const token = userId ? readToken(userId) : null;

@@ -12,8 +12,6 @@ import { useTenantContext } from "@/hooks/useTenant";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import { Clock, Phone, AlertTriangle } from "lucide-react";
 
-const supabase = getSupabaseClient();
-
 export const LeadShow = () => {
   const { leadId } = useParams<{ leadId: string }>();
   const { activeTenantId } = useTenantContext();
@@ -34,7 +32,7 @@ export const LeadShow = () => {
       try {
         // Row security limits the lead to companies the user can access, so
         // the id alone identifies it (also in the group view).
-        const { data, error } = await supabase
+        const { data, error } = await getSupabaseClient()
           .from("leads")
           .select(
             "*, contacts (id, first_name, last_name, email_jsonb, phone_jsonb, title, company_id)",

@@ -9,8 +9,6 @@ import { canManageLeadRules } from "./leadRulesApi";
 import { LeadAssignmentRulesDialog } from "./LeadAssignmentRulesDialog";
 import { BoardSkeleton } from "../misc/Skeletons";
 
-const supabase = getSupabaseClient();
-
 interface Lead {
   id: string;
   tenant_id?: number;
@@ -65,7 +63,7 @@ export const LeadList = () => {
       }
 
       try {
-        let query = supabase.from("leads").select("*");
+        let query = getSupabaseClient().from("leads").select("*");
         if (tenantNumber != null) query = query.eq("tenant_id", tenantNumber);
         const { data, error } = await query.order("created_at", {
           ascending: false,
