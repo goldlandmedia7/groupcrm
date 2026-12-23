@@ -16,6 +16,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useUnreadMessageCount } from "../messenger/useUnreadMessageCount";
+import { AppLogo } from "../brand/AppLogo";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import { useWorkContext } from "../work/useWorkData";
 import { UnreadBadge } from "./UnreadBadge";
@@ -80,7 +81,7 @@ export const AppSidebar = () => {
   const { pathname } = useLocation();
   const { userId } = useWorkContext();
   const unreadMessages = useUnreadMessageCount(userId);
-  const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
+  const { title } = useConfigurationContext();
   const { toggleSidebar } = useSidebar();
   useToggleShortcut(toggleSidebar);
 
@@ -97,19 +98,12 @@ export const AppSidebar = () => {
                 tooltip={title}
                 render={<Link to="/" aria-label={`${title} home`} />}
               >
-                <img
-                  className="[.light_&]:hidden size-6 shrink-0 object-contain"
-                  src={darkModeLogo}
-                  alt=""
+                <AppLogo
+                  size="sm"
+                  decorative
+                  imageClassName="size-6 shrink-0 object-contain"
+                  className="group-data-[collapsible=icon]:[&_.brand-wordmark]:hidden"
                 />
-                <img
-                  className="[.dark_&]:hidden size-6 shrink-0 object-contain"
-                  src={lightModeLogo}
-                  alt=""
-                />
-                <span className="truncate text-base font-bold tracking-tight">
-                  {title}
-                </span>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>

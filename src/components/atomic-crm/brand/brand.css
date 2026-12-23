@@ -1,0 +1,298 @@
+/*
+ * Connect brand mark: a gold "C" monogram with a green check, and the
+ * "Connect" wordmark. index.html carries a copy of these rules for the
+ * first-paint splash (before this stylesheet loads); keep them in step.
+ */
+
+.brand-mark {
+  --brand-gold-1: #f6dc9b;
+  --brand-gold-2: #d4a23f;
+  --brand-gold-3: #9c6a17;
+  --brand-green: #22c55e;
+  --brand-tile: #0e2219;
+  --brand-ink: #b07a1f;
+  --brand-size: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--brand-size) * 0.38);
+  line-height: 1;
+}
+
+.dark .brand-mark {
+  --brand-ink: #e8c272;
+}
+
+.brand-mark[data-size="sm"] {
+  --brand-size: 1.5rem;
+}
+.brand-mark[data-size="md"] {
+  --brand-size: 2.25rem;
+}
+.brand-mark[data-size="lg"] {
+  --brand-size: 3.25rem;
+}
+.brand-mark[data-size="xl"] {
+  --brand-size: 4.5rem;
+}
+.brand-mark[data-stacked="true"] {
+  flex-direction: column;
+  gap: calc(var(--brand-size) * 0.32);
+}
+
+/* Monogram tile ---------------------------------------------------------- */
+
+.brand-monogram {
+  width: var(--brand-size);
+  height: var(--brand-size);
+  flex-shrink: 0;
+  border-radius: 26%;
+  background:
+    radial-gradient(
+      120% 120% at 20% 10%,
+      rgba(246, 220, 155, 0.22),
+      transparent 55%
+    ),
+    linear-gradient(145deg, #143325, var(--brand-tile) 60%, #08150f);
+  box-shadow:
+    inset 0 0 0 1px rgba(246, 220, 155, 0.28),
+    0 calc(var(--brand-size) * 0.08) calc(var(--brand-size) * 0.3) -0.1em
+      rgba(14, 34, 25, 0.45);
+  display: grid;
+  place-items: center;
+}
+
+.brand-monogram svg {
+  width: 74%;
+  height: 74%;
+  overflow: visible;
+}
+
+/* Wordmark --------------------------------------------------------------- */
+
+.brand-wordmark {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.3em;
+}
+.brand-mark[data-stacked="true"] .brand-wordmark {
+  align-items: center;
+}
+
+.brand-word {
+  position: relative;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  font-kerning: none;
+  font-size: calc(var(--brand-size) * 0.62);
+  white-space: nowrap;
+  color: var(--brand-ink);
+}
+
+/* The shimmer: a light band moving across a copy of the word. */
+.brand-word::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 38%,
+    rgba(255, 246, 220, 0.95) 50%,
+    transparent 62%
+  );
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  opacity: 0;
+}
+
+.brand-letter {
+  display: inline-block;
+}
+
+.brand-tagline {
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-size: max(0.625rem, calc(var(--brand-size) * 0.17));
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--brand-ink) 55%, #6b7280);
+}
+
+/* Loading dots ----------------------------------------------------------- */
+
+.brand-dots {
+  display: inline-flex;
+  gap: 0.45rem;
+}
+.brand-dots span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--brand-gold-2);
+  opacity: 0.25;
+}
+.brand-dots span:nth-child(3) {
+  background: var(--brand-green);
+}
+
+/* Motion ----------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-mark[data-animate="intro"] .brand-monogram,
+  .brand-mark[data-animate="loop"] .brand-monogram {
+    animation: brand-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .brand-mark[data-animate="intro"] .brand-arc,
+  .brand-mark[data-animate="loop"] .brand-arc {
+    stroke-dasharray: 100;
+    animation: brand-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) 150ms both;
+  }
+  .brand-mark[data-animate="intro"] .brand-check,
+  .brand-mark[data-animate="loop"] .brand-check {
+    stroke-dasharray: 100;
+    animation: brand-draw 450ms cubic-bezier(0.65, 0, 0.35, 1) 850ms both;
+  }
+  .brand-mark[data-animate="intro"] .brand-letter,
+  .brand-mark[data-animate="loop"] .brand-letter {
+    animation: brand-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(300ms + var(--i) * 55ms);
+  }
+  .brand-mark[data-animate="intro"] .brand-tagline,
+  .brand-mark[data-animate="loop"] .brand-tagline {
+    animation: brand-fade 700ms ease-out 900ms both;
+  }
+  /* One shimmer after the intro; "loop" keeps it going while loading. */
+  .brand-mark[data-animate="intro"] .brand-word::after {
+    animation: brand-shimmer 1400ms ease-in-out 1000ms 1 both;
+  }
+  .brand-mark[data-animate="loop"] .brand-word::after {
+    animation: brand-shimmer 2600ms ease-in-out 1000ms infinite both;
+  }
+  .brand-mark[data-animate="loop"] .brand-monogram {
+    animation:
+      brand-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both,
+      brand-glow 2600ms ease-in-out 1000ms infinite;
+  }
+  /* Hover (sidebar, header): a quick shimmer. */
+  a:hover .brand-mark .brand-word::after,
+  a:focus-visible .brand-mark .brand-word::after {
+    animation: brand-shimmer 1100ms ease-in-out both;
+  }
+  .brand-dots span {
+    animation: brand-wave 1.2s ease-in-out infinite;
+  }
+  .brand-dots span:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .brand-dots span:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+  .brand-dots span:nth-child(4) {
+    animation-delay: 0.36s;
+  }
+  .brand-dots span:nth-child(5) {
+    animation-delay: 0.48s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-dots span {
+    opacity: 0.6;
+  }
+}
+
+@keyframes brand-pop {
+  from {
+    transform: scale(0.6) rotate(-8deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes brand-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes brand-rise {
+  from {
+    transform: translateY(0.45em);
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes brand-fade {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes brand-shimmer {
+  from {
+    background-position: 100% 0;
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  to {
+    background-position: 0% 0;
+    opacity: 0;
+  }
+}
+@keyframes brand-glow {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1px rgba(246, 220, 155, 0.28),
+      0 0 0 0 rgba(212, 162, 63, 0);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgba(246, 220, 155, 0.45),
+      0 0 1.4em 0.1em rgba(212, 162, 63, 0.35);
+  }
+}
+@keyframes brand-wave {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0) scale(1);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-0.3rem) scale(1.15);
+  }
+}
