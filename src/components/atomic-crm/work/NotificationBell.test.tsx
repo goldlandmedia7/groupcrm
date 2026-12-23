@@ -151,6 +151,18 @@ describe("NotificationBell", () => {
       "/users-access?tab=requests",
     ],
     ["lead_assigned", "Lead assigned to you", { deal_id: 9 }, "/deals/9/show"],
+    [
+      "reminder_overdue_invoices",
+      "2 overdue invoices",
+      { path: "/invoices" },
+      "/invoices",
+    ],
+    [
+      "reminder_overdue_tasks",
+      "1 overdue task",
+      { path: "//elsewhere.example/phish" },
+      "/my-day",
+    ],
   ])(
     "opens the right screen for a %s alert",
     async (type, title, payload, path) => {

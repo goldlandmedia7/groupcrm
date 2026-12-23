@@ -108,6 +108,8 @@ export interface WorkNotification {
     call_id?: number;
     meeting_id?: number;
     request_id?: number;
+    /** A page to open, for daily reminder digests (checked against a fixed list). */
+    path?: string;
   };
   read_at: string | null;
   created_at: string;
