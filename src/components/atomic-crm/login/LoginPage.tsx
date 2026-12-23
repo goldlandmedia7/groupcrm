@@ -11,33 +11,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notification } from "@/components/admin/notification";
-import { useConfigurationContext } from "@/components/atomic-crm/root/ConfigurationContext.tsx";
 import { loginSchema } from "./loginSchema";
 import { AppLogo } from "../brand/AppLogo";
-
-const OPERATING_ENTITIES = [
-  {
-    code: "GL",
-    name: "Goldland Contracting LLC",
-    summary:
-      "Dubai authority approvals (DDA/DM/DCD), architectural design & fit-out permitting.",
-  },
-  {
-    code: "AT",
-    name: "Abbadi Tech Technical Services LLC",
-    summary:
-      "Electrical, plumbing, MEP load upgrades & technical contracting operations.",
-  },
-  {
-    code: "CV",
-    name: "Casavera Interiors LLC",
-    summary:
-      "Luxury interior fit-out, bespoke joinery, BOQ & turnkey project delivery.",
-  },
-];
+import { LoginHero } from "./LoginHero";
+import "./login.css";
 
 export const LoginPage = (props: { redirectTo?: string }) => {
-  const { title } = useConfigurationContext();
   const { redirectTo = "/" } = props;
   const [loading, setLoading] = useState(false);
   const [emailInput, setEmailInput] = useState("");
@@ -74,81 +53,38 @@ export const LoginPage = (props: { redirectTo?: string }) => {
 
   return (
     <div className="min-h-dvh flex w-full bg-background text-foreground">
-      {/* Left Column: Operating Entities Overview (Consistent CRM Theme) */}
-      <div className="relative hidden lg:flex lg:w-5/12 flex-col justify-between p-10 bg-secondary border-e border-border">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <AppLogo size="md" monogramOnly decorative />
-            <div>
-              <h2 className="text-lg font-bold tracking-tight text-secondary-foreground">
-                {title}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Shared Operations &amp; Project Delivery Platform
+      <LoginHero />
+
+      <main className="login-panel flex-1 flex flex-col justify-center items-center px-4 py-10 sm:px-8 overflow-y-auto">
+        <div className="login-form-in w-full max-w-[26rem] space-y-7">
+          <div className="lg:hidden flex justify-center">
+            <AppLogo
+              size="lg"
+              stacked
+              tagline="Goldland CRM"
+              imageClassName="mx-auto h-24 w-24 object-contain rounded-lg"
+            />
+          </div>
+          <div className="space-y-4 text-center lg:text-start">
+            <div className="hidden lg:block">
+              <AppLogo
+                size="lg"
+                monogramOnly
+                decorative
+                imageClassName="h-14 w-auto object-contain"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="text-3xl font-bold tracking-tight text-foreground">
+                Sign in to your workspace
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Your projects, tasks, leads and approvals are waiting.
               </p>
             </div>
           </div>
 
-          <div className="mt-10 space-y-5">
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Unified workspace connecting customer enquiries, authority
-              approvals, engineering services, and interior delivery across 3
-              UAE operating companies.
-            </p>
-
-            <div className="space-y-3 pt-1">
-              {OPERATING_ENTITIES.map((entity) => (
-                <div
-                  key={entity.code}
-                  className="p-4 rounded-lg bg-card border border-border"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-sm text-card-foreground">
-                      {entity.name}
-                    </span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border">
-                      {entity.code}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {entity.summary}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="pt-6 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-primary" />
-            Postgres RLS &amp; Multi-Tenant Isolated
-          </span>
-          <span>Asia/Dubai (UTC+4)</span>
-        </div>
-      </div>
-
-      {/* Right Column: Real-Time Employee Authentication */}
-      <div className="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 md:p-10 overflow-y-auto">
-        <div className="w-full max-w-md space-y-6">
-          <div className="flex justify-center">
-            <AppLogo
-              size="xl"
-              stacked
-              tagline="Goldland CRM"
-              imageClassName="mx-auto h-28 w-28 sm:h-36 sm:w-36 object-contain rounded-lg"
-            />
-          </div>
-          <div className="text-center space-y-1.5">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Employee Sign In
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Access your assigned projects, daily tasks, leads, and approvals.
-            </p>
-          </div>
-
-          <div className="w-full bg-card p-4 sm:p-6 rounded-lg border border-border space-y-4">
+          <div className="login-card w-full bg-card p-5 sm:p-7 rounded-2xl border border-border space-y-4">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -177,7 +113,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                 setValidationErrors({});
                 handleLogin(parsed.data);
               }}
-              className="space-y-4"
+              className="space-y-5"
             >
               <div>
                 <label
@@ -187,7 +123,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                   Work Email
                 </label>
                 <div className="relative">
-                  <User className="absolute start-3 top-2.5 w-4 h-4 text-muted-foreground" />
+                  <User className="absolute start-3 top-3 w-4 h-4 text-muted-foreground" />
                   <input
                     type="email"
                     id="work-email"
@@ -202,7 +138,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                     placeholder="name@goldlandcontracting.ae"
                     required
                     autoComplete="email"
-                    className="w-full bg-background border border-input focus:border-ring rounded-md ps-9 pe-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors"
+                    className="login-input w-full bg-background border border-input rounded-lg ps-9 pe-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors"
                     aria-invalid={Boolean(validationErrors.email)}
                   />
                 </div>
@@ -229,7 +165,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                   </Link>
                 </div>
                 <div className="relative">
-                  <Lock className="absolute start-3 top-2.5 w-4 h-4 text-muted-foreground" />
+                  <Lock className="absolute start-3 top-3 w-4 h-4 text-muted-foreground" />
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
@@ -244,14 +180,14 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                     placeholder="Enter your password"
                     required
                     autoComplete="current-password"
-                    className="w-full bg-background border border-input focus:border-ring rounded-md ps-9 pe-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors"
+                    className="login-input w-full bg-background border border-input rounded-lg ps-9 pe-10 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors"
                     aria-invalid={Boolean(validationErrors.password)}
                   />
                   {showPassword ? (
                     <button
                       type="button"
                       onClick={togglePasswordVisibility}
-                      className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                      className="absolute end-3 top-3 text-muted-foreground hover:text-foreground"
                       aria-label="Hide password"
                     >
                       <Eye className="w-4 h-4" />
@@ -260,7 +196,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                     <button
                       type="button"
                       onClick={togglePasswordVisibility}
-                      className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                      className="absolute end-3 top-3 text-muted-foreground hover:text-foreground"
                       aria-label="Show password"
                     >
                       <EyeOff className="w-4 h-4" />
@@ -277,7 +213,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full min-h-11 cursor-pointer"
+                className="login-submit w-full min-h-12 rounded-lg text-sm font-semibold cursor-pointer"
               >
                 {loading ? "Authenticating..." : "Sign In to Workspace"}
               </Button>
@@ -285,7 +221,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
           </div>
 
           {/* Footer Security Badges */}
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-primary" />
               Role-Based Access
@@ -297,7 +233,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
             </span>
           </div>
         </div>
-      </div>
+      </main>
       <Notification />
     </div>
   );
