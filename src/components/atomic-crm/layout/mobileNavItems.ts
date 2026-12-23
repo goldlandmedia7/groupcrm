@@ -2,6 +2,7 @@ import {
   Activity,
   Building2,
   CalendarCheck,
+  CalendarDays,
   FileSpreadsheet,
   FolderKanban,
   LayoutDashboard,
@@ -28,6 +29,7 @@ export interface MobileNavItem {
 export const MOBILE_NAV_ITEMS: readonly MobileNavItem[] = [
   { label: "Dashboard", to: "/", icon: LayoutDashboard },
   { label: "My Day", to: "/my-day", icon: CalendarCheck },
+  { label: "Calendar", to: "/calendar", icon: CalendarDays },
   // The deals resource is presented as "Leads" throughout the app.
   { label: "Leads", to: "/deals", icon: Target },
   { label: "Projects", to: "/projects", icon: FolderKanban },

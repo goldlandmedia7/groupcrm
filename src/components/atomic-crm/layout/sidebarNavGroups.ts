@@ -7,7 +7,7 @@ export interface SidebarNavGroup {
 
 /** Module paths per sidebar section, in display order. */
 const GROUP_PATHS: { label: string; paths: string[] }[] = [
-  { label: "Workspace", paths: ["/", "/my-day"] },
+  { label: "Workspace", paths: ["/", "/my-day", "/calendar"] },
   {
     label: "Sales",
     paths: ["/deals", "/quotes", "/invoices", "/contacts", "/companies"],

@@ -385,3 +385,39 @@ Each entry names the decision, why, and how to reverse it.
    a page path only from a fixed list.
 6. Not changed: an invoice's stored `status` only becomes "overdue" when the invoice
    is next saved; the reminder checks the due date and balance directly.
+## Shared calendar v1 (feat/shared-calendar)
+
+1. `/calendar` reads four existing sources through the data provider, one request
+   per source for the visible month grid: tasks (`due_date`), lead follow-ups
+   (Leads board: `deals.next_follow_up`, the column the lead form saves; lead
+   inbox: `leads.next_followup_at`), expected closings
+   (`deals.expected_closing_date`) and meetings (`scheduled_start`). Archived leads
+   are left out. No new table, view or migration: each table's row
+   security decides what a person sees, and the company switcher narrows it.
+2. The page is guarded by the existing `my-day.view` permission (it is part of the
+   personal workspace) instead of a new `calendar` permission, which would need a
+   migration. Each item type also needs that module's `list` permission
+   (`tasks`, `leads`, `deals`, `meetings`); types the person cannot open are not
+   requested and their filter chip is hidden.
+3. "Mine" means: tasks assigned to me, Leads board items I own or created
+   (`owner_id` or `sales_id`), inbox leads I own, meetings I host or was invited to. "Everyone I can see" drops that filter, not the security rules.
+4. Left out: cancelled tasks and meetings; follow-ups and closing dates of leads or
+   deals that are won, lost or junk. Each source returns at most 500 items a month.
+5. View-only in v1: no drag to reschedule, no week/day time grid. Month view on
+   desktop, agenda list by default on phones; month, view, scope and types are kept
+   in the URL.
+## Real project timeline, no automatic award (fix/real-gantt-no-auto-award)
+
+1. The project Gantt tab shows only real data: milestones on their due date and the
+   project's own tasks (`tasks.project_id`, same source as the Project Tasks tab)
+   from when they started (else were created) to their due date. Items without a
+   due date are counted, not drawn; cancelled tasks are left out. The invented
+   construction phases, estimated progress percentages, "critical path" labels, the
+   fixed Oct 2026 - Jan 2027 range and the fixed "today" are gone.
+2. Tasks are no longer matched by their text containing the project name; only the
+   `project_id` link counts, so unrelated tasks no longer appear.
+3. The Gantt is read-only. Milestones are ticked off on the Milestones tab (which
+   also updates project progress) and tasks on the Project Tasks tab.
+4. The dashboard "Top Contributor" widget, which picked a person automatically from
+   a task/deal score, is removed (security rule 7). People recognise colleagues
+   through appreciation posts in the company feed instead.
