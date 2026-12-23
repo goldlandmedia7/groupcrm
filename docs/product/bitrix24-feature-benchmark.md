@@ -18,7 +18,7 @@ Evidence column names the folder / table / function to check.
 | Lead management | Done | `leads/` (list, create, show), `leads` table with owner, source, stage, follow-up date; record scope |
 | Deal pipelines | Done | `deals/` Kanban, per-company stages (`ConvertLeadToProjectModal` stage map) |
 | Contacts and client organisations | Done | `contacts/`, `companies/` (table `organizations`), CSV import/export, merge |
-| Activities and follow-up reminders | Partial | Notes, tasks with due dates, `UrgentFollowupsWidget`; no scheduled reminder delivery (no job scheduler on QA) |
+| Activities and follow-up reminders | Done | Notes, tasks with due dates; daily digest of overdue tasks, missed follow-ups and overdue invoices (`crm_send_overdue_reminders`, pg_cron, 2026-12-23) |
 | Product catalogue | Missing | Quotation lines are free text; no `products` table |
 | Quotations | Done | `quotes/`, server-assigned numbers, server-computed VAT/totals, milestones |
 | Invoices | Done | `invoices/`, server numbering, VAT, retention |
@@ -33,7 +33,7 @@ Evidence column names the folder / table / function to check.
 | Feature | Status | Evidence / note |
 |---|---|---|
 | Kanban / team board | Done | `work/TeamBoard.tsx`, My Day |
-| Gantt | Broken | `projects/GanttTimelineTab.tsx` mixes real tasks with hard-coded `mockPhases`; shows invented phases |
+| Gantt | Partial | `projects/GanttTimelineTab.tsx` shows real milestones and project tasks (fixed 2026-12-23); no dependencies |
 | Subtasks | Missing | no parent task column |
 | Checklists | Missing | (keyword hits are unrelated) |
 | Recurring tasks | Done | `task_recurrences`, `crm_generate_recurring_tasks` (runs when My Day opens) |
@@ -59,7 +59,7 @@ Evidence column names the folder / table / function to check.
 | Guest invitations | Done | guest waiting room + admission edge functions |
 | Internal employee invitations | Done | `inviteMeetingMembers`, company membership check |
 | Meeting outcomes / minutes | Missing | no notes/action items tied to a meeting |
-| Calendar | Missing | meetings have ICS export (`meeting-ics`); no shared calendar view |
+| Calendar | Partial | `calendar/` (2026-12-23): month and agenda views of tasks, lead follow-ups, expected closings and meetings; no drag-to-reschedule, week view or leave yet |
 
 ## D. Workflow automation
 
@@ -69,7 +69,7 @@ Evidence column names the folder / table / function to check.
 | Automated assignment | Missing | assignment is manual (scope-checked) |
 | Approval workflows | Partial | task review, access requests; no generic approvals (expenses, leave) |
 | Notifications on events | Done | `crm_notify` from triggers/RPCs |
-| Scheduled jobs | Missing | no pg_cron on QA; expiry sweeps run on page open |
+| Scheduled jobs | Partial | pg_cron on QA: meeting reminders, direct-call expiry, notification purge, daily overdue reminders; membership expiry and recurring tasks still run on page open |
 | Escalations | Missing | — |
 | Business rules engine | Missing | rules are code; acceptable for now |
 | Audit logs | Done | `user_access_audit_events` (insert-only), meeting audit, task activity |
@@ -95,7 +95,7 @@ Evidence column names the folder / table / function to check.
 | Task completion | Partial | `performance/PerformancePage.tsx` from tasks, deals, reports |
 | Project health | Partial | project progress/stages; no health indicator |
 | Financial reporting | Missing | invoices/payments exist; no receivables/aging report |
-| Employee performance | **Risk** | `dashboard/EmployeeOfTheMonthWidget.tsx` auto-scores people (`completedTasks*10 + wonDeals*20`) and names a winner. Project security rule 7: automation never decides awards. Needs a product decision (remove, or make it a human nomination) |
+| Employee performance | **Risk** | Dashboard widget removed 2026-12-23. Still open: `performance/PerformancePage.tsx` spotlights an automatic "Top Contributor". Was: `EmployeeOfTheMonthWidget.tsx` auto-scored people (`completedTasks*10 + wonDeals*20`) and names a winner. Project security rule 7: automation never decides awards. Needs a product decision (remove, or make it a human nomination) |
 | Management KPIs | Partial | widgets only |
 
 ## G. UX and mobile

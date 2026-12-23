@@ -28,6 +28,11 @@ import { MyDayPage } from "../my-day/MyDayPage";
 const PortalsPage = lazy(() =>
   import("../portals/PortalsPage").then((m) => ({ default: m.PortalsPage })),
 );
+const CalendarPage = lazy(() =>
+  import("../calendar/CalendarPage").then((m) => ({
+    default: m.CalendarPage,
+  })),
+);
 const PerformancePage = lazy(() =>
   import("../performance/PerformancePage").then((m) => ({
     default: m.PerformancePage,
@@ -307,6 +312,20 @@ const DesktopAdmin = (
           }
         />
         <Route
+          path="/calendar"
+          element={
+            <CanAccess
+              resource="my-day"
+              action="view"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <CalendarPage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
           path="/quotes"
           element={
             <CanAccess
@@ -556,6 +575,20 @@ const MobileAdmin = (
           <Route path="/request-access" element={<RequestAccessPage />} />
           <Route path={ProfilePage.path} element={<ProfilePage />} />
           <Route path="/my-day" element={<MyDayPage />} />
+          <Route
+            path="/calendar"
+            element={
+              <CanAccess
+                resource="my-day"
+                action="view"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <CalendarPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
           <Route
             path="/quotes"
             element={

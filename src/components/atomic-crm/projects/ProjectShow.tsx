@@ -539,9 +539,7 @@ export const ProjectShow = () => {
 
         {activeTab === "tasks" && <ProjectTasksTab project={project} />}
 
-        {activeTab === "gantt" && (
-          <GanttTimelineTab project={project} onRefresh={refetch} />
-        )}
+        {activeTab === "gantt" && <GanttTimelineTab project={project} />}
 
         {activeTab === "team" && (
           <TeamTab project={project} onRefresh={refetch} />
