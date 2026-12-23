@@ -15,6 +15,8 @@ import {
 import { cn } from "@/lib/utils";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { getSupabaseClient } from "../providers/supabase/supabase";
+import { PushNotificationsItem } from "./PushNotificationsItem";
+import { refreshPushSubscription } from "./pushSubscription";
 import { useWorkContext } from "./useWorkData";
 import { listWorkNotifications, markNotificationsRead } from "./workApi";
 import type { WorkNotification } from "./workTypes";
@@ -65,6 +67,11 @@ function LiveNotificationBell({ userId }: { userId: string }) {
     action: "manage",
   });
   const queryKey = ["work-notifications", userId];
+
+  // Keep this device's alerts going to whoever is signed in now.
+  useEffect(() => {
+    void refreshPushSubscription().catch(() => undefined);
+  }, [userId]);
   const { data: items = [] } = useQuery({
     queryKey,
     queryFn: () => listWorkNotifications(userId),
@@ -227,6 +234,8 @@ function LiveNotificationBell({ userId }: { userId: string }) {
             ))}
           </div>
         )}
+        <DropdownMenuSeparator />
+        <PushNotificationsItem />
       </DropdownMenuContent>
     </DropdownMenu>
   );
