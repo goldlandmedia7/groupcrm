@@ -59,7 +59,7 @@ Evidence column names the folder / table / function to check.
 | Guest invitations | Done | guest waiting room + admission edge functions |
 | Internal employee invitations | Done | `inviteMeetingMembers`, company membership check |
 | Meeting outcomes / minutes | Missing | no notes/action items tied to a meeting |
-| Calendar | Missing | meetings have ICS export (`meeting-ics`); no shared calendar view |
+| Calendar | Partial | `calendar/` (2026-12-23): month and agenda views of tasks, lead follow-ups, expected closings and meetings; no drag-to-reschedule, week view or leave yet |
 
 ## D. Workflow automation
 
