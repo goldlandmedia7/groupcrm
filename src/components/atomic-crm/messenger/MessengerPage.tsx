@@ -39,6 +39,11 @@ import {
 import { generateJoinCode, generateRoomName } from "../meetings/meetingCodes";
 import { NewChannelModal } from "./NewChannelModal";
 import { NewDirectMessageDialog } from "./NewDirectMessageDialog";
+import {
+  byLatestActivity,
+  dmPartnerKey,
+  memberInitials,
+} from "./directMessages";
 import { ConversationMembersDialog } from "./ConversationMembersDialog";
 import { useChatNotifications } from "./useChatNotifications";
 import { useConversationParticipants } from "./useConversationParticipants";
@@ -412,6 +417,30 @@ export const MessengerPage = () => {
     );
     return other?.displayName || conversation.name || "Direct message";
   };
+  const dmPartner = (conversation?: Conversation) =>
+    conversation?.type === "dm"
+      ? dmParticipants.find(
+          (p) =>
+            p.conversation_id === conversation.id && p.user_id !== authUserId,
+        )
+      : undefined;
+  // Open DMs by company and person, to reopen one without a server round trip.
+  const dmByPartner = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of dmParticipants) {
+      if (p.user_id === authUserId) continue;
+      const conversation = localConversations.find(
+        (c) => c.id === p.conversation_id && c.type === "dm",
+      );
+      if (conversation) {
+        map.set(
+          dmPartnerKey(conversation.tenant_id, p.user_id),
+          conversation.id,
+        );
+      }
+    }
+    return map;
+  }, [dmParticipants, localConversations, authUserId]);
 
   // Filter conversations based on entity and search
   const filteredConversations = conversationsWithUnread.filter((c) => {
@@ -439,7 +468,9 @@ export const MessengerPage = () => {
   const projectChatsList = filteredConversations.filter(
     (c) => c.type === "project",
   );
-  const dmChatsList = filteredConversations.filter((c) => c.type === "dm");
+  const dmChatsList = filteredConversations
+    .filter((c) => c.type === "dm")
+    .sort(byLatestActivity);
   const leadChatsList = filteredConversations.filter((c) => c.type === "lead");
   const activeRecordLink = discussionRecordLink(activeConversation);
 
@@ -654,11 +685,17 @@ export const MessengerPage = () => {
   const handleCreateChannel = (input: CreateConversationInput) =>
     startConversation(input, "Channel created");
 
-  const handleStartDirectMessage = (tenantId: number, userId: string) =>
-    startConversation(
+  const handleStartDirectMessage = async (tenantId: number, userId: string) => {
+    const existing = dmByPartner.get(dmPartnerKey(tenantId, userId));
+    if (existing != null) {
+      selectConversation(existing);
+      return;
+    }
+    await startConversation(
       { tenantId, type: "dm", participantIds: [userId] },
       "Conversation opened",
     );
+  };
 
   const toggleReaction = async (messageId: number, emoji: string) => {
     if (!isSupabaseBackendAvailable()) return;
@@ -932,8 +969,11 @@ export const MessengerPage = () => {
                       }`}
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <div className="w-5 h-5 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-[10px] shrink-0">
-                          {conversationTitle(dm).slice(0, 1)}
+                        <div
+                          className="w-6 h-6 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-[10px] shrink-0"
+                          aria-hidden="true"
+                        >
+                          {memberInitials(conversationTitle(dm))}
                         </div>
                         <span className="truncate">
                           {conversationTitle(dm)}
@@ -1010,8 +1050,11 @@ export const MessengerPage = () => {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                    {activeConversation?.description ||
-                      "Active team discussion thread."}
+                    {activeConversation?.type === "dm"
+                      ? dmPartner(activeConversation)?.email ||
+                        "Private conversation"
+                      : activeConversation?.description ||
+                        "Active team discussion thread."}
                   </p>
                 )}
               </div>
@@ -1436,6 +1479,9 @@ export const MessengerPage = () => {
         open={isNewDmOpen}
         onOpenChange={setIsNewDmOpen}
         currentUserId={authUserId}
+        hasConversationWith={(tenantId, userId) =>
+          dmByPartner.has(dmPartnerKey(tenantId, userId))
+        }
         onStart={handleStartDirectMessage}
       />
 

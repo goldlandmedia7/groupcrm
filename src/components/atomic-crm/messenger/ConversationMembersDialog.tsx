@@ -180,8 +180,10 @@ export const ConversationMembersDialog = ({
           <ul className="space-y-1 max-h-64 overflow-y-auto">
             {participants.map((p) => {
               const isMe = p.user_id === currentUserId;
+              // A direct message stays between its two people.
               const canRemove =
                 !isMe &&
+                conversation.type !== "dm" &&
                 canManage &&
                 (p.participant_role !== "owner" || isAdministrator);
               return (
