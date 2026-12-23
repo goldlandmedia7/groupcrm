@@ -30,6 +30,11 @@ import { RecordPaymentModal } from "./RecordPaymentModal";
 import type { Invoice } from "../types";
 import { CardListSkeleton, StatCardsSkeleton } from "../misc/Skeletons";
 import { ConfirmDeleteDialog } from "../misc/ConfirmDeleteDialog";
+import {
+  paymentReminderMessage,
+  whatsAppPhone,
+  whatsAppUrl,
+} from "./invoiceWhatsApp";
 
 export const InvoicesPage = () => {
   const notify = useNotify();
@@ -164,35 +169,16 @@ export const InvoicesPage = () => {
   };
 
   const handleWhatsApp = (inv: Invoice) => {
-    const cleanPhone = (inv.client_phone || "+971501234567").replace(
-      /[^0-9]/g,
-      "",
+    window.open(
+      whatsAppUrl(inv.client_phone, paymentReminderMessage(inv)),
+      "_blank",
     );
-    const message = [
-      `*PAYMENT REMINDER*`,
-      `*${inv.company_name}*`,
-      `Invoice: *${inv.invoice_number}*`,
-      `Project: ${inv.project_name || "Commercial Project"}`,
-      `---------------------------------`,
-      `Dear *${inv.client_name}*,`,
-      `This is a gentle reminder regarding the outstanding balance of *${formatAED(inv.balance_due)}* due on *${inv.due_date}*.`,
-      ``,
-      `• *Total Net Invoiced:* ${formatAED(inv.net_payable)}`,
-      `• *Payments Received:* ${formatAED(inv.amount_paid)}`,
-      `• *Balance Due:* *${formatAED(inv.balance_due)}*`,
-      ``,
-      `Please transfer to:`,
-      `Bank: ${inv.bank_name || "Emirates NBD"}`,
-      `IBAN: ${inv.bank_iban || "AE450260001002345678001"}`,
-      `---------------------------------`,
-      `Thank you for your business!`,
-    ].join("\n");
-
-    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-    window.open(url, "_blank");
-    notify(`Opened WhatsApp payment reminder for ${inv.client_name}`, {
-      type: "info",
-    });
+    notify(
+      whatsAppPhone(inv.client_phone)
+        ? `Opened WhatsApp payment reminder for ${inv.client_name}`
+        : `No phone saved for ${inv.client_name}: choose the chat in WhatsApp`,
+      { type: "info" },
+    );
   };
 
   return (

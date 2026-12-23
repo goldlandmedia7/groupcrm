@@ -8,6 +8,7 @@ import { RecordHistoryToggle } from "../history/RecordHistory";
 import { printDocument } from "../documents/printing";
 import { letterheadFor } from "../documents/letterheads";
 import { InvoiceDocument } from "./InvoiceDocument";
+import { invoiceNotificationMessage, whatsAppUrl } from "./invoiceWhatsApp";
 
 interface InvoiceViewModalProps {
   invoice: Invoice | null;
@@ -26,58 +27,14 @@ export const InvoiceViewModal = ({
 
   if (!isOpen || !invoice) return null;
 
-  const formatAED = (value: number) => {
-    return new Intl.NumberFormat("en-AE", {
-      style: "currency",
-      currency: "AED",
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
-
   const handlePrint = () => printDocument(invoice.invoice_number);
   const letterhead = letterheadFor(invoice.operating_company);
 
   const handleWhatsApp = () => {
-    const cleanPhone = (invoice.client_phone || "+971501234567").replace(
-      /[^0-9]/g,
-      "",
+    window.open(
+      whatsAppUrl(invoice.client_phone, invoiceNotificationMessage(invoice)),
+      "_blank",
     );
-    const statusText =
-      invoice.status === "paid"
-        ? "[PAID IN FULL]"
-        : invoice.status === "partially_paid"
-          ? "[PARTIALLY PAID]"
-          : "[PAYMENT DUE]";
-
-    const message = [
-      `*TAX INVOICE NOTIFICATION*`,
-      `*${invoice.company_name}*`,
-      `TRN: ${invoice.trn_number}`,
-      `---------------------------------`,
-      `Dear *${invoice.client_name}* (${invoice.client_company}),`,
-      `Here is the commercial tax invoice details for *${invoice.project_name || "Commercial Project"}*:`,
-      ``,
-      `• *Invoice No:* ${invoice.invoice_number}`,
-      `• *Status:* ${statusText}`,
-      `• *Issue Date:* ${invoice.issue_date}`,
-      `• *Due Date:* ${invoice.due_date}`,
-      ``,
-      `• *Gross Milestone:* ${formatAED(invoice.gross_amount)}`,
-      `• *UAE Federal VAT (5%):* ${formatAED(invoice.vat_amount)}`,
-      `• *10% Contract Retention Held:* -${formatAED(invoice.retention_amount)}`,
-      `• *Net Payable:* ${formatAED(invoice.net_payable)}`,
-      `• *Total Received:* ${formatAED(invoice.amount_paid)}`,
-      `• *Outstanding Balance Due:* *${formatAED(invoice.balance_due)}*`,
-      ``,
-      `*Bank Transfer Details:*`,
-      `• Bank: ${invoice.bank_name || "Emirates NBD"}`,
-      `• IBAN: ${invoice.bank_iban || "AE450260001002345678001"}`,
-      `---------------------------------`,
-      `Please reply with payment transfer confirmation. Thank you!`,
-    ].join("\n");
-
-    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-    window.open(url, "_blank");
   };
 
   return (
