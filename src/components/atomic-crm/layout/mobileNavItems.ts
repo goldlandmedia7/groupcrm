@@ -5,6 +5,7 @@ import {
   CalendarDays,
   FileSpreadsheet,
   FolderKanban,
+  HardDrive,
   LayoutDashboard,
   ListTodo,
   Megaphone,
@@ -43,6 +44,7 @@ export const MOBILE_NAV_ITEMS: readonly MobileNavItem[] = [
   { label: "Contacts", to: "/contacts", icon: Users },
   { label: "Performance", to: "/performance", icon: Activity },
   { label: "Portals", to: "/portals", icon: ShieldCheck },
+  { label: "Company Drive", to: "/files", icon: HardDrive },
 ];
 
 // Titles for account pages that are not modules but still need a header title.
