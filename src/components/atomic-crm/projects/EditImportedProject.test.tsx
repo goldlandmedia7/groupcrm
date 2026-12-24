@@ -103,6 +103,63 @@ describe("Editing an imported project", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("corrects a reference number that was typed wrongly", async () => {
+    const update = fakeUpdate();
+    const screen = await renderModal(
+      update as unknown as DataProvider["update"],
+    );
+
+    const reference = screen.getByLabelText("Reference number");
+    await expect.element(reference).toHaveValue("GLP-12-JAN-2026");
+    await reference.fill(" GLP-06-JAN-2026 ");
+    await screen.getByRole("button", { name: "Save changes" }).click();
+
+    await expect.element(screen.getByText("Project updated")).toBeVisible();
+    expect(update).toHaveBeenCalledWith(
+      "projects",
+      expect.objectContaining({
+        id: 12,
+        data: { reference_no: "GLP-06-JAN-2026" },
+      }),
+    );
+  });
+
+  it("keeps the reference number when the field is cleared", async () => {
+    const update = fakeUpdate();
+    const screen = await renderModal(
+      update as unknown as DataProvider["update"],
+    );
+
+    await screen.getByLabelText("Reference number").fill("");
+    await screen.getByLabelText(/site location/i).fill("Jumeirah 3");
+    await screen.getByRole("button", { name: "Save changes" }).click();
+
+    await expect.element(screen.getByText("Project updated")).toBeVisible();
+    expect(update).toHaveBeenCalledWith(
+      "projects",
+      expect.objectContaining({ data: { site_location: "Jumeirah 3" } }),
+    );
+  });
+
+  it("refuses a reference number with markup and saves nothing", async () => {
+    const update = fakeUpdate();
+    const screen = await renderModal(
+      update as unknown as DataProvider["update"],
+    );
+
+    await screen.getByLabelText("Reference number").fill("<script>");
+    await screen.getByRole("button", { name: "Save changes" }).click();
+
+    await expect
+      .element(
+        screen.getByText(
+          "Use letters, numbers, spaces, dashes, dots or slashes",
+        ),
+      )
+      .toBeVisible();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("clears the start date instead of keeping the old one", async () => {
     const update = fakeUpdate();
     const screen = await renderModal(

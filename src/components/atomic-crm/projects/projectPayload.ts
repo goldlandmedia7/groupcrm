@@ -3,6 +3,7 @@ import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 
 export function createProjectPayload({
   name,
+  referenceNo = "",
   tenantId,
   stageId,
   contractValue,
@@ -13,6 +14,8 @@ export function createProjectPayload({
   now = new Date(),
 }: {
   name: string;
+  /** Typed reference, e.g. GLP-04-JAN-2026; empty: numbered automatically. */
+  referenceNo?: string;
   tenantId: number;
   stageId: string;
   contractValue: number;
@@ -21,16 +24,17 @@ export function createProjectPayload({
   scopeSummary: string;
   engineerId?: number;
   now?: Date;
-}): Omit<Project, "id" | "reference_no"> {
+}): Omit<Project, "id" | "reference_no"> & { reference_no?: string } {
   const stage = findProjectStage(stageId);
   if (!stage) throw new Error("Select a valid project stage");
 
-  // reference_no (GL-PRJ-2026-001) is assigned by the database so numbers
-  // are sequential and unique per company and year.
+  // Without a typed reference, the database assigns GL-PRJ-2026-001 so
+  // numbers are sequential and unique per company and year.
   const today = now.toISOString().slice(0, 10);
 
   return {
     name: name.trim(),
+    ...(referenceNo.trim() ? { reference_no: referenceNo.trim() } : {}),
     tenant_id: tenantId,
     ...(engineerId === undefined ? {} : { engineer_id: engineerId }),
     status: stage.id === "completed" ? "completed" : "in_progress",
@@ -60,6 +64,7 @@ export type ProjectEditPatch = Partial<
   Pick<
     Project,
     | "name"
+    | "reference_no"
     | "contract_value"
     | "start_date"
     | "target_completion_date"
@@ -77,6 +82,8 @@ export function projectEditPatch(
   project: Project,
   values: {
     name: string;
+    /** Blank keeps the current reference. */
+    referenceNo?: string;
     contractValue: number;
     startDate: string;
     targetDate: string;
@@ -86,8 +93,10 @@ export function projectEditPatch(
     scopeSummary: string;
   },
 ): ProjectEditPatch {
+  const referenceNo = values.referenceNo?.trim() ?? "";
   const next: ProjectEditPatch = {
     name: values.name.trim(),
+    ...(referenceNo ? { reference_no: referenceNo } : {}),
     contract_value: values.contractValue,
     start_date: values.startDate || null,
     target_completion_date: values.targetDate || null,

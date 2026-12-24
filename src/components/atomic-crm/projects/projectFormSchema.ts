@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_AMOUNT } from "../misc/validation/fields";
+import { MAX_AMOUNT, optionalDocumentNumber } from "../misc/validation/fields";
 import { PROJECT_STAGES } from "./projectStages";
 
 /**
@@ -29,8 +29,12 @@ const dateOnly = z.string().refine((value) => {
   );
 }, "Enter a valid completion date");
 
+/** Typed in, e.g. GLP-04-JAN-2026; empty means numbered automatically. */
+const referenceNoField = optionalDocumentNumber("reference number");
+
 export const projectFormSchema = z.object({
   name: z.string().trim().min(1, "Project name is required").max(160),
+  referenceNo: referenceNoField.default(""),
   tenantId: z.coerce.number().int().min(1).max(3),
   stageId: z
     .string()
@@ -71,12 +75,14 @@ const optionalDate = z
   );
 
 /**
- * Editing a project. Company and reference number are fixed once created
- * (the database refuses changes); the stage has its own stepper.
+ * Editing a project. The company is fixed once created (the database refuses
+ * changes); the reference number can be corrected, and blank keeps it; the
+ * stage has its own stepper.
  */
 export const projectEditSchema = z
   .object({
     name: projectFormSchema.shape.name,
+    referenceNo: referenceNoField.default(""),
     contractValue: projectFormSchema.shape.contractValue,
     startDate: optionalDate,
     // Imported projects often have no handover date yet.

@@ -88,8 +88,8 @@ begin
     pg_temp.pid('Free'))));
   perform pg_temp.rec('a project cannot move to another company', 'blocked', split_part(pg_temp.try(format(
     'update public.projects set tenant_id = 2 where id = %s', pg_temp.pid('Free'))), ':', 1));
-  perform pg_temp.rec('the reference number cannot change', 'blocked', split_part(pg_temp.try(format(
-    'update public.projects set reference_no = ''HACK-1'' where id = %s', pg_temp.pid('Free'))), ':', 1));
+  perform pg_temp.rec('a reference number with markup is refused', 'blocked', split_part(pg_temp.try(format(
+    'update public.projects set reference_no = ''<b>HACK</b>'' where id = %s', pg_temp.pid('Free'))), ':', 1));
   perform pg_temp.rec('a negative contract value is refused', 'blocked', split_part(pg_temp.try(format(
     'update public.projects set contract_value = -1 where id = %s', pg_temp.pid('Free'))), ':', 1));
   perform pg_temp.rec('handover before start is refused', 'blocked', split_part(pg_temp.try(format(

@@ -119,3 +119,20 @@ export const optionalUrl = z
       return false;
     }
   }, "Enter a full link starting with https://");
+
+/**
+ * A document number typed in by hand, such as a quotation number
+ * (GLE-412-NOV-2026) or a project reference (GLP-04-JAN-2026). Empty means
+ * the system numbers it. Matches the database rule.
+ */
+export const DOCUMENT_NUMBER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,39}$/;
+
+export const optionalDocumentNumber = (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(40, `The ${label} can be at most 40 characters`)
+    .refine(
+      (value) => value === "" || DOCUMENT_NUMBER_PATTERN.test(value),
+      "Use letters, numbers, spaces, dashes, dots or slashes",
+    );

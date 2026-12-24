@@ -44,6 +44,44 @@ describe("AddProjectModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a reference number typed in by hand", async () => {
+    const screen = await render(
+      <StoryWrapper data={{ projects: [existingProject] }}>
+        <AddProjectModal isOpen onClose={vi.fn()} />
+      </StoryWrapper>,
+    );
+
+    await fillRequiredFields(screen);
+    await screen.getByLabelText("Reference Number").fill(" GLP-04-JAN-2026 ");
+    await screen.getByRole("button", { name: "Create Project" }).click();
+
+    await expect
+      .element(screen.getByText("Project GLP-04-JAN-2026 created"))
+      .toBeVisible();
+  });
+
+  it("refuses a reference number with characters it cannot have", async () => {
+    const onClose = vi.fn();
+    const screen = await render(
+      <StoryWrapper>
+        <AddProjectModal isOpen onClose={onClose} />
+      </StoryWrapper>,
+    );
+
+    await fillRequiredFields(screen);
+    await screen.getByLabelText("Reference Number").fill("<b>GLP</b>");
+    await screen.getByRole("button", { name: "Create Project" }).click();
+
+    await expect
+      .element(
+        screen.getByText(
+          "Use letters, numbers, spaces, dashes, dots or slashes",
+        ),
+      )
+      .toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("tells the user when the project could not be saved and keeps the form open", async () => {
     const onClose = vi.fn();
     const screen = await render(
