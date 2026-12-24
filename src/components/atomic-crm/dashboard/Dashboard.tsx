@@ -10,6 +10,7 @@ import { Welcome } from "./Welcome";
 import { UrgentFollowupsWidget } from "./UrgentFollowupsWidget";
 import { MyDayBannerWidget } from "./MyDayBannerWidget";
 import { DashboardSkeleton } from "../misc/Skeletons";
+import { DashboardHero } from "./DashboardHero";
 
 export const Dashboard = () => {
   const {
@@ -50,15 +51,26 @@ export const Dashboard = () => {
   }
 
   if (!totalContact) {
-    return <DashboardStepper step={1} />;
+    return (
+      <div className="space-y-4 mt-1">
+        <DashboardHero />
+        <DashboardStepper step={1} />
+      </div>
+    );
   }
 
   if (!totalContactNotes) {
-    return <DashboardStepper step={2} contactId={dataContact?.[0]?.id} />;
+    return (
+      <div className="space-y-4 mt-1">
+        <DashboardHero />
+        <DashboardStepper step={2} contactId={dataContact?.[0]?.id} />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-4 mt-1">
+      <DashboardHero />
       <MyDayBannerWidget />
       <UrgentFollowupsWidget />
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
