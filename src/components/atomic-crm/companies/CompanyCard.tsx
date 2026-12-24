@@ -31,13 +31,15 @@ export const CompanyCard = (props: { record?: Company }) => {
         id: record.id,
         type: "show",
       })}
-      className="no-underline"
+      className="group block no-underline focus-visible:outline-none"
     >
-      <Card className="h-[200px] flex flex-col justify-between p-4 hover:bg-muted">
+      <Card className="h-[200px] flex flex-col justify-between p-4 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md group-focus-visible:ring-2 group-focus-visible:ring-ring">
         <div className="flex flex-col items-center gap-1">
           <CompanyAvatar />
           <div className="text-center mt-1">
-            <h6 className="text-sm font-medium">{record.name}</h6>
+            <h6 className="text-sm font-semibold transition-colors group-hover:text-primary">
+              {record.name}
+            </h6>
             <p className="text-xs text-muted-foreground">{sectorLabel}</p>
           </div>
         </div>

@@ -75,6 +75,7 @@ export const MyDayBannerWidget = () => {
         <Button
           size="sm"
           className="h-10 gap-1.5 text-xs font-semibold sm:h-8"
+          nativeButton={false}
           render={<Link to="/my-day" />}
         >
           <Briefcase className="size-3.5" />

@@ -324,3 +324,22 @@ tbody tr {
     background-position: 0 0;
   }
 }
+
+/* Cards and tiles rise in one after another (set --i to the position). */
+@media (prefers-reduced-motion: no-preference) {
+  .ui-rise {
+    animation: ui-rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(min(var(--i, 0), 20) * 35ms);
+  }
+}
+
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
