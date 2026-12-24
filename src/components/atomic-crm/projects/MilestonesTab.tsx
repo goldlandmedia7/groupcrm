@@ -20,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Project } from "../types";
+import { formatProjectDate } from "./projectStatus";
 
 interface MilestonesTabProps {
   project: Project;
@@ -178,16 +179,19 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                         {milestone.completed_at && (
                           <span className="inline-flex items-center gap-1 text-[11px] text-emerald-500 font-medium">
                             <CheckCircle2 className="w-3 h-3" />
-                            Completed on {milestone.completed_at}
+                            Completed on{" "}
+                            {formatProjectDate(milestone.completed_at)}
                           </span>
                         )}
                       </div>
                     </div>
 
                     <div className="shrink-0 text-right space-y-1">
-                      <span className="text-[11px] font-mono text-muted-foreground block">
+                      <span className="text-[11px] tabular-nums text-muted-foreground block">
                         Due:{" "}
-                        {milestone.due_date || project.target_completion_date}
+                        {formatProjectDate(
+                          milestone.due_date || project.target_completion_date,
+                        ) || "Not set"}
                       </span>
                       <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
                         Click to {isCompleted ? "reopen" : "complete"}
@@ -224,8 +228,8 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" /> Next Inspection Date
                   </span>
-                  <strong className="text-foreground font-mono">
-                    {inspectionDate}
+                  <strong className="text-foreground tabular-nums">
+                    {formatProjectDate(inspectionDate)}
                   </strong>
                 </div>
                 <div className="text-muted-foreground">

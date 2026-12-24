@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddDocumentModal } from "./AddDocumentModal";
 import type { Project, ProjectDocumentNOC } from "../types";
+import { formatProjectDate } from "./projectStatus";
 
 interface DocumentsNOCTabProps {
   project: Project;
@@ -296,7 +297,10 @@ export const DocumentsNOCTab = ({
                       {doc.title}
                     </span>
                     {getStatusBadge(doc.status)}
-                    <Badge variant="outline" className="text-[10px] font-mono">
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] tracking-wide"
+                    >
                       {doc.category.toUpperCase()}
                     </Badge>
                   </div>
@@ -306,7 +310,7 @@ export const DocumentsNOCTab = ({
                       {doc.authority}
                     </strong>
                     <span>·</span>
-                    <span className="font-mono text-primary font-semibold">
+                    <span className="tabular-nums tracking-wide text-primary font-semibold">
                       {doc.reference_no}
                     </span>
                   </p>
@@ -321,18 +325,18 @@ export const DocumentsNOCTab = ({
                     {doc.submission_date && (
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3 h-3" /> Submitted:{" "}
-                        {doc.submission_date}
+                        {formatProjectDate(doc.submission_date)}
                       </span>
                     )}
                     {doc.approval_date && (
                       <span className="flex items-center gap-1 text-emerald-500 font-medium">
                         <ShieldCheck className="w-3 h-3" /> Approved:{" "}
-                        {doc.approval_date}
+                        {formatProjectDate(doc.approval_date)}
                       </span>
                     )}
                     {doc.expiry_date && (
                       <span className="flex items-center gap-1">
-                        Valid until: {doc.expiry_date}
+                        Valid until: {formatProjectDate(doc.expiry_date)}
                       </span>
                     )}
                   </div>

@@ -1,0 +1,160 @@
+/*
+ * Native <select> fields, themed.
+ *
+ * Browsers that support customizable selects (Chrome and Edge 135+) render
+ * the menu with the CRM's colours, a rotating chevron, a check mark on the
+ * chosen option and a short open animation. Other browsers keep their native
+ * menu, so every field still works everywhere. List boxes (multiple / size)
+ * are left alone.
+ */
+@supports (appearance: base-select) {
+  select:not([multiple], [size]),
+  select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([multiple], [size]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--foreground);
+    cursor: pointer;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      background-color 150ms ease;
+  }
+
+  select:not([multiple], [size]):hover:not(:disabled) {
+    border-color: color-mix(in oklab, var(--ring) 55%, var(--border));
+  }
+
+  select:not([multiple], [size]):focus-visible,
+  select:not([multiple], [size]):open {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
+  }
+
+  select:not([multiple], [size]):disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  select:not([multiple], [size])::picker-icon {
+    content: "";
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    background-color: var(--muted-foreground);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  select:not([multiple], [size]):open::picker-icon {
+    rotate: 180deg;
+    background-color: var(--foreground);
+  }
+
+  select:not([multiple], [size])::picker(select) {
+    margin-block: 0.25rem;
+    padding: 0.25rem;
+    min-width: anchor-size(width);
+    max-height: min(20rem, 60vh);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow:
+      0 12px 32px -12px rgb(0 0 0 / 0.35),
+      0 2px 6px -2px rgb(0 0 0 / 0.15);
+  }
+
+  select:not([multiple], [size]) option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: calc(var(--radius) - 2px);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  select:not([multiple], [size]) option:hover,
+  select:not([multiple], [size]) option:focus-visible {
+    outline: none;
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  select:not([multiple], [size]) option:checked {
+    font-weight: 600;
+  }
+
+  select:not([multiple], [size]) option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--primary);
+  }
+
+  select:not([multiple], [size]) option:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  select:not([multiple], [size]) optgroup {
+    padding-block: 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    select:not([multiple], [size])::picker-icon {
+      transition: rotate 200ms ease;
+    }
+
+    select:not([multiple], [size])::picker(select) {
+      opacity: 0;
+      translate: 0 -0.375rem;
+      scale: 0.98;
+      transform-origin: top center;
+      transition:
+        opacity 160ms ease,
+        translate 160ms ease,
+        scale 160ms ease,
+        overlay 160ms allow-discrete,
+        display 160ms allow-discrete;
+    }
+
+    select:not([multiple], [size]):open::picker(select) {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+
+    @starting-style {
+      select:not([multiple], [size]):open::picker(select) {
+        opacity: 0;
+        translate: 0 -0.375rem;
+        scale: 0.98;
+      }
+    }
+
+    select:not([multiple], [size]) option {
+      transition:
+        background-color 120ms ease,
+        color 120ms ease;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  select::picker-icon {
+    background-color: CanvasText;
+  }
+}

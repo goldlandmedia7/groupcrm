@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddDailyLogModal } from "./AddDailyLogModal";
 import type { Project, ProjectDailyLogEntry } from "../types";
+import { formatProjectDate } from "./projectStatus";
 
 interface DailyLogsTabProps {
   project: Project;
@@ -205,7 +206,9 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
                       </CardTitle>
                       <CardDescription className="text-xs">
                         {log.author_role} ·{" "}
-                        <span className="font-mono">{log.date}</span>
+                        <span className="tabular-nums">
+                          {formatProjectDate(log.date)}
+                        </span>
                       </CardDescription>
                     </div>
                   </div>

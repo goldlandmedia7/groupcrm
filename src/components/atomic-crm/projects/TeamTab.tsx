@@ -169,7 +169,7 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
                   </div>
 
                   {member.phone && (
-                    <div className="flex items-center gap-1.5 text-muted-foreground font-mono">
+                    <div className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
                       <Phone className="w-3.5 h-3.5 shrink-0" />
                       <span>{member.phone}</span>
                     </div>
