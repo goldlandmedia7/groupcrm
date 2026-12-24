@@ -21,6 +21,7 @@ const AUTHENTICATED_EDGE_FUNCTIONS = [
   "user-access",
   "merge_contacts",
   "update_password",
+  "file-download",
 ];
 
 describe("Edge Function Authentication & Authorization Security Contracts", () => {
