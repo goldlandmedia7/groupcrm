@@ -125,6 +125,30 @@ describe("ProjectList", () => {
     );
   });
 
+  it("shows where projects sit in the stage pipeline and lists a stage when clicked", async () => {
+    const approved = {
+      ...importedProject,
+      id: 5,
+      name: "Approved villa",
+      current_stage: "Approved",
+      created_at: "2026-11-01T00:00:00Z",
+    } as unknown as Project;
+    const screen = await renderList([importedProject, approved]);
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Stage pipeline" }))
+      .toBeVisible();
+    const column = screen.getByRole("button", {
+      name: "6. Approved: 1 project",
+    });
+    await column.click();
+
+    await expect.element(column).toHaveAttribute("aria-pressed", "true");
+    await vi.waitFor(() =>
+      expect(rowNames(screen)).toEqual(["Approved villa"]),
+    );
+  });
+
   it("names the company on each row when several companies are in view", async () => {
     const abbadi = {
       ...importedProject,

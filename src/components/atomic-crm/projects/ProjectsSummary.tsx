@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import type { Project } from "../types";
+import { CountUp } from "../misc/CountUp";
 import { isProjectOverdue } from "./projectStatus";
 
 const Figure = ({
@@ -7,7 +9,7 @@ const Figure = ({
   detail,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   detail: string;
 }) => (
   <div className="bg-card px-4 py-3">
@@ -45,22 +47,22 @@ export const ProjectsSummary = ({ projects }: { projects: Project[] }) => {
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-cols-4">
       <Figure
         label="Open"
-        value={String(open.length)}
+        value={<CountUp value={open.length} />}
         detail="Not completed or cancelled"
       />
       <Figure
         label="Needs attention"
-        value={String(needsAttention.length)}
+        value={<CountUp value={needsAttention.length} />}
         detail="Delayed, on hold or overdue"
       />
       <Figure
         label="Completed"
-        value={String(completed.length)}
+        value={<CountUp value={completed.length} />}
         detail={`of ${count(live.length)}`}
       />
       <Figure
         label="Contract value"
-        value={formatAED(contractValue)}
+        value={<CountUp value={contractValue} format={formatAED} />}
         detail={
           priced === live.length
             ? `Across ${count(live.length)}`

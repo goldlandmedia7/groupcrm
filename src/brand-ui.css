@@ -189,3 +189,138 @@ tbody tr {
     background-position: -50% 0;
   }
 }
+
+/* Status, figures and headings ------------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Work in progress: the icon turns slowly, like the sign-in loader. */
+  [data-status-motion="running"] .status-badge-icon,
+  .status-badge-icon[data-status-motion="running"] {
+    animation: brand-status-run 2.8s linear infinite;
+  }
+  /* Finished: the tick pops in once. */
+  [data-status-motion="arrive"] .status-badge-icon,
+  .status-badge-icon[data-status-motion="arrive"] {
+    animation: brand-status-arrive 520ms cubic-bezier(0.2, 0.9, 0.3, 1.4)
+      backwards;
+  }
+  /* Needs action: a soft pulse. */
+  [data-status-motion="alert"] .status-badge-icon,
+  .status-badge-icon[data-status-motion="alert"] {
+    animation: brand-status-alert 2s ease-in-out infinite;
+  }
+  /* Waiting on someone else: a gentle nudge now and then. */
+  [data-status-motion="waiting"] .status-badge-icon,
+  .status-badge-icon[data-status-motion="waiting"] {
+    animation: brand-status-wait 3.2s ease-in-out infinite;
+  }
+
+  /* Bars and columns grow in from the axis. */
+  .insight-bar {
+    transform-origin: left center;
+    animation: brand-grow-x 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  [dir="rtl"] .insight-bar {
+    transform-origin: right center;
+  }
+  .insight-column {
+    transform-origin: bottom center;
+    animation: brand-grow-y 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+
+  /*
+   * Page titles: a gold light passes over the words once when the page opens,
+   * as on the sign-in page. Titles with an icon are left alone (the icon
+   * would take the clipped colour), and so are centred ones (the title box
+   * is shrunk to its text so the light crosses the words).
+   */
+  #main-content h1:not(:has(svg), .text-center, .text-center *) {
+    width: fit-content;
+    animation: brand-title-sheen 1.6s cubic-bezier(0.3, 0.6, 0.2, 1) 150ms
+      backwards;
+  }
+}
+
+@media (forced-colors: active) {
+  #main-content h1 {
+    animation: none;
+  }
+}
+
+@keyframes brand-status-run {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes brand-status-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-25deg);
+  }
+}
+
+@keyframes brand-status-alert {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes brand-status-wait {
+  0%,
+  70%,
+  100% {
+    transform: translateX(0);
+  }
+  80% {
+    transform: translateX(2px) rotate(-8deg);
+  }
+  90% {
+    transform: translateX(-1px) rotate(4deg);
+  }
+}
+
+@keyframes brand-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes brand-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes brand-title-sheen {
+  from,
+  to {
+    color: transparent;
+    background-image: linear-gradient(
+      100deg,
+      var(--foreground) 0%,
+      var(--foreground) 42%,
+      #d4a23f 47%,
+      #f3d58c 50%,
+      #d4a23f 53%,
+      var(--foreground) 58%,
+      var(--foreground) 100%
+    );
+    /* Sized to the text width, not the full-width heading box. */
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
