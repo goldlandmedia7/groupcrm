@@ -451,3 +451,32 @@ Each entry names the decision, why, and how to reverse it.
 4. The dashboard "Top Contributor" widget, which picked a person automatically from
    a task/deal score, is removed (security rule 7). People recognise colleagues
    through appreciation posts in the company feed instead.
+## Project files and the Company Drive (feat/files-storage)
+
+Chosen defaults while the client confirms the details:
+
+1. Files live in the private Supabase Storage bucket `crm-files`; the database
+   holds only their details (`files`, `file_folders`). Lists never load file
+   bytes, so the drive's size does not slow the CRM. Working CAD files can stay on
+   the office NAS; the CRM keeps the official issued documents.
+2. Project files follow the project: whoever can see the project sees its files,
+   whoever can edit it (`projects.edit` in their record scope) uploads, renames,
+   moves and deletes them.
+3. Each company has one Company Drive. Every built-in role may see its own
+   company's drive (`drive.list` / `drive.view`); admins and managers
+   (`super_admin`, `company_admin`, `company_manager`) manage it (`drive.manage`).
+   Roles can be changed in Users & access.
+4. A project gets six standard folders the first time someone who may change its
+   files opens them: Drawings, Submissions, Authority Comments, Approvals and NOC,
+   Site Photos, Handover.
+5. Allowed types: PDF, Office, text/CSV/RTF, images (incl. HEIC/TIFF), DWG/DXF/DWF,
+   ZIP, MSG/EML and KMZ. Programs and web pages (exe, html, svg, ...) are refused.
+   A file may be up to 5 GB in the database rule; the real limit is the project's
+   upload limit (50 MB on the free plan until the Pro plan is active).
+6. Deleting moves a file to the trash, restorable by those who may change it.
+   Purging the trash after 30 days and cleaning abandoned uploads are later steps.
+7. Downloads go through the `file-download` Edge Function: it reads the file as the
+   user (row security decides), returns a 5-minute signed link and audits the
+   download. Only PDFs, images and text open in the browser; other types download.
+8. Uploads, deletions, restores, folder deletions and downloads are written to the
+   audit log. A folder can only be deleted when it is empty.

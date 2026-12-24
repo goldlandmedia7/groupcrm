@@ -181,6 +181,9 @@ verify_jwt = false
 verify_jwt = false
 [functions.user-access]
 verify_jwt = false
+# Checks the session itself (UserMiddleware), like user-access.
+[functions.file-download]
+verify_jwt = false
 # Meeting admission. Public guest endpoints validate join code / participant
 # UUID themselves; every internal endpoint keeps gateway JWT verification on.
 [functions.meeting-guest-request]
