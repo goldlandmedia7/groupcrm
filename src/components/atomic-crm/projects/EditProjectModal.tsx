@@ -28,7 +28,7 @@ interface EditProjectModalProps {
   onSaved: () => void;
 }
 
-/** Edit a project's details. Company and reference number never change. */
+/** Edit a project's details. The company never changes. */
 export function EditProjectModal({
   project,
   onClose,
@@ -43,6 +43,7 @@ export function EditProjectModal({
   });
   const form = useValidatedForm(FORM_ID, projectEditSchema, {
     name: project.name ?? "",
+    referenceNo: project.reference_no ?? "",
     // 0 is what an imported project without a budget holds: start empty.
     contractValue: project.contract_value ? String(project.contract_value) : "",
     startDate: project.start_date ?? "",
@@ -78,7 +79,7 @@ export function EditProjectModal({
     <ModalShell
       id={FORM_ID}
       title="Edit project"
-      description={`${project.reference_no ?? ""} · company and reference number cannot change`}
+      description={`${project.reference_no ?? ""} · the company cannot change`}
       onClose={onClose}
     >
       <form noValidate onSubmit={save} className="space-y-4 text-xs">
@@ -88,6 +89,22 @@ export function EditProjectModal({
             maxLength={160}
             {...bind("name")}
             className={controlClass(errors, "name")}
+          />
+        </FormField>
+
+        <FormField
+          form={form}
+          name="referenceNo"
+          label="Reference number"
+          hint="Correct it if it was typed wrongly, for example GLP-04-JAN-2026. Leave blank to keep the current number."
+        >
+          <input
+            type="text"
+            maxLength={40}
+            autoComplete="off"
+            spellCheck={false}
+            {...bind("referenceNo")}
+            className={controlClass(errors, "referenceNo", "tabular-nums")}
           />
         </FormField>
 

@@ -30,6 +30,8 @@ export const AddProjectModal = ({
   const ids = {
     title: `${fieldId}-title`,
     name: `${fieldId}-name`,
+    reference: `${fieldId}-reference`,
+    referenceHint: `${fieldId}-reference-hint`,
     company: `${fieldId}-company`,
     stage: `${fieldId}-stage`,
     value: `${fieldId}-value`,
@@ -38,6 +40,7 @@ export const AddProjectModal = ({
     scope: `${fieldId}-scope`,
   };
   const [name, setName] = useState("");
+  const [referenceNo, setReferenceNo] = useState("");
   const [tenantId, setTenantId] = useState<number>(defaultTenantId);
   const [stageId, setStageId] = useState<string>("new_project");
   const [contractValue, setContractValue] = useState<string>("");
@@ -64,6 +67,7 @@ export const AddProjectModal = ({
     e.preventDefault();
     const parsed = projectFormSchema.safeParse({
       name,
+      referenceNo,
       tenantId,
       stageId,
       contractValue,
@@ -79,6 +83,7 @@ export const AddProjectModal = ({
           const field = issue.path[0];
           if (
             field === "name" ||
+            field === "referenceNo" ||
             field === "tenantId" ||
             field === "stageId" ||
             field === "contractValue" ||
@@ -98,6 +103,7 @@ export const AddProjectModal = ({
     try {
       const payload = createProjectPayload({
         name: parsed.data.name,
+        referenceNo: parsed.data.referenceNo,
         tenantId: parsed.data.tenantId,
         stageId: parsed.data.stageId,
         contractValue: parsed.data.contractValue,
@@ -122,6 +128,7 @@ export const AddProjectModal = ({
       );
       broadcastCrmMutation("projects");
       setName("");
+      setReferenceNo("");
       setContractValue("");
       setSiteLocation("");
       setScopeSummary("");
@@ -200,6 +207,51 @@ export const AddProjectModal = ({
             {validationErrors.name && (
               <p className="mt-1 text-xs text-destructive" role="alert">
                 {validationErrors.name}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor={ids.reference}
+              className="block text-xs font-medium text-foreground mb-1"
+            >
+              Reference Number
+            </label>
+            <input
+              id={ids.reference}
+              type="text"
+              maxLength={40}
+              autoComplete="off"
+              spellCheck={false}
+              value={referenceNo}
+              onChange={(e) => {
+                setReferenceNo(e.target.value);
+                setValidationErrors((errors) => ({
+                  ...errors,
+                  referenceNo: undefined,
+                }));
+              }}
+              placeholder="Assigned automatically"
+              className="w-full h-11 sm:h-9 rounded-md border border-input bg-background px-3 text-base sm:text-sm tabular-nums focus:outline-none focus:ring-1 focus:ring-ring"
+              aria-invalid={Boolean(validationErrors.referenceNo)}
+              aria-describedby={ids.referenceHint}
+            />
+            {validationErrors.referenceNo ? (
+              <p
+                id={ids.referenceHint}
+                className="mt-1 text-xs text-destructive"
+                role="alert"
+              >
+                {validationErrors.referenceNo}
+              </p>
+            ) : (
+              <p
+                id={ids.referenceHint}
+                className="mt-1 text-xs text-muted-foreground"
+              >
+                Leave blank to number it automatically, or enter your own, for
+                example GLP-04-JAN-2026.
               </p>
             )}
           </div>
