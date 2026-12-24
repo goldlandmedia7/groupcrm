@@ -1,14 +1,10 @@
-import { useState } from "react";
 import { useUpdate, useNotify } from "ra-core";
 import {
   CheckCircle2,
   Circle,
-  Calendar,
   AlertCircle,
   Clock,
-  ShieldCheck,
   Building2,
-  FileCheck2,
 } from "lucide-react";
 import {
   Card,
@@ -18,9 +14,12 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import type { Project } from "../types";
 import { formatProjectDate } from "./projectStatus";
+import {
+  AuthorityCheckpointsCard,
+  UpcomingDatesCard,
+} from "./ProjectCheckpointCards";
 
 interface MilestonesTabProps {
   project: Project;
@@ -30,11 +29,6 @@ interface MilestonesTabProps {
 export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
   const [update] = useUpdate();
   const notify = useNotify();
-  const [inspectionDate, setInspectionDate] = useState<string>("2026-11-28");
-  const [inspectorNotes, setInspectorNotes] = useState<string>(
-    "Emaar Retail and Dubai Municipality joint site inspection scheduled for final electrical & fire ceiling closure.",
-  );
-  const [isEditingInspection, setIsEditingInspection] = useState(false);
 
   const toggleMilestone = async (milestoneId: string) => {
     const updatedMilestones = project.milestones.map((m) => {
@@ -204,131 +198,10 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
           </Card>
         </div>
 
-        {/* Sidebar Cards: Inspection Coordination & Permitting Summary */}
+        {/* Sidebar: next dates and where each authority stands */}
         <div className="space-y-6">
-          {/* Site Inspection Coordination Card */}
-          <Card className="border-border/60 shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                  Authority Inspection Schedule
-                </span>
-                <Badge
-                  variant="outline"
-                  className="text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                >
-                  Booked
-                </Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-xs">
-              <div className="p-3 rounded-lg bg-muted/40 border border-border/60 space-y-2">
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5" /> Next Inspection Date
-                  </span>
-                  <strong className="text-foreground tabular-nums">
-                    {formatProjectDate(inspectionDate)}
-                  </strong>
-                </div>
-                <div className="text-muted-foreground">
-                  <p className="font-medium text-foreground mb-1">
-                    Inspector Notes & Scope:
-                  </p>
-                  {isEditingInspection ? (
-                    <div className="space-y-2 mt-2">
-                      <input
-                        type="date"
-                        value={inspectionDate}
-                        onChange={(e) => setInspectionDate(e.target.value)}
-                        className="w-full text-xs p-1.5 rounded bg-background border border-border"
-                      />
-                      <textarea
-                        value={inspectorNotes}
-                        onChange={(e) => setInspectorNotes(e.target.value)}
-                        rows={3}
-                        className="w-full text-xs p-1.5 rounded bg-background border border-border"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 text-xs"
-                          onClick={() => setIsEditingInspection(false)}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          className="h-7 text-xs"
-                          onClick={() => {
-                            setIsEditingInspection(false);
-                            notify("Inspection schedule updated", {
-                              type: "success",
-                            });
-                          }}
-                        >
-                          Save
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="italic text-foreground/90">
-                      {inspectorNotes}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {!isEditingInspection && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full text-xs"
-                  onClick={() => setIsEditingInspection(true)}
-                >
-                  Reschedule / Update Inspection
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Permitting Status Quick Overview */}
-          <Card className="border-border/60 shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <FileCheck2 className="w-4 h-4 text-primary" />
-                Permitting Checkpoints
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-xs text-muted-foreground">
-              <div className="flex items-center justify-between py-1.5 border-b border-border/40">
-                <span>Authority Fit-out Permit:</span>
-                <span className="font-semibold text-emerald-500 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Approved
-                </span>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border/40">
-                <span>DCD Fire & Safety:</span>
-                <span className="font-semibold text-emerald-500 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Layout Approved
-                </span>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-border/40">
-                <span>DEWA Load Clearance:</span>
-                <span className="font-semibold text-blue-400 flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5" /> Sanctioned
-                </span>
-              </div>
-              <div className="flex items-center justify-between py-1.5">
-                <span>Developer Gate Passes:</span>
-                <span className="font-semibold text-emerald-500 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Active
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+          <UpcomingDatesCard project={project} />
+          <AuthorityCheckpointsCard project={project} />
 
           {/* Quick Notice Card */}
           <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-500">
