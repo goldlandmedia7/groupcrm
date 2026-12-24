@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CanAccess, useGetList, useRedirect } from "ra-core";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileUp, Layers, Plus, Search } from "lucide-react";
+import { FileUp, Layers, Plus, Search, X } from "lucide-react";
 import { useActiveTenant } from "@/hooks/useTenant";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import type { Project } from "../types";
@@ -11,6 +11,8 @@ import { AddProjectModal } from "./AddProjectModal";
 import { ProjectImportDialog } from "./import/ProjectImportDialog";
 import { ProjectTable } from "./ProjectTable";
 import { ProjectsSummary } from "./ProjectsSummary";
+import { ProjectInsights } from "./ProjectInsights";
+import { focusLabel, matchesFocus, type ProjectFocus } from "./projectFocus";
 import { PROJECT_STATUSES } from "./projectStatus";
 import { StatCardsSkeleton, TableSkeleton } from "../misc/Skeletons";
 
@@ -37,6 +39,7 @@ export const ProjectList = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [stageFilter, setStageFilter] = useState<string>("all");
+  const [focus, setFocus] = useState<ProjectFocus | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
 
@@ -97,6 +100,8 @@ export const ProjectList = () => {
         if (st.id !== stageFilter) return false;
       }
 
+      if (focus && !matchesFocus(p, focus)) return false;
+
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
         const searchable = [
@@ -118,14 +123,17 @@ export const ProjectList = () => {
     return [...matches].sort(
       (a, b) => Number(isCancelled(a)) - Number(isCancelled(b)),
     );
-  }, [tenantProjects, statusFilter, stageFilter, searchTerm]);
+  }, [tenantProjects, statusFilter, stageFilter, searchTerm, focus]);
 
   const activeStageDef =
     stageFilter !== "all"
       ? PROJECT_STAGES.find((s) => s.id === stageFilter)
       : undefined;
   const isFiltered =
-    stageFilter !== "all" || statusFilter !== "all" || searchTerm.trim() !== "";
+    stageFilter !== "all" ||
+    statusFilter !== "all" ||
+    searchTerm.trim() !== "" ||
+    focus !== null;
   const showCompany =
     isGroup && new Set(tenantProjects.map((p) => p.tenant_id)).size > 1;
 
@@ -133,6 +141,7 @@ export const ProjectList = () => {
     setStageFilter("all");
     setStatusFilter("all");
     setSearchTerm("");
+    setFocus(null);
   };
 
   return (
@@ -199,7 +208,14 @@ export const ProjectList = () => {
       {isPending ? (
         <StatCardsSkeleton />
       ) : (
-        <ProjectsSummary projects={tenantProjects} />
+        <>
+          <ProjectsSummary projects={tenantProjects} />
+          <ProjectInsights
+            projects={tenantProjects}
+            focus={focus}
+            onFocus={setFocus}
+          />
+        </>
       )}
 
       <div className="space-y-2">
@@ -255,6 +271,23 @@ export const ProjectList = () => {
           <p className="text-xs text-muted-foreground">
             {activeStageDef.description}
           </p>
+        )}
+
+        {focus && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">Showing</span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 py-0.5 ps-2.5 pe-1 font-medium">
+              {focusLabel(focus)}
+              <button
+                type="button"
+                onClick={() => setFocus(null)}
+                aria-label={`Stop showing only: ${focusLabel(focus)}`}
+                className="inline-flex size-5 items-center justify-center rounded-full hover:bg-muted cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          </div>
         )}
       </div>
 
