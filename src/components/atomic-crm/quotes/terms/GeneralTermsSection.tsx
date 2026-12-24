@@ -6,7 +6,7 @@ interface GeneralTermsSectionProps {
   terms: Pick<QuoteTermsContent, "preamble" | "clauses">;
 }
 
-/** The master "General terms & conditions", numbered, as the client reads them. */
+/** The master "General terms & conditions", bulleted as on the company paper. */
 export const GeneralTermsSection = ({ terms }: GeneralTermsSectionProps) => {
   if (terms.clauses.length === 0 && !terms.preamble) return null;
   return (
@@ -20,7 +20,7 @@ export const GeneralTermsSection = ({ terms }: GeneralTermsSectionProps) => {
       {terms.preamble && (
         <p className="whitespace-pre-line">{terms.preamble}</p>
       )}
-      <ol className="list-decimal space-y-1 pl-5">
+      <ul className="list-disc space-y-1 pl-5">
         {terms.clauses.map((clause) => (
           <li key={clause.id} className="break-inside-avoid pl-1">
             <span className="whitespace-pre-line">{clause.text}</span>
@@ -35,7 +35,7 @@ export const GeneralTermsSection = ({ terms }: GeneralTermsSectionProps) => {
             )}
           </li>
         ))}
-      </ol>
+      </ul>
     </section>
   );
 };

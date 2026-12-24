@@ -98,9 +98,9 @@ describe("QuoteDocument", () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     await expect.element(screen.getByText("Location: Dubai")).toBeVisible();
     await expect.element(screen.getByText("Load change only")).toBeVisible();
-    // Nine numbered clauses.
+    // Nine clauses.
     expect(
-      screen.container.querySelectorAll("#quote-general-terms + p + ol > li"),
+      screen.container.querySelectorAll("#quote-general-terms + p + ul > li"),
     ).toHaveLength(9);
   });
 
@@ -120,5 +120,30 @@ describe("QuoteDocument", () => {
       "General terms & conditions",
     );
     expect(textOf(screen.container)).toContain("Quotation");
+  });
+
+  it("adds the company's general terms to an older quotation, after its own terms", async () => {
+    const screen = await render(
+      <QuoteDocument
+        quote={{ ...base, notes: "Prices in AED." }}
+        letterhead={null}
+        leadNames={new Map()}
+        generalTerms={DEMO_TERMS}
+      />,
+    );
+    const text = textOf(screen.container);
+    const order = [
+      "37,275",
+      "Terms and conditions",
+      "Prices in AED.",
+      "General terms & conditions",
+      "a) The appointed fire contractor",
+      "The client should pay us all authority payments on time.",
+    ];
+    const positions = order.map((part) => text.indexOf(part));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    // The quotation's own wording is unchanged: no introduction or closing added.
+    expect(text).not.toContain("As per your requirement");
   });
 });
