@@ -45,7 +45,7 @@ export const QuoteViewModal = ({
   onDelete,
 }: QuoteViewModalProps) => {
   const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
-  const generalTerms = useGeneralTerms(
+  const { generalTerms, isLoading: termsLoading } = useGeneralTerms(
     isOpen ? quote?.tenant_id : undefined,
     quote?.terms_snapshot,
   );
@@ -104,10 +104,12 @@ export const QuoteViewModal = ({
               variant="outline"
               size="sm"
               onClick={() => printDocument(quote.quote_number)}
+              // Wait for the general terms, so the PDF never goes out without them.
+              disabled={termsLoading}
               className="h-8 gap-1.5 text-xs"
             >
               <Printer className="h-3.5 w-3.5" />
-              Print / Save PDF
+              {termsLoading ? "Preparing PDF…" : "Print / Save PDF"}
             </Button>
             {onStatusChange && nextStatus && (
               <Button

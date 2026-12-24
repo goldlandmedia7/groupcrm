@@ -31,7 +31,7 @@ export const QuotePreviewStep = ({
   onGoTo,
 }: QuotePreviewStepProps) => {
   // An edited quotation saved before master terms existed still previews them.
-  const generalTerms = useGeneralTerms(original?.tenant_id, terms);
+  const { generalTerms } = useGeneralTerms(original?.tenant_id, terms);
   const result = validateForm(quoteSchema, values);
   if (!result.success) {
     const problems = Object.entries(result.errors);
