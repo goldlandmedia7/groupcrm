@@ -75,7 +75,7 @@ export const QuotePreviewStep = ({
       <p className="text-muted-foreground">
         {original
           ? "Preview with your changes. Save, then use Print / Save PDF on the quotation."
-          : "Preview. The quotation number is assigned when you save; then use Print / Save PDF."}
+          : "Preview. A blank quotation number is assigned when you save; then use Print / Save PDF."}
       </p>
       <PrintableDocument letterhead={letterhead}>
         <QuoteDocument

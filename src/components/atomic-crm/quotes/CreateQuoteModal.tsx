@@ -275,8 +275,8 @@ const QuoteForm = ({
             </h2>
             <p className="text-xs text-muted-foreground">
               {quote
-                ? "The quotation number, company and general terms stay the same."
-                : "The quotation number is assigned when you save. General terms are added automatically."}
+                ? "You can correct the quotation number until it is invoiced. The company and general terms stay the same."
+                : "Leave the quotation number blank to number it automatically. General terms are added automatically."}
             </p>
           </div>
           <button
