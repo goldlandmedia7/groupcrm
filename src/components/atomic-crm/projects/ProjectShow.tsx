@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useParams, Link, useSearchParams } from "react-router";
 import { useCanAccess, useGetOne, useNotify, useUpdate } from "ra-core";
 import {
@@ -45,6 +45,8 @@ import { ProjectAuthorityBadges } from "./ProjectAuthorityBadges";
 import { EditProjectModal } from "./EditProjectModal";
 import { DeleteProjectDialog } from "./DeleteProjectDialog";
 import { ProjectLeadName } from "./ProjectLeadName";
+import { ProjectStatusBadge } from "./ProjectStatusBadge";
+import { formatProjectDate } from "./projectStatus";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import type { Project } from "../types";
 import { DetailSkeleton } from "../misc/Skeletons";
@@ -245,12 +247,7 @@ export const ProjectShow = () => {
           >
             {comp.code} · {comp.name}
           </span>
-          <Badge
-            variant="outline"
-            className="text-xs uppercase font-bold bg-primary/10 text-primary border-primary/25"
-          >
-            {project.status.replace("_", " ")}
-          </Badge>
+          <ProjectStatusBadge status={project.status} />
         </div>
       </div>
 
@@ -259,7 +256,7 @@ export const ProjectShow = () => {
         <CardHeader className="space-y-4 pb-4">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-xs font-mono text-primary font-bold tracking-wider">
+              <span className="text-xs font-semibold uppercase tracking-wider tabular-nums text-primary">
                 {project.reference_no}
               </span>
               <CardTitle className="text-2xl font-extrabold tracking-tight mt-0.5">
@@ -277,10 +274,10 @@ export const ProjectShow = () => {
               />
             </div>
             <div className="text-left md:text-right shrink-0 p-3 rounded-xl bg-muted/40 border border-border/60">
-              <span className="text-[11px] text-muted-foreground uppercase font-semibold block">
+              <span className={`${META_LABEL} block`}>
                 Contract Value (AED)
               </span>
-              <span className="text-2xl font-black text-foreground">
+              <span className="text-2xl font-extrabold tracking-tight tabular-nums text-foreground">
                 {formatAED(project.contract_value)}
               </span>
             </div>
@@ -347,41 +344,35 @@ export const ProjectShow = () => {
         </CardHeader>
 
         {/* Project Meta Info Strip */}
-        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 py-3 border-t border-border/60 text-xs bg-muted/10">
-          <div className="space-y-1">
-            <span className="text-muted-foreground flex items-center gap-1 font-medium">
-              <MapPin className="w-3.5 h-3.5 text-primary" /> Site Location
-            </span>
-            <p className="font-semibold text-foreground truncate">
-              {project.site_location}
-            </p>
-          </div>
-          <div className="space-y-1">
-            <span className="text-muted-foreground flex items-center gap-1 font-medium">
-              <Calendar className="w-3.5 h-3.5 text-emerald-500" /> Target
-              Handover
-            </span>
-            <p className="font-semibold text-foreground font-mono">
-              {project.target_completion_date ?? "Not set"}
-            </p>
-          </div>
-          <div className="space-y-1">
-            <span className="text-muted-foreground flex items-center gap-1 font-medium">
-              <User className="w-3.5 h-3.5 text-blue-400" /> Project Lead
-            </span>
-            <p className="font-semibold text-foreground">
-              <ProjectLeadName leadId={project.engineer_id} />
-            </p>
-          </div>
-          <div className="space-y-1">
-            <span className="text-muted-foreground flex items-center gap-1 font-medium">
-              <ShieldCheck className="w-3.5 h-3.5 text-primary" /> Authority
-              Stage
-            </span>
-            <p className="font-semibold text-foreground truncate">
-              {project.current_stage}
-            </p>
-          </div>
+        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4 py-3.5 border-t border-border/60 bg-muted/10">
+          <MetaItem
+            icon={<MapPin className="size-3.5 text-primary" />}
+            label="Site Location"
+            value={project.site_location}
+            empty="Not set"
+          />
+          <MetaItem
+            icon={<Calendar className="size-3.5 text-emerald-500" />}
+            label="Target Handover"
+            value={formatProjectDate(project.target_completion_date)}
+            empty="Not set"
+          />
+          <MetaItem
+            icon={<User className="size-3.5 text-blue-400" />}
+            label="Project Lead"
+            value={
+              project.engineer_id == null ? null : (
+                <ProjectLeadName leadId={project.engineer_id} />
+              )
+            }
+            empty="Not assigned"
+          />
+          <MetaItem
+            icon={<ShieldCheck className="size-3.5 text-primary" />}
+            label="Authority Stage"
+            value={project.current_stage}
+            empty="Not set"
+          />
         </CardContent>
       </Card>
 
@@ -566,5 +557,30 @@ export const ProjectShow = () => {
     </div>
   );
 };
+
+const META_LABEL =
+  "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground";
+
+interface MetaItemProps {
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+  empty: string;
+}
+
+/** One label and value of the project summary strip. */
+const MetaItem = ({ icon, label, value, empty }: MetaItemProps) => (
+  <div className="min-w-0 space-y-1">
+    <span className={`${META_LABEL} flex items-center gap-1.5`}>
+      {icon}
+      {label}
+    </span>
+    {value ? (
+      <p className="truncate text-sm font-semibold text-foreground">{value}</p>
+    ) : (
+      <p className="text-sm italic text-muted-foreground">{empty}</p>
+    )}
+  </div>
+);
 
 export default ProjectShow;

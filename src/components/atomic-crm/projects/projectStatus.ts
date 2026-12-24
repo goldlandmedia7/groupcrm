@@ -38,11 +38,15 @@ export const isProjectOverdue = (
   return !Number.isNaN(due.getTime()) && due < now;
 };
 
-export const formatProjectDate = (iso: string | null | undefined): string =>
-  iso
-    ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", {
+/** "2026-12-01" (or a timestamp) as "1 Dec 2026"; other text is returned as is. */
+export const formatProjectDate = (iso: string | null | undefined): string => {
+  if (!iso) return "";
+  const date = new Date(`${iso.slice(0, 10)}T00:00:00`);
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleDateString("en-GB", {
         day: "numeric",
         month: "short",
         year: "numeric",
-      })
-    : "";
+      });
+};
