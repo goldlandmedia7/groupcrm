@@ -327,7 +327,10 @@ describe("CreateQuoteModal", () => {
     await expect
       .element(screen.getByLabelText("Issuing company *"))
       .toBeDisabled();
-    // Its number can be corrected.
+    // Its number can be corrected, and the form says so.
+    await expect
+      .element(screen.getByText(/You can correct the quotation number/))
+      .toBeVisible();
     const numberField = screen.getByLabelText("Quotation number");
     await expect.element(numberField).toHaveValue("QT-2026-0041");
     await numberField.fill("GLE-400-NOV-2026");
