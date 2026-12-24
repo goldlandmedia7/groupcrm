@@ -22,6 +22,8 @@ export const PrintableDocument = ({
   const style = {
     "--doc-ink": letterhead?.ink ?? DEFAULT_INK,
     "--doc-accent": letterhead?.accent ?? DEFAULT_INK,
+    "--doc-margin-top": letterhead?.marginTop,
+    "--doc-margin-bottom": letterhead?.marginBottom,
   } as CSSProperties;
 
   return (

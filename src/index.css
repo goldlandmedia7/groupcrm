@@ -259,12 +259,12 @@ body {
   .print-document-frame > tfoot > tr > td {
     padding: 0;
   }
-  /* Keep clear of the letterhead's header band (~50mm) and footer (~25mm). */
+  /* Keep clear of the letterhead's header and footer bands (per company). */
   .print-document-top {
-    height: 53mm;
+    height: var(--doc-margin-top, 53mm);
   }
   .print-document-bottom {
-    height: 28mm;
+    height: var(--doc-margin-bottom, 28mm);
   }
   .print-document[data-letterhead="no"] .print-document-top,
   .print-document[data-letterhead="no"] .print-document-bottom {

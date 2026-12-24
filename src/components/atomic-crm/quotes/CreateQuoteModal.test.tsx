@@ -99,6 +99,8 @@ describe("CreateQuoteModal", () => {
     expect(saved).not.toHaveProperty("project_id");
     // The company's published general terms come with it (demo: version 1).
     expect(saved.terms_snapshot?.version).toBe(1);
+    // No number typed: the server numbers it.
+    expect(saved.quote_number).toBeUndefined();
     expect(saved.total_amount).toBe(1050);
     expect(saved.payment_milestones.map((m) => m.amount)).toEqual([525, 525]);
   });
@@ -121,6 +123,8 @@ describe("CreateQuoteModal", () => {
       .getByPlaceholder("e.g. Eng. Tariq Al-Falasi")
       .fill("Sam Client");
     await screen.getByLabelText("Location").fill("Dubai");
+    // The number of a quote first made in Word.
+    await screen.getByLabelText("Quotation number").fill(" GLE-412-NOV-2026 ");
 
     await step(screen, "Scope of works").click();
     await expect.element(screen.getByText(/No scope yet/)).toBeVisible();
@@ -151,6 +155,9 @@ describe("CreateQuoteModal", () => {
       .element(screen.getByText("Location: Dubai").first())
       .toBeVisible();
     await expect
+      .element(screen.getByText("GLE-412-NOV-2026").first())
+      .toBeVisible();
+    await expect
       .element(
         screen
           .getByRole("heading", { name: "General terms & conditions" })
@@ -169,8 +176,42 @@ describe("CreateQuoteModal", () => {
       "Authority fees",
     ]);
     expect(saved.project_location).toBe("Dubai");
+    expect(saved.quote_number).toBe("GLE-412-NOV-2026");
     expect(saved.vat_amount).toBe(1775);
     expect(saved.total_amount).toBe(37275);
+  });
+
+  it("refuses a quotation number with characters a number cannot have", async () => {
+    const onSave = vi.fn<(quote: NewQuotation) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    const screen = await render(
+      <StoryWrapper data={data}>
+        <CreateQuoteModal
+          isOpen
+          onClose={() => undefined}
+          leads={[lead]}
+          onSave={onSave}
+        />
+      </StoryWrapper>,
+    );
+    await screen
+      .getByPlaceholder("e.g. Eng. Tariq Al-Falasi")
+      .fill("Sam Client");
+    await screen.getByLabelText("Quotation number").fill("<b>GLE</b>");
+    await step(screen, "Pricing & payment").click();
+    await screen.getByLabelText("Item 1 rate").fill("1000");
+    await step(screen, "Preview").click();
+    await screen.getByRole("button", { name: "Create quotation" }).click();
+
+    await expect
+      .element(
+        screen
+          .getByText("Use letters, numbers, spaces, dashes, dots or slashes")
+          .first(),
+      )
+      .toBeVisible();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("refuses a schedule that does not add up and takes you to it", async () => {
@@ -286,6 +327,10 @@ describe("CreateQuoteModal", () => {
     await expect
       .element(screen.getByLabelText("Issuing company *"))
       .toBeDisabled();
+    // Its number can be corrected.
+    const numberField = screen.getByLabelText("Quotation number");
+    await expect.element(numberField).toHaveValue("QT-2026-0041");
+    await numberField.fill("GLE-400-NOV-2026");
     await step(screen, "Pricing & payment").click();
     await expect
       .element(screen.getByLabelText("Item 1 description"))
@@ -304,6 +349,7 @@ describe("CreateQuoteModal", () => {
     expect(saved.valid_until).toBe("2026-11-22");
     expect(saved.deal_id).toBe(8);
     expect(saved.total_amount).toBe(2100);
+    expect(saved.quote_number).toBe("GLE-400-NOV-2026");
     expect(saved.payment_milestones.map((m) => m.amount)).toEqual([1050, 1050]);
     // An older quotation never picks up terms it was not issued with.
     expect(saved.terms_snapshot).toBeNull();

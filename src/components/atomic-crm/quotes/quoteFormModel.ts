@@ -12,7 +12,10 @@ import {
 export type NewQuotation = Omit<
   Quotation,
   "id" | "created_at" | "updated_at" | "quote_number" | "operating_company"
->;
+> & {
+  /** A number typed in by hand; left out, the server numbers it (or keeps it). */
+  quote_number?: string;
+};
 
 export type LineDraft = QuoteFormInput["lineItems"][number];
 export type SectionItemDraft = QuoteFormInput["scopeItems"][number];
@@ -54,6 +57,7 @@ export const newMilestone = (
  * quotations. One service-charge line and a 50/50 schedule are only a start.
  */
 export const emptyQuoteValues = (tenantId: number): QuoteFormInput => ({
+  quoteNumber: "",
   tenantId,
   dealId: "",
   validDays: 30,
@@ -96,6 +100,7 @@ const toDrafts = (items: QuoteSectionItem[] | undefined, prefix: string) =>
 
 /** Form values for an existing quotation. */
 export const valuesFromQuote = (quote: Quotation): QuoteFormInput => ({
+  quoteNumber: quote.quote_number ?? "",
   tenantId: quote.tenant_id,
   dealId: quote.deal_id != null ? String(quote.deal_id) : "",
   // The form allows 1 to 365 days of validity.
@@ -180,6 +185,7 @@ export const buildQuotation = (
   }));
   const { amounts } = summarizeSchedule(milestoneInputs, totals.total);
   return {
+    ...(data.quoteNumber ? { quote_number: data.quoteNumber } : {}),
     tenant_id: original?.tenant_id ?? data.tenantId,
     company_name: original?.company_name ?? companyName,
     trn_number: data.trnNumber,

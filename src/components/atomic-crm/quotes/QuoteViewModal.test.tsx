@@ -87,8 +87,35 @@ describe("QuoteViewModal letterhead", () => {
     expect(copy?.querySelector("img.print-document-page")).not.toBeNull();
   });
 
-  it("prints other companies on plain paper without a stamp", async () => {
+  it("puts an Abbadi Tech quotation on its own letterhead, never Goldland's", async () => {
     const screen = await renderQuote("abbadi");
+
+    await expect
+      .element(
+        screen.getByRole("img", {
+          name: "Abbadi Tech Technical Services L.L.C",
+        }),
+      )
+      .toBeVisible();
+    expect(
+      screen
+        .getByRole("img", { name: "Goldland Contracting L.L.C" })
+        .elements(),
+    ).toHaveLength(0);
+    await expect
+      .element(
+        screen
+          .getByText(
+            "For and on behalf of Abbadi Tech Technical Services L.L.C",
+          )
+          .first(),
+      )
+      .toBeVisible();
+    expect(printCopy()?.dataset.letterhead).toBe("yes");
+  });
+
+  it("prints a company without a letterhead on plain paper without a stamp", async () => {
+    const screen = await renderQuote("casavera");
 
     await expect
       .element(screen.getByText("Sample Company LLC").first())
