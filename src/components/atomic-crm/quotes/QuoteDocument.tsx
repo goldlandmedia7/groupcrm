@@ -79,7 +79,7 @@ export const QuoteDocument = ({
   return (
     <div className="space-y-4 text-[11px] leading-relaxed">
       <DocumentTitle
-        title={terms || scope.length > 0 ? "Work quotation" : "Quotation"}
+        title={general || scope.length > 0 ? "Work quotation" : "Quotation"}
         companyName={quote.company_name}
         letterhead={letterhead}
         facts={[
@@ -136,7 +136,7 @@ export const QuoteDocument = ({
       )}
 
       <section className="space-y-1.5">
-        {(terms || scope.length > 0) && (
+        {(general || scope.length > 0) && (
           <SectionHeading>Payment &amp; terms</SectionHeading>
         )}
         <QuotePricing

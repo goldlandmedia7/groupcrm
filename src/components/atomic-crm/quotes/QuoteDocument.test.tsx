@@ -133,6 +133,8 @@ describe("QuoteDocument", () => {
     );
     const text = textOf(screen.container);
     const order = [
+      "Work quotation",
+      "Payment & terms",
       "37,275",
       "Terms and conditions",
       "Prices in AED.",

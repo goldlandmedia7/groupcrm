@@ -8,8 +8,11 @@ import { DEMO_TERMS } from "./terms/defaultTerms";
 
 // The company's published master terms (no backend in tests).
 vi.mock("./terms/quotationTermsApi", () => ({
+  // Company 3's terms never arrive, to show printing waits for them.
   fetchPublishedTerms: (tenantId: number) =>
-    Promise.resolve(tenantId === 1 ? DEMO_TERMS : null),
+    tenantId === 3
+      ? new Promise(() => undefined)
+      : Promise.resolve(tenantId === 1 ? DEMO_TERMS : null),
 }));
 
 const quoteFor = (company: Quotation["operating_company"]) =>
@@ -110,6 +113,21 @@ describe("QuoteViewModal letterhead", () => {
       text.indexOf("1,050"),
     );
     expect(text).toContain("The client should pay us all authority payments");
+  });
+
+  it("waits for the general terms before the PDF can be printed", async () => {
+    const screen = await render(
+      <StoryWrapper>
+        <QuoteViewModal
+          isOpen
+          onClose={() => undefined}
+          quote={{ ...quoteFor("casavera"), tenant_id: 3 }}
+        />
+      </StoryWrapper>,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "Preparing PDF…" }))
+      .toBeDisabled();
   });
 
   it("names the saved PDF after the quotation number", async () => {
