@@ -8,7 +8,7 @@ export const MobileTasksList = () => {
   return (
     <>
       <MobileHeader>
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-xl font-bold tracking-tight md:text-2xl">
           {translate("resources.tasks.name", { smart_count: 2 })}
         </h1>
       </MobileHeader>

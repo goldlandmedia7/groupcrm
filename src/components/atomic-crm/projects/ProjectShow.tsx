@@ -256,7 +256,7 @@ export const ProjectShow = () => {
         <CardHeader className="space-y-4 pb-4">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-xs font-semibold uppercase tracking-wider tabular-nums text-primary">
+              <span className="text-xs font-semibold uppercase tracking-wide tabular-nums text-primary">
                 {project.reference_no}
               </span>
               <CardTitle className="text-2xl font-extrabold tracking-tight mt-0.5">

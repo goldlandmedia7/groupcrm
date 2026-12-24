@@ -164,7 +164,9 @@ function WorkWorkspace() {
               month: "long",
             })}
           </p>
-          <h1 className="text-xl md:text-2xl font-semibold">My Day</h1>
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">
+            My Day
+          </h1>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button

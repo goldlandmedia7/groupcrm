@@ -90,7 +90,7 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
                 <HardHat className="w-4 h-4 text-primary" /> Active Manpower on
                 Site
               </span>
-              <p className="text-2xl font-black">
+              <p className="text-2xl font-bold tracking-tight tabular-nums">
                 {totalManpowerToday} Workers
               </p>
             </div>
@@ -110,7 +110,9 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
                 <Calendar className="w-4 h-4 text-emerald-500" /> Site Entries
                 Recorded
               </span>
-              <p className="text-2xl font-black">{totalEntries} Logs</p>
+              <p className="text-2xl font-bold tracking-tight tabular-nums">
+                {totalEntries} Logs
+              </p>
             </div>
             <Badge
               variant="outline"
@@ -128,7 +130,9 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
                 <AlertTriangle className="w-4 h-4 text-amber-500" /> Active Site
                 Blockers
               </span>
-              <p className="text-2xl font-black">{activeBlockers.length}</p>
+              <p className="text-2xl font-bold tracking-tight tabular-nums">
+                {activeBlockers.length}
+              </p>
             </div>
             <Badge
               variant="outline"

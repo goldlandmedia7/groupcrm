@@ -16,7 +16,7 @@ const Wrapper = ({ children }: { children: React.ReactNode }) => {
     <>
       <MobileHeader>
         <div className="flex min-w-0 items-center gap-2 text-secondary-foreground no-underline py-3">
-          <h1 className="min-w-0 truncate text-xl font-semibold">
+          <h1 className="min-w-0 truncate text-xl font-bold tracking-tight md:text-2xl">
             <span className="sr-only">{title}</span>
             <AppLogo size="sm" decorative imageClassName="h-6 shrink-0" />
           </h1>

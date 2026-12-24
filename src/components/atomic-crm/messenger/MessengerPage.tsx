@@ -760,7 +760,7 @@ export const MessengerPage = () => {
       {/* Top Banner Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/80">
         <div>
-          <h1 className="text-xl font-black text-foreground flex items-center gap-2">
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight md:text-2xl text-foreground">
             <Users className="w-5 h-5 text-primary" />
             Group Team Messenger & Project Rooms
           </h1>
@@ -1189,7 +1189,7 @@ export const MessengerPage = () => {
                               {msg.sender_role}
                             </span>
                           )}
-                          <span className="text-[10px] text-muted-foreground/70 font-mono ml-auto">
+                          <span className="text-[10px] text-muted-foreground/70 tabular-nums ml-auto">
                             {new Date(msg.created_at).toLocaleTimeString(
                               "en-AE",
                               {
@@ -1207,7 +1207,7 @@ export const MessengerPage = () => {
                           {/* Clickable project tag link */}
                           {msg.project_ref && msg.project_id && (
                             <div className="mt-2.5 pt-2 border-t border-border/40 flex items-center justify-between">
-                              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-primary">
+                              <span className="inline-flex items-center gap-1 tracking-wide tabular-nums text-[11px] font-bold text-primary">
                                 <FolderKanban className="w-3 h-3" />
                                 {msg.project_ref}
                               </span>
@@ -1259,7 +1259,7 @@ export const MessengerPage = () => {
                                       {att.file_name}
                                     </p>
                                     {att.file_size && (
-                                      <span className="text-[10px] text-muted-foreground font-mono">
+                                      <span className="text-[10px] text-muted-foreground tabular-nums">
                                         {att.file_size}
                                       </span>
                                     )}

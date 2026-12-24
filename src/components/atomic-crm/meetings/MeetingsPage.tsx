@@ -280,7 +280,7 @@ export const MeetingsPage = () => {
       {/* Top Header & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">
             Meetings & Client Links
           </h1>
           <p className="text-sm text-muted-foreground">

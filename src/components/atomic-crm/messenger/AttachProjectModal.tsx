@@ -86,7 +86,7 @@ export const AttachProjectModal = ({
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs font-bold text-primary">
+                  <span className="text-xs font-bold tracking-wide tabular-nums text-primary">
                     {proj.reference_no}
                   </span>
                   <span className="text-[10px] px-1.5 py-0.2 rounded bg-muted text-muted-foreground font-semibold">
