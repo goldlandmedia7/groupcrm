@@ -1,40 +1,30 @@
-import { Badge } from "@/components/ui/badge";
+import {
+  Ban,
+  CircleCheck,
+  CirclePause,
+  Loader,
+  TriangleAlert,
+} from "lucide-react";
+import {
+  StatusBadge,
+  type StatusMotion,
+  type StatusTone,
+} from "../misc/StatusBadge";
+import type { LucideIcon } from "lucide-react";
 import { projectStatusLabel, type ProjectStatus } from "./projectStatus";
 
-const STYLES: Record<ProjectStatus, { badge: string; dot: string }> = {
-  in_progress: {
-    badge: "bg-blue-500/10 text-blue-600 border-blue-500/30 dark:text-blue-400",
-    dot: "bg-blue-500",
-  },
-  delayed: {
-    badge: "bg-red-500/10 text-red-600 border-red-500/30 dark:text-red-400",
-    dot: "bg-red-500",
-  },
-  on_hold: {
-    badge:
-      "bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-400",
-    dot: "bg-amber-500",
-  },
-  completed: {
-    badge:
-      "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400",
-    dot: "bg-emerald-500",
-  },
-  cancelled: {
-    badge: "text-muted-foreground",
-    dot: "bg-muted-foreground/60",
-  },
+const STYLES: Record<
+  ProjectStatus,
+  { tone: StatusTone; icon: LucideIcon; motion: StatusMotion }
+> = {
+  in_progress: { tone: "info", icon: Loader, motion: "running" },
+  delayed: { tone: "critical", icon: TriangleAlert, motion: "alert" },
+  on_hold: { tone: "warning", icon: CirclePause, motion: "waiting" },
+  completed: { tone: "good", icon: CircleCheck, motion: "arrive" },
+  cancelled: { tone: "neutral", icon: Ban, motion: "none" },
 };
 
 export const ProjectStatusBadge = ({ status }: { status: ProjectStatus }) => {
   const style = STYLES[status] ?? STYLES.cancelled;
-  return (
-    <Badge
-      variant="outline"
-      className={`gap-1.5 whitespace-nowrap font-medium ${style.badge}`}
-    >
-      <span className={`size-1.5 rounded-full ${style.dot}`} aria-hidden />
-      {projectStatusLabel(status)}
-    </Badge>
-  );
+  return <StatusBadge label={projectStatusLabel(status)} {...style} />;
 };

@@ -48,6 +48,9 @@ export default defineConfig({
           browser: {
             headless: true,
             provider: playwright({
+              // Figures count up and icons move only when motion is allowed;
+              // tests read the final values, so they run with reduced motion.
+              contextOptions: { reducedMotion: "reduce" },
               ...(browserLaunchOptions && {
                 launchOptions: browserLaunchOptions,
               }),

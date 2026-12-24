@@ -1,8 +1,8 @@
 import { X, MessageCircle, Printer, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { useModalShortcuts } from "@/hooks/useModalShortcuts";
 import type { Invoice } from "../types";
+import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 import { PrintableDocument } from "../documents/PrintableDocument";
 import { RecordHistoryToggle } from "../history/RecordHistory";
 import { printDocument } from "../documents/printing";
@@ -49,20 +49,7 @@ export const InvoiceViewModal = ({
             <span className="text-xs font-semibold text-muted-foreground uppercase">
               Commercial Tax Invoice
             </span>
-            <Badge
-              variant="outline"
-              className={
-                invoice.status === "paid"
-                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                  : invoice.status === "partially_paid"
-                    ? "bg-blue-500/10 text-blue-400 border-blue-500/30"
-                    : invoice.status === "overdue"
-                      ? "bg-red-500/10 text-red-400 border-red-500/30"
-                      : "bg-amber-500/10 text-amber-400 border-amber-500/30"
-              }
-            >
-              {invoice.status.toUpperCase()}
-            </Badge>
+            <InvoiceStatusBadge status={invoice.status} />
           </div>
 
           <div className="flex items-center gap-2">

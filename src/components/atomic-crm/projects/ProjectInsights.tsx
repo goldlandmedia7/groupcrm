@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarX, Clock, Landmark, UserX } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Project } from "../types";
+import { CountUp } from "../misc/CountUp";
+import type { StatusMotion } from "../misc/StatusBadge";
 import {
   pendingByAuthority,
   watchCounts,
@@ -13,11 +15,18 @@ import {
 /** Authorities shown before "Show all". */
 const AUTHORITY_PREVIEW = 6;
 
-const WATCH_STYLE: Record<WatchId, { icon: LucideIcon; tone: string }> = {
-  overdue: { icon: CalendarX, tone: "text-red-500" },
-  permit_expired: { icon: AlertTriangle, tone: "text-red-500" },
-  permit_expiring: { icon: Clock, tone: "text-amber-500" },
-  no_lead: { icon: UserX, tone: "text-muted-foreground" },
+const WATCH_STYLE: Record<
+  WatchId,
+  { icon: LucideIcon; tone: string; motion: StatusMotion }
+> = {
+  overdue: { icon: CalendarX, tone: "text-red-500", motion: "alert" },
+  permit_expired: {
+    icon: AlertTriangle,
+    tone: "text-red-500",
+    motion: "alert",
+  },
+  permit_expiring: { icon: Clock, tone: "text-amber-500", motion: "waiting" },
+  no_lead: { icon: UserX, tone: "text-muted-foreground", motion: "none" },
 };
 
 const isSame = (a: ProjectFocus | null, b: ProjectFocus): boolean =>
@@ -82,7 +91,7 @@ export const ProjectInsights = ({
           </p>
         ) : (
           <ul className="space-y-0.5">
-            {visible.map(({ authority, count }) => {
+            {visible.map(({ authority, count }, index) => {
               const option: ProjectFocus = { kind: "authority", authority };
               const selected = isSame(focus, option);
               return (
@@ -103,12 +112,15 @@ export const ProjectInsights = ({
                       className="h-2 flex-1 overflow-hidden rounded bg-muted"
                     >
                       <span
-                        className="block h-full rounded bg-primary transition-[width] duration-300"
-                        style={{ width: `${(count / highest) * 100}%` }}
+                        className="insight-bar block h-full rounded bg-primary transition-[width] duration-300"
+                        style={{
+                          width: `${(count / highest) * 100}%`,
+                          animationDelay: `${index * 40}ms`,
+                        }}
                       />
                     </span>
                     <span className="w-8 shrink-0 text-end font-semibold tabular-nums">
-                      {count}
+                      <CountUp value={count} />
                     </span>
                   </button>
                 </li>
@@ -145,7 +157,7 @@ export const ProjectInsights = ({
             const option: ProjectFocus = { kind: "watch", id: item.id };
             const selected = isSame(focus, option);
             const count = watch[item.id];
-            const { icon: Icon, tone } = WATCH_STYLE[item.id];
+            const { icon: Icon, tone, motion } = WATCH_STYLE[item.id];
             return (
               <li key={item.id}>
                 <button
@@ -158,7 +170,8 @@ export const ProjectInsights = ({
                 >
                   <Icon
                     aria-hidden="true"
-                    className={`h-4 w-4 shrink-0 ${count > 0 ? tone : "text-muted-foreground"}`}
+                    data-status-motion={count > 0 ? motion : "none"}
+                    className={`status-badge-icon h-4 w-4 shrink-0 ${count > 0 ? tone : "text-muted-foreground"}`}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{item.label}</span>
@@ -167,7 +180,7 @@ export const ProjectInsights = ({
                     </span>
                   </span>
                   <span className="text-sm font-semibold tabular-nums">
-                    {count}
+                    <CountUp value={count} />
                   </span>
                 </button>
               </li>

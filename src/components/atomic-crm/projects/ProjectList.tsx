@@ -12,6 +12,7 @@ import { ProjectImportDialog } from "./import/ProjectImportDialog";
 import { ProjectTable } from "./ProjectTable";
 import { ProjectsSummary } from "./ProjectsSummary";
 import { ProjectInsights } from "./ProjectInsights";
+import { ProjectStagePipeline } from "./ProjectStagePipeline";
 import { focusLabel, matchesFocus, type ProjectFocus } from "./projectFocus";
 import { PROJECT_STATUSES } from "./projectStatus";
 import { StatCardsSkeleton, TableSkeleton } from "../misc/Skeletons";
@@ -210,6 +211,11 @@ export const ProjectList = () => {
       ) : (
         <>
           <ProjectsSummary projects={tenantProjects} />
+          <ProjectStagePipeline
+            counts={stageCounts}
+            selected={stageFilter}
+            onSelect={setStageFilter}
+          />
           <ProjectInsights
             projects={tenantProjects}
             focus={focus}

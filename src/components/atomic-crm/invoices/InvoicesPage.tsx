@@ -28,6 +28,7 @@ import { CreateInvoiceModal, type NewInvoice } from "./CreateInvoiceModal";
 import { InvoiceViewModal } from "./InvoiceViewModal";
 import { RecordPaymentModal } from "./RecordPaymentModal";
 import type { Invoice } from "../types";
+import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 import { CardListSkeleton, StatCardsSkeleton } from "../misc/Skeletons";
 import { ConfirmDeleteDialog } from "../misc/ConfirmDeleteDialog";
 import {
@@ -411,20 +412,10 @@ export const InvoicesPage = () => {
                   >
                     {inv.company_name}
                   </Badge>
-                  <Badge
-                    variant="outline"
-                    className={
-                      inv.status === "paid"
-                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 text-[10px]"
-                        : inv.status === "partially_paid"
-                          ? "bg-blue-500/10 text-blue-400 border-blue-500/30 text-[10px]"
-                          : inv.status === "overdue"
-                            ? "bg-red-500/10 text-red-400 border-red-500/30 text-[10px]"
-                            : "bg-amber-500/10 text-amber-400 border-amber-500/30 text-[10px]"
-                    }
-                  >
-                    {inv.status.replace("_", " ").toUpperCase()}
-                  </Badge>
+                  <InvoiceStatusBadge
+                    status={inv.status}
+                    className="text-[10px]"
+                  />
                 </div>
 
                 <div className="text-xs text-foreground">
