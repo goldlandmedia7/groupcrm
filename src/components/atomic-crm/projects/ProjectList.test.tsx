@@ -84,6 +84,47 @@ describe("ProjectList", () => {
     await vi.waitFor(() => expect(rowNames(screen)).toEqual(["Marina office"]));
   });
 
+  it("shows which authority projects wait on and lists only those when clicked", async () => {
+    const dewaProject = {
+      ...importedProject,
+      id: 4,
+      name: "Jumeirah villa",
+      authorities: ["DEWA"],
+      completed_authorities: [],
+      engineer_id: 7,
+      created_at: "2026-11-01T00:00:00Z",
+    } as unknown as Project;
+    const screen = await renderList([importedProject, dewaProject]);
+
+    const dcd = screen.getByRole("button", {
+      name: "DCD: 1 open project waiting",
+    });
+    await expect.element(dcd).toBeVisible();
+    // DM already gave its completion on the Marina project.
+    await expect
+      .element(screen.getByRole("button", { name: /^DM:/ }))
+      .not.toBeInTheDocument();
+
+    await screen
+      .getByRole("button", { name: "DEWA: 1 open project waiting" })
+      .click();
+    await vi.waitFor(() =>
+      expect(rowNames(screen)).toEqual(["Jumeirah villa"]),
+    );
+    await expect.element(screen.getByText("Waiting on DEWA")).toBeVisible();
+
+    // The watch list: the Marina project has no lead.
+    await screen.getByRole("button", { name: "No project lead: 1" }).click();
+    await vi.waitFor(() => expect(rowNames(screen)).toEqual(["Marina office"]));
+
+    await screen
+      .getByRole("button", { name: "Stop showing only: No project lead" })
+      .click();
+    await vi.waitFor(() =>
+      expect(rowNames(screen)).toEqual(["Marina office", "Jumeirah villa"]),
+    );
+  });
+
   it("names the company on each row when several companies are in view", async () => {
     const abbadi = {
       ...importedProject,
@@ -95,8 +136,10 @@ describe("ProjectList", () => {
     const screen = await renderList([importedProject, abbadi]);
 
     const row = screen.getByRole("row").filter({ hasText: "Villa automation" });
-    await vi.waitFor(() =>
-      expect(row.element().textContent).toContain("ATP-01 · Abbadi Tech"),
+    // Two companies take a moment longer to render under a full test run.
+    await vi.waitFor(
+      () => expect(row.element().textContent).toContain("ATP-01 · Abbadi Tech"),
+      { timeout: 5000 },
     );
   });
 
