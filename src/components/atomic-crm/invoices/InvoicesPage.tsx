@@ -223,7 +223,7 @@ export const InvoicesPage = () => {
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Total Net Invoiced
                 </p>
-                <p className="text-2xl font-black text-foreground mt-1">
+                <p className="text-2xl font-bold tracking-tight tabular-nums text-foreground mt-1">
                   {formatAED(metrics.totalBilled)}
                 </p>
                 <span className="text-[10px] text-muted-foreground">
@@ -242,7 +242,7 @@ export const InvoicesPage = () => {
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Collections Received
                 </p>
-                <p className="text-2xl font-black text-emerald-400 mt-1">
+                <p className="text-2xl font-bold tracking-tight tabular-nums text-emerald-400 mt-1">
                   {formatAED(metrics.totalCollected)}
                 </p>
                 <span className="text-[10px] text-emerald-500/80">
@@ -266,7 +266,7 @@ export const InvoicesPage = () => {
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   UAE DLP Retention Held
                 </p>
-                <p className="text-2xl font-black text-blue-400 mt-1">
+                <p className="text-2xl font-bold tracking-tight tabular-nums text-blue-400 mt-1">
                   {formatAED(metrics.totalRetention)}
                 </p>
                 <span className="text-[10px] text-blue-400/80">
@@ -285,7 +285,7 @@ export const InvoicesPage = () => {
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Pending / Overdue
                 </p>
-                <p className="text-2xl font-black text-amber-400 mt-1">
+                <p className="text-2xl font-bold tracking-tight tabular-nums text-amber-400 mt-1">
                   {formatAED(metrics.overdueReceivables)}
                 </p>
                 <span className="text-[10px] text-amber-400/80">
@@ -397,7 +397,7 @@ export const InvoicesPage = () => {
               {/* Left Column: Number, Entity, Client, Project */}
               <div className="space-y-1.5 max-w-xl">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-bold text-base text-foreground">
+                  <span className="font-bold text-base tracking-wide tabular-nums text-foreground">
                     {inv.invoice_number}
                   </span>
                   <Badge
@@ -441,7 +441,7 @@ export const InvoicesPage = () => {
                   <div className="text-xs text-muted-foreground">
                     Net Invoiced:
                   </div>
-                  <div className="text-lg font-black text-foreground">
+                  <div className="text-lg font-bold tracking-tight tabular-nums text-foreground">
                     {formatAED(inv.net_payable)}
                   </div>
                   <div className="text-[11px] text-muted-foreground">

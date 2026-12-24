@@ -145,7 +145,7 @@ const ContactListLayoutMobile = () => {
       <MobileHeader>
         {/* No name search here: the header's global search finds contacts */}
         <div className="flex flex-1 items-center justify-between">
-          <h1 className="text-xl font-semibold">
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">
             {translate("resources.contacts.name", { smart_count: 2 })}
           </h1>
           <ContactListFilter />

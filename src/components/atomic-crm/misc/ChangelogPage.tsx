@@ -17,7 +17,7 @@ export const ChangelogPage = () => {
         <MobileHeader>
           <MobileBackButton to="/settings" />
           <div className="flex flex-1 min-w-0">
-            <h1 className="text-xl font-semibold">
+            <h1 className="text-xl font-bold tracking-tight md:text-2xl">
               {translate("crm.changelog.title")}
             </h1>
           </div>

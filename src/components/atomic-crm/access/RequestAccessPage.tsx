@@ -158,7 +158,9 @@ export function RequestAccessPage() {
   return (
     <main className="mx-auto w-full max-w-2xl space-y-6 md:p-6">
       <header>
-        <h1 className="text-xl md:text-2xl font-semibold">Request access</h1>
+        <h1 className="text-xl font-bold tracking-tight md:text-2xl">
+          Request access
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Ask for something you need to do your work, like seeing quotations or
           adding leads. An administrator of that company approves or declines

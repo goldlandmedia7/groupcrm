@@ -557,21 +557,23 @@ const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
           <div className="p-4 bg-muted/30 border border-border/60 rounded-xl space-y-2 text-xs">
             <div className="flex justify-between text-muted-foreground">
               <span>Amount before VAT</span>
-              <span className="font-mono">
+              <span className="tabular-nums">
                 {formatAED(Number(values.grossAmount) || 0)}
               </span>
             </div>
             <div className="flex justify-between text-amber-600">
               <span>VAT ({Number(values.vatPercent) || 0}%)</span>
-              <span className="font-mono">+{formatAED(totals.vat)}</span>
+              <span className="tabular-nums">+{formatAED(totals.vat)}</span>
             </div>
             <div className="flex justify-between text-blue-500">
               <span>Retention ({Number(values.retentionPercent) || 0}%)</span>
-              <span className="font-mono">-{formatAED(totals.retention)}</span>
+              <span className="tabular-nums">
+                -{formatAED(totals.retention)}
+              </span>
             </div>
             <div className="border-t border-border/80 pt-2 flex justify-between text-base font-bold text-foreground">
               <span>Net payable</span>
-              <span className="font-mono text-primary">
+              <span className="tabular-nums text-primary">
                 {formatAED(totals.net)}
               </span>
             </div>

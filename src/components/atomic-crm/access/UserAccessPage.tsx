@@ -280,7 +280,9 @@ export function UserAccessPage() {
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="text-sm text-muted-foreground">Administration</p>
-          <h1 className="text-xl md:text-2xl font-semibold">Users & access</h1>
+          <h1 className="text-xl font-bold tracking-tight md:text-2xl">
+            Users & access
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Manage team accounts, company membership, and permission roles.
           </p>

@@ -249,7 +249,7 @@ const SettingsFormFields = () => {
       {/* Left navigation */}
       <nav className="hidden md:block w-48 shrink-0">
         <div className="sticky top-4 space-y-1">
-          <h1 className="text-2xl font-semibold px-3 mb-2">
+          <h1 className="mb-2 px-3 text-xl font-bold tracking-tight md:text-2xl">
             {translate("crm.settings.title")}
           </h1>
           {SECTIONS.map((section) => (

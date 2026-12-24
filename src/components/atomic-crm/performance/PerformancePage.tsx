@@ -254,7 +254,7 @@ export const PerformancePage = () => {
     <div className="w-full space-y-6 pb-12">
       {/* Header */}
       <div>
-        <h1 className="text-xl md:text-2xl font-bold tracking-tight">
+        <h1 className="text-xl font-bold tracking-tight md:text-2xl">
           Performance &amp; Balanced Contribution Score
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -475,19 +475,19 @@ export const PerformancePage = () => {
                         {emp.companyCode} · {emp.company}
                       </Badge>
                     </td>
-                    <td className="px-3 py-3 text-center font-mono tabular-nums">
+                    <td className="px-3 py-3 text-center tabular-nums">
                       {emp.quality.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center font-mono tabular-nums">
+                    <td className="px-3 py-3 text-center tabular-nums">
                       {emp.ownership.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center font-mono tabular-nums">
+                    <td className="px-3 py-3 text-center tabular-nums">
                       {emp.collaboration.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center font-mono tabular-nums">
+                    <td className="px-3 py-3 text-center tabular-nums">
                       {emp.reliability.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center font-mono tabular-nums">
+                    <td className="px-3 py-3 text-center tabular-nums">
                       {emp.learning.toFixed(1)}
                     </td>
                     <td className="px-4 py-3 text-right">

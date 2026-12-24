@@ -53,7 +53,7 @@ export const NoteShowPage = () => {
         <MobileBackButton to={`/contacts/${contactId}/show`} />
         <div className="flex flex-1 min-w-0">
           <Link to={`/contacts/${contactId}/show`} className="flex-1 min-w-0">
-            <h1 className="truncate text-xl font-semibold">
+            <h1 className="truncate text-xl font-bold tracking-tight md:text-2xl">
               <ReferenceField
                 record={note}
                 resource="contact_notes"

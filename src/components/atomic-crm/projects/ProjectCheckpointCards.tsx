@@ -151,25 +151,28 @@ export const UpcomingDatesCard = ({ project }: ProjectCardProps) => {
               return (
                 <li
                   key={`${item.kind}-${item.label}-${item.date}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-2"
+                  className="flex items-start gap-2.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2"
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate font-medium text-foreground">
+                  <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0">
+                    <span
+                      className="block truncate font-medium text-foreground"
+                      title={item.label}
+                    >
                       {item.label}
                     </span>
-                  </span>
-                  <span
-                    className={`shrink-0 font-semibold tabular-nums ${
-                      item.isPast ? "text-red-500" : "text-foreground"
-                    }`}
-                  >
-                    {item.isPast
-                      ? item.kind === "permit" || item.kind === "document"
-                        ? "Expired · "
-                        : "Overdue · "
-                      : ""}
-                    {formatProjectDate(item.date)}
+                    <span
+                      className={`block text-[11px] font-semibold tabular-nums ${
+                        item.isPast ? "text-red-500" : "text-muted-foreground"
+                      }`}
+                    >
+                      {item.isPast
+                        ? item.kind === "permit" || item.kind === "document"
+                          ? "Expired · "
+                          : "Overdue · "
+                        : ""}
+                      {formatProjectDate(item.date)}
+                    </span>
                   </span>
                 </li>
               );
