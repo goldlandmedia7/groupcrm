@@ -66,7 +66,22 @@ const milestoneSchema = z
     path: ["value"],
   });
 
+/**
+ * A quotation number typed in by hand, e.g. "GLE-412-NOV-2026" from a Word or
+ * Excel quote. Empty means the system numbers it. Matches the database rule.
+ */
+export const QUOTE_NUMBER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,39}$/;
+
 const baseQuoteSchema = z.object({
+  quoteNumber: z
+    .string()
+    .trim()
+    .max(40, "The quotation number can be at most 40 characters")
+    .refine(
+      (v) => v === "" || QUOTE_NUMBER_PATTERN.test(v),
+      "Use letters, numbers, spaces, dashes, dots or slashes",
+    )
+    .default(""),
   tenantId: z.coerce.number().int().min(1, "Choose the company").max(3),
   /** Lead (enquiry) the quote is sent to; empty for none. */
   dealId: z.string(),

@@ -2,6 +2,10 @@ import goldlandPage from "./assets/goldland-letterhead.png";
 import goldlandHeader from "./assets/goldland-letterhead-header.png";
 import goldlandFooter from "./assets/goldland-letterhead-footer.png";
 import goldlandStamp from "./assets/goldland-stamp.png";
+import abbadiPage from "./assets/abbadi-letterhead.png";
+import abbadiHeader from "./assets/abbadi-letterhead-header.png";
+import abbadiFooter from "./assets/abbadi-letterhead-footer.png";
+import abbadiStamp from "./assets/abbadi-stamp.png";
 
 /** An operating company's printed stationery. */
 export interface Letterhead {
@@ -13,9 +17,14 @@ export interface Letterhead {
   footer: string;
   /** Company stamp with the authorised signature. */
   stamp: string;
+  /** Printed height of the stamp, in pixels (default 76). */
+  stampHeight?: number;
   /** Brand colours taken from the letterhead. */
   ink: string;
   accent: string;
+  /** Printed space kept clear of the letterhead's header and footer bands. */
+  marginTop: string;
+  marginBottom: string;
 }
 
 const GOLDLAND: Letterhead = {
@@ -26,12 +35,33 @@ const GOLDLAND: Letterhead = {
   stamp: goldlandStamp,
   ink: "#24274d",
   accent: "#f17100",
+  marginTop: "53mm",
+  marginBottom: "28mm",
+};
+
+const ABBADI: Letterhead = {
+  legalName: "Abbadi Tech Technical Services L.L.C",
+  page: abbadiPage,
+  header: abbadiHeader,
+  footer: abbadiFooter,
+  stamp: abbadiStamp,
+  stampHeight: 96,
+  ink: "#33405a",
+  accent: "#1d5fae",
+  marginTop: "46mm",
+  marginBottom: "26mm",
+};
+
+const LETTERHEADS: Record<string, Letterhead> = {
+  goldland: GOLDLAND,
+  abbadi: ABBADI,
 };
 
 /**
  * The letterhead of an operating company, or null when it has none yet
- * (Abbadi Tech and Casavera print a plain header until theirs is supplied).
+ * (Casavera prints a plain header until its letterhead is supplied).
  */
 export const letterheadFor = (
   operatingCompany: string | null | undefined,
-): Letterhead | null => (operatingCompany === "goldland" ? GOLDLAND : null);
+): Letterhead | null =>
+  (operatingCompany && LETTERHEADS[operatingCompany]) || null;

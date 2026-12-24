@@ -118,6 +118,32 @@ export const QuoteDetailsStep = ({
           </select>
           <FieldError formId={formId} field="validDays" errors={errors} />
         </div>
+        <div className="space-y-1 md:col-span-2">
+          {label("quoteNumber", "Quotation number")}
+          <input
+            type="text"
+            maxLength={40}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={isEditing ? "" : "Assigned automatically"}
+            {...text("quoteNumber")}
+            aria-describedby={[
+              text("quoteNumber")["aria-describedby"],
+              `${formId}-quoteNumber-hint`,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            className={fieldClass(errors, "quoteNumber", "tabular-nums")}
+          />
+          <FieldError formId={formId} field="quoteNumber" errors={errors} />
+        </div>
+        <p
+          id={`${formId}-quoteNumber-hint`}
+          className="self-end text-xs text-muted-foreground md:col-span-3 md:pb-2"
+        >
+          Leave blank to number it automatically, or enter the number from a
+          quote made in Word or Excel, for example GLE-412-NOV-2026.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-4">

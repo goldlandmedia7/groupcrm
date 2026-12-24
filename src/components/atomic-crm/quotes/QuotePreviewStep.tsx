@@ -81,7 +81,7 @@ export const QuotePreviewStep = ({
         <QuoteDocument
           quote={{
             ...draft,
-            quote_number: original?.quote_number ?? "",
+            quote_number: draft.quote_number ?? original?.quote_number ?? "",
             operating_company: company as Quotation["operating_company"],
           }}
           letterhead={letterhead}

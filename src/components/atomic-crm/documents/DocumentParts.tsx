@@ -74,12 +74,21 @@ export const SignatureBlock = ({
       <p className="font-semibold">
         For and on behalf of {letterhead?.legalName ?? companyName}
       </p>
-      <div className="relative h-16">
+      {/* Room for the stamp, which hangs a little below the signature line. */}
+      <div
+        className="relative"
+        style={{
+          height: letterhead?.stampHeight
+            ? Math.max(64, letterhead.stampHeight - 4)
+            : 64,
+        }}
+      >
         {letterhead && (
           <img
             src={letterhead.stamp}
             alt="Company stamp and authorised signature"
-            className="pointer-events-none absolute -bottom-3 left-0 h-[76px] w-auto select-none"
+            style={{ height: letterhead.stampHeight ?? 76 }}
+            className="pointer-events-none absolute -bottom-3 left-0 w-auto select-none"
             draggable={false}
           />
         )}
