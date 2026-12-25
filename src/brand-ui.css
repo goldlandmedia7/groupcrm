@@ -343,3 +343,16 @@ tbody tr {
     transform: none;
   }
 }
+
+/* Thin scrollbars in the theme's colors (the default is white in dark mode). */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(
+        in oklab,
+        var(--muted-foreground) 35%,
+        transparent
+      )
+      transparent;
+  }
+}

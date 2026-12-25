@@ -112,7 +112,8 @@ export const SettingsPageMobile = () => {
             <ProfileSection />
             <PreferencesSection />
             <InboundEmailSection />
-            <McpServerSection />
+            {/* Developer tool: only shown when running locally. */}
+            {import.meta.env.DEV && <McpServerSection />}
             <AboutSection />
           </div>
 

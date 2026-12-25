@@ -296,7 +296,7 @@ const DealsIterator = () => {
                     style: "currency",
                     currency,
                     currencyDisplay: "narrowSymbol",
-                    minimumSignificantDigits: 3,
+                    maximumSignificantDigits: 3,
                   })}
                   {deal.categories?.length
                     ? `, ${formatDealCategories(dealCategories, deal.categories)}`

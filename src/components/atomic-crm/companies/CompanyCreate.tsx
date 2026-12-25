@@ -1,5 +1,7 @@
 import { CreateBase, Form, useGetIdentity } from "ra-core";
-import { Card, CardContent, Skeleton } from "@/components/ui/card";
+import { Building2 } from "lucide-react";
+
+import { SectionCard } from "../misc/SectionCard";
 
 import { CompanyInputs } from "./CompanyInputs";
 
@@ -19,12 +21,13 @@ export const CompanyCreate = () => {
       <div className="mt-2 flex lg:mr-72">
         <div className="flex-1">
           <Form defaultValues={{ sales_id: identity?.id }}>
-            <Card>
-              <CardContent>
-                <Skeleton className="h-48 w-full rounded-md mb-4" />
-                <CompanyInputs />
-              </CardContent>
-            </Card>
+            <SectionCard
+              icon={Building2}
+              title="New organization"
+              description="Add a client or partner organization."
+            >
+              <CompanyInputs />
+            </SectionCard>
           </Form>
         </div>
       </div>
