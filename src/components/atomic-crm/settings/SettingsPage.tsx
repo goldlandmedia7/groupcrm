@@ -1,5 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
-import { RotateCcw, Save } from "lucide-react";
+import {
+  Building2,
+  ListChecks,
+  Palette,
+  RotateCcw,
+  Save,
+  StickyNote,
+  Target,
+} from "lucide-react";
 import type { RaRecord } from "ra-core";
 import {
   EditBase,
@@ -12,8 +20,8 @@ import {
 import { useCallback, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 import { toSlug } from "@/lib/toSlug";
 import { ArrayInput } from "@/components/admin/array-input";
 import { AutocompleteInput } from "@/components/admin/autocomplete-input";
@@ -21,6 +29,8 @@ import { SimpleFormIterator } from "@/components/admin/simple-form-iterator";
 import { TextInput } from "@/components/admin/text-input";
 
 import ImageEditorField from "../misc/ImageEditorField";
+import { SectionCard, SectionSubtitle } from "../misc/SectionCard";
+import { useActiveSection } from "../misc/useActiveSection";
 import {
   useConfigurationContext,
   useConfigurationUpdater,
@@ -45,6 +55,8 @@ const SECTIONS = [
   { id: "tasks", label: "resources.tasks.name", fallback: "Tasks" },
   { id: "tags", label: "resources.tags.name", fallback: "Tags" },
 ];
+
+const SECTION_IDS = SECTIONS.map((section) => section.id);
 
 /** Ensure every item in a { value, label } array has a value (slug from label). */
 const ensureValues = (items: { value?: string; label: string }[] | undefined) =>
@@ -244,6 +256,8 @@ const SettingsFormFields = () => {
     [categoryDisplayName, deals, translate],
   );
 
+  const activeSection = useActiveSection(SECTION_IDS);
+
   return (
     <div className="flex gap-8 mt-4 pb-20">
       {/* Left navigation */}
@@ -256,12 +270,17 @@ const SettingsFormFields = () => {
             <button
               key={section.id}
               type="button"
+              aria-current={activeSection === section.id ? "true" : undefined}
               onClick={() => {
                 document
                   .getElementById(section.id)
                   ?.scrollIntoView({ behavior: "smooth" });
               }}
-              className="block w-full text-left px-3 py-1 text-sm rounded-md hover:text-foreground hover:bg-muted transition-colors"
+              className={cn(
+                "relative block w-full rounded-lg px-3 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                activeSection === section.id &&
+                  "bg-primary/10 font-medium text-primary before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary hover:bg-primary/15 hover:text-primary",
+              )}
             >
               {translate(section.label, { smart_count: 2 })}
             </button>
@@ -272,203 +291,202 @@ const SettingsFormFields = () => {
       {/* Main content */}
       <div className="flex-1 min-w-0 max-w-2xl space-y-6">
         {/* Branding */}
-        <Card id="branding">
-          <CardContent className="space-y-4">
-            <h2 className="text-xl font-semibold text-muted-foreground">
-              {translate("crm.settings.sections.branding")}
-            </h2>
-            <TextInput source="title" label="crm.settings.app_title" />
-            <div className="flex gap-8">
-              <div className="flex flex-col items-center gap-1">
-                <p className="text-sm text-muted-foreground">
-                  {translate("crm.settings.light_mode_logo")}
-                </p>
-                <ImageEditorField
-                  source="lightModeLogo"
-                  width={100}
-                  height={100}
-                  linkPosition="bottom"
-                  backgroundImageColor="#f5f5f5"
-                />
-              </div>
-              <div className="flex flex-col items-center gap-1">
-                <p className="text-sm text-muted-foreground">
-                  {translate("crm.settings.dark_mode_logo")}
-                </p>
-                <ImageEditorField
-                  source="darkModeLogo"
-                  width={100}
-                  height={100}
-                  linkPosition="bottom"
-                  backgroundImageColor="#1a1a1a"
-                />
-              </div>
+        <SectionCard
+          id="branding"
+          index={0}
+          icon={Palette}
+          title={translate("crm.settings.sections.branding")}
+          description="The app name and the logos shown in the menu and on the login page."
+        >
+          <TextInput source="title" label="crm.settings.app_title" />
+          <div className="flex gap-8">
+            <div className="flex flex-col items-center gap-1">
+              <p className="text-sm text-muted-foreground">
+                {translate("crm.settings.light_mode_logo")}
+              </p>
+              <ImageEditorField
+                source="lightModeLogo"
+                width={100}
+                height={100}
+                linkPosition="bottom"
+                backgroundImageColor="#f5f5f5"
+              />
             </div>
-          </CardContent>
-        </Card>
+            <div className="flex flex-col items-center gap-1">
+              <p className="text-sm text-muted-foreground">
+                {translate("crm.settings.dark_mode_logo")}
+              </p>
+              <ImageEditorField
+                source="darkModeLogo"
+                width={100}
+                height={100}
+                linkPosition="bottom"
+                backgroundImageColor="#1a1a1a"
+              />
+            </div>
+          </div>
+        </SectionCard>
 
         {/* Companies */}
-        <Card id="companies">
-          <CardContent className="space-y-4">
-            <h2 className="text-xl font-semibold text-muted-foreground">
-              {translate("resources.companies.name", {
-                smart_count: 2,
-              })}
-            </h2>
-            <h3 className="text-lg font-medium text-muted-foreground">
-              {translate("crm.settings.companies.sectors")}
-            </h3>
-            <ArrayInput
-              source="companySectors"
-              label={false}
-              helperText={false}
-            >
-              <SimpleFormIterator disableReordering disableClear>
-                <TextInput source="label" label={false} />
-              </SimpleFormIterator>
-            </ArrayInput>
-          </CardContent>
-        </Card>
+        <SectionCard
+          id="companies"
+          index={1}
+          icon={Building2}
+          title={translate("resources.companies.name", {
+            smart_count: 2,
+          })}
+          description="Choices offered when you describe an organization."
+        >
+          <SectionSubtitle>
+            {translate("crm.settings.companies.sectors")}
+          </SectionSubtitle>
+          <ArrayInput source="companySectors" label={false} helperText={false}>
+            <SimpleFormIterator disableReordering disableClear>
+              <TextInput source="label" label={false} />
+            </SimpleFormIterator>
+          </ArrayInput>
+        </SectionCard>
 
         {/* Deals */}
-        <Card id="deals">
-          <CardContent className="space-y-4">
-            <h2 className="text-xl font-semibold text-muted-foreground">
-              {translate("resources.deals.name", {
-                smart_count: 2,
-              })}
-            </h2>
-            <h3 className="text-lg font-medium text-muted-foreground">
-              {translate("crm.settings.deals.currency")}
-            </h3>
-            <AutocompleteInput
-              source="currency"
-              label={false}
-              choices={currencyChoices}
-              inputText={(choice) => choice?.id}
-              modal
-            />
+        <SectionCard
+          id="deals"
+          index={2}
+          icon={Target}
+          title={translate("resources.deals.name", {
+            smart_count: 2,
+          })}
+          description="Currency, pipeline stages and categories used on the leads board."
+        >
+          <SectionSubtitle>
+            {translate("crm.settings.deals.currency")}
+          </SectionSubtitle>
+          <AutocompleteInput
+            source="currency"
+            label={false}
+            choices={currencyChoices}
+            inputText={(choice) => choice?.id}
+            modal
+          />
 
-            <Separator />
+          <Separator />
 
-            <h3 className="text-lg font-medium text-muted-foreground">
-              {translate("crm.settings.deals.stages")}
-            </h3>
-            <ArrayInput
-              source="dealStages"
-              label={false}
-              helperText={false}
-              validate={validateDealStages}
-            >
-              <SimpleFormIterator disableClear>
-                <TextInput source="label" label={false} />
-              </SimpleFormIterator>
-            </ArrayInput>
+          <SectionSubtitle>
+            {translate("crm.settings.deals.stages")}
+          </SectionSubtitle>
+          <ArrayInput
+            source="dealStages"
+            label={false}
+            helperText={false}
+            validate={validateDealStages}
+          >
+            <SimpleFormIterator disableClear>
+              <TextInput source="label" label={false} />
+            </SimpleFormIterator>
+          </ArrayInput>
 
-            <Separator />
+          <Separator />
 
-            <h3 className="text-lg font-medium text-muted-foreground">
-              {translate("crm.settings.deals.pipeline_statuses")}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {translate("crm.settings.deals.pipeline_help")}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {dealStages?.map(
-                (stage: { value: string; label: string }, idx: number) => {
-                  const isSelected = dealPipelineStatuses.includes(stage.value);
-                  return (
-                    <Button
-                      key={idx}
-                      type="button"
-                      variant={isSelected ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => {
-                        if (isSelected) {
-                          setValue(
-                            "dealPipelineStatuses",
-                            dealPipelineStatuses.filter(
-                              (s) => s !== stage.value,
-                            ),
-                          );
-                        } else {
-                          setValue("dealPipelineStatuses", [
-                            ...dealPipelineStatuses,
-                            stage.value,
-                          ]);
-                        }
-                      }}
-                    >
-                      {stage.label || stage.value}
-                    </Button>
-                  );
-                },
-              )}
-            </div>
+          <SectionSubtitle>
+            {translate("crm.settings.deals.pipeline_statuses")}
+          </SectionSubtitle>
+          <p className="text-sm text-muted-foreground">
+            {translate("crm.settings.deals.pipeline_help")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {dealStages?.map(
+              (stage: { value: string; label: string }, idx: number) => {
+                const isSelected = dealPipelineStatuses.includes(stage.value);
+                return (
+                  <Button
+                    key={idx}
+                    type="button"
+                    variant={isSelected ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => {
+                      if (isSelected) {
+                        setValue(
+                          "dealPipelineStatuses",
+                          dealPipelineStatuses.filter((s) => s !== stage.value),
+                        );
+                      } else {
+                        setValue("dealPipelineStatuses", [
+                          ...dealPipelineStatuses,
+                          stage.value,
+                        ]);
+                      }
+                    }}
+                  >
+                    {stage.label || stage.value}
+                  </Button>
+                );
+              },
+            )}
+          </div>
 
-            <Separator />
+          <Separator />
 
-            <h3 className="text-lg font-medium text-muted-foreground">
-              {translate("crm.settings.deals.categories")}
-            </h3>
-            <ArrayInput
-              source="dealCategories"
-              label={false}
-              helperText={false}
-              validate={validateDealCategories}
-            >
-              <SimpleFormIterator disableReordering disableClear>
-                <TextInput source="label" label={false} />
-              </SimpleFormIterator>
-            </ArrayInput>
-          </CardContent>
-        </Card>
+          <SectionSubtitle>
+            {translate("crm.settings.deals.categories")}
+          </SectionSubtitle>
+          <ArrayInput
+            source="dealCategories"
+            label={false}
+            helperText={false}
+            validate={validateDealCategories}
+          >
+            <SimpleFormIterator disableReordering disableClear>
+              <TextInput source="label" label={false} />
+            </SimpleFormIterator>
+          </ArrayInput>
+        </SectionCard>
 
         {/* Notes */}
-        <Card id="notes">
-          <CardContent className="space-y-4">
-            <h2 className="text-xl font-semibold text-muted-foreground">
-              {translate("resources.notes.name", {
-                smart_count: 2,
-              })}
-            </h2>
-            <h3 className="text-lg font-medium text-muted-foreground">
-              {translate("crm.settings.notes.statuses")}
-            </h3>
-            <ArrayInput source="noteStatuses" label={false} helperText={false}>
-              <SimpleFormIterator inline disableReordering disableClear>
-                <TextInput source="label" label={false} className="flex-1" />
-                <ColorInput source="color" />
-              </SimpleFormIterator>
-            </ArrayInput>
-          </CardContent>
-        </Card>
+        <SectionCard
+          id="notes"
+          index={3}
+          icon={StickyNote}
+          title={translate("resources.notes.name", {
+            smart_count: 2,
+          })}
+          description="Statuses and colors you can give a note."
+        >
+          <SectionSubtitle>
+            {translate("crm.settings.notes.statuses")}
+          </SectionSubtitle>
+          <ArrayInput source="noteStatuses" label={false} helperText={false}>
+            <SimpleFormIterator inline disableReordering disableClear>
+              <TextInput source="label" label={false} className="flex-1" />
+              <ColorInput source="color" />
+            </SimpleFormIterator>
+          </ArrayInput>
+        </SectionCard>
 
         {/* Tasks */}
-        <Card id="tasks">
-          <CardContent className="space-y-4">
-            <h2 className="text-xl font-semibold text-muted-foreground">
-              {translate("resources.tasks.name", {
-                smart_count: 2,
-              })}
-            </h2>
-            <h3 className="text-lg font-medium text-muted-foreground">
-              {translate("crm.settings.tasks.types")}
-            </h3>
-            <ArrayInput source="taskTypes" label={false} helperText={false}>
-              <SimpleFormIterator disableReordering disableClear>
-                <TextInput source="label" label={false} />
-              </SimpleFormIterator>
-            </ArrayInput>
-          </CardContent>
-        </Card>
+        <SectionCard
+          id="tasks"
+          index={4}
+          icon={ListChecks}
+          title={translate("resources.tasks.name", {
+            smart_count: 2,
+          })}
+          description="The kinds of task people can create."
+        >
+          <SectionSubtitle>
+            {translate("crm.settings.tasks.types")}
+          </SectionSubtitle>
+          <ArrayInput source="taskTypes" label={false} helperText={false}>
+            <SimpleFormIterator disableReordering disableClear>
+              <TextInput source="label" label={false} />
+            </SimpleFormIterator>
+          </ArrayInput>
+        </SectionCard>
 
         {/* Tags */}
-        <SettingsTags />
+        <SettingsTags index={5} />
       </div>
 
       {/* Sticky save button */}
-      <div className="fixed bottom-0 left-0 right-0 border-t bg-background p-4">
+      <div className="fixed bottom-0 left-0 right-0 border-t bg-background/85 p-4 backdrop-blur-md">
         <div className="max-w-screen-xl mx-auto flex gap-8 px-4">
           <div className="hidden md:block w-48 shrink-0" />
           <div className="flex-1 min-w-0 max-w-2xl flex justify-between">

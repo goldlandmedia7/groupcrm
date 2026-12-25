@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useSearchParams } from "react-router";
 import {
   BadgeCheck,
@@ -363,10 +369,11 @@ export function UserAccessPage() {
             <Loading />
           ) : users.length ? (
             <div className="grid gap-3">
-              {users.map((user) => (
+              {users.map((user, index) => (
                 <article
                   key={user.user_id}
-                  className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="ui-rise flex flex-col gap-3 rounded-xl border bg-card p-4 transition-shadow hover:shadow-md sm:flex-row sm:items-center sm:justify-between"
+                  style={{ "--i": index } as CSSProperties}
                 >
                   <div className="min-w-0">
                     <h2 className="truncate font-medium">
@@ -551,10 +558,11 @@ export function UserAccessPage() {
             <Loading />
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
-              {roles.map((role) => (
+              {roles.map((role, index) => (
                 <article
                   key={role.id}
-                  className="rounded-lg border bg-card p-4"
+                  className="ui-rise rounded-xl border bg-card p-4 transition-shadow hover:shadow-md"
+                  style={{ "--i": index } as CSSProperties}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -635,8 +643,12 @@ export function UserAccessPage() {
           {busy ? (
             <Loading />
           ) : visibleAudit.length ? (
-            visibleAudit.map((event) => (
-              <article key={event.id} className="rounded-lg border p-4">
+            visibleAudit.map((event, index) => (
+              <article
+                key={event.id}
+                className="ui-rise rounded-xl border bg-card p-4"
+                style={{ "--i": index } as CSSProperties}
+              >
                 <div className="flex flex-col justify-between gap-1 sm:flex-row">
                   <strong className="text-sm">
                     {event.action.replaceAll(".", " · ")}

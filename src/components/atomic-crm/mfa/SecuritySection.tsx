@@ -3,25 +3,29 @@ import { ShieldCheck } from "lucide-react";
 import { useAuthProvider, useGetIdentity } from "ra-core";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 import { FieldMessage } from "../access/OffboardDialog";
 import { errorMessage } from "../access/errorMessage";
+import { SectionCard } from "../misc/SectionCard";
 import { MfaEnrollPanel } from "./MfaEnrollPanel";
 import { TrustedDevicesPanel } from "./TrustedDevicesPanel";
 import { MFA_STATUS_KEY, removeFactor, type MfaStatus } from "./mfaApi";
 
 /** Profile card: see, add or remove your own authenticator app. */
-export function SecuritySection() {
+export function SecuritySection({ index = 0 }: { index?: number }) {
   const getMfaStatus = useAuthProvider()?.getMfaStatus as
     (() => Promise<MfaStatus>) | undefined;
-  return getMfaStatus ? <SecurityCard getMfaStatus={getMfaStatus} /> : null;
+  return getMfaStatus ? (
+    <SecurityCard getMfaStatus={getMfaStatus} index={index} />
+  ) : null;
 }
 
 function SecurityCard({
   getMfaStatus,
+  index,
 }: {
   getMfaStatus: () => Promise<MfaStatus>;
+  index: number;
 }) {
   const { identity } = useGetIdentity();
   const queryClient = useQueryClient();
@@ -61,65 +65,61 @@ function SecurityCard({
   };
 
   return (
-    <Card>
-      <CardContent className="space-y-4">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="size-5 text-muted-foreground" />
-          <h2 className="text-xl font-semibold text-muted-foreground">
-            Two-step login
-          </h2>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {data.verifiedFactors.length
-            ? "On. Signing in asks for a code from your authenticator app."
-            : data.requiresMfa
-              ? "Required for your role."
-              : "Off. Add an authenticator app for extra protection."}
-        </p>
-        {data.verifiedFactors.map((factor) => (
-          <div
-            key={factor.id}
-            className="flex items-center justify-between gap-2 rounded-md border p-3 text-sm"
-          >
-            <span>
-              {factor.friendly_name || "Authenticator app"}
-              <span className="block text-xs text-muted-foreground">
-                Added {new Date(factor.created_at).toLocaleDateString()}
-              </span>
+    <SectionCard
+      index={index}
+      icon={ShieldCheck}
+      title="Two-step login"
+      description={
+        data.verifiedFactors.length
+          ? "On. Signing in asks for a code from your authenticator app."
+          : data.requiresMfa
+            ? "Required for your role."
+            : "Off. Add an authenticator app for extra protection."
+      }
+    >
+      {data.verifiedFactors.map((factor) => (
+        <div
+          key={factor.id}
+          className="flex items-center justify-between gap-2 rounded-md border p-3 text-sm"
+        >
+          <span>
+            {factor.friendly_name || "Authenticator app"}
+            <span className="block text-xs text-muted-foreground">
+              Added {new Date(factor.created_at).toLocaleDateString()}
             </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-destructive"
-              disabled={!canRemove || removingId === factor.id}
-              title={
-                canRemove
-                  ? undefined
-                  : "Your role requires two-step login. Add another app first."
-              }
-              onClick={() => void remove(factor.id)}
-            >
-              Remove
-            </Button>
-          </div>
-        ))}
-        <FieldMessage id="mfa-security-error" message={error} />
-        {data.verifiedFactors.length > 0 && <TrustedDevicesPanel />}
-        {isAdding ? (
-          <MfaEnrollPanel
-            onEnrolled={() => {
-              setAdding(false);
-              void refresh();
-            }}
-          />
-        ) : (
-          <Button variant="outline" onClick={() => setAdding(true)}>
-            {data.verifiedFactors.length
-              ? "Add another authenticator"
-              : "Turn on two-step login"}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-destructive"
+            disabled={!canRemove || removingId === factor.id}
+            title={
+              canRemove
+                ? undefined
+                : "Your role requires two-step login. Add another app first."
+            }
+            onClick={() => void remove(factor.id)}
+          >
+            Remove
           </Button>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      ))}
+      <FieldMessage id="mfa-security-error" message={error} />
+      {data.verifiedFactors.length > 0 && <TrustedDevicesPanel />}
+      {isAdding ? (
+        <MfaEnrollPanel
+          onEnrolled={() => {
+            setAdding(false);
+            void refresh();
+          }}
+        />
+      ) : (
+        <Button variant="outline" onClick={() => setAdding(true)}>
+          {data.verifiedFactors.length
+            ? "Add another authenticator"
+            : "Turn on two-step login"}
+        </Button>
+      )}
+    </SectionCard>
   );
 }

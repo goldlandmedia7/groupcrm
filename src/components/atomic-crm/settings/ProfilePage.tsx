@@ -1,5 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
-import { Check, CircleX, Copy, Pencil, Save } from "lucide-react";
+import {
+  Bot,
+  Check,
+  CircleX,
+  Copy,
+  Inbox,
+  Pencil,
+  Save,
+  UserRound,
+} from "lucide-react";
 import {
   email,
   Form,
@@ -19,7 +28,6 @@ import { RecordField } from "@/components/admin/record-field";
 import { SimpleFormIterator } from "@/components/admin/simple-form-iterator";
 import { TextInput } from "@/components/admin/text-input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -36,6 +44,7 @@ import {
 
 import ImageEditorField from "../misc/ImageEditorField";
 import { SecuritySection } from "../mfa/SecuritySection";
+import { SectionCard } from "../misc/SectionCard";
 import type { CrmDataProvider } from "../providers/types";
 import { getSalesErrorNotification } from "../sales/salesErrorNotification";
 import type { Sale, SalesFormData } from "../types";
@@ -181,110 +190,101 @@ const ProfileForm = ({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent>
-          <div className="mb-4 flex flex-row justify-between">
-            <h2 className="text-xl font-semibold text-muted-foreground">
-              {translate("crm.profile.title")}
-            </h2>
-          </div>
-
-          <div className="space-y-4 mb-4">
-            <ImageEditorField
-              source="avatar"
-              type="avatar"
-              onSave={handleAvatarUpdate}
-              linkPosition="right"
+      <SectionCard
+        icon={UserRound}
+        title={translate("crm.profile.title")}
+        description={translate("crm.profile.subtitle", {
+          _: "Your name, photo, email addresses and language.",
+        })}
+      >
+        <div className="space-y-4">
+          <ImageEditorField
+            source="avatar"
+            type="avatar"
+            onSave={handleAvatarUpdate}
+            linkPosition="right"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <TextRender
+              source="first_name"
+              isEditMode={isEditMode}
+              validate={PERSON_NAME}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <TextRender
-                source="first_name"
-                isEditMode={isEditMode}
-                validate={PERSON_NAME}
-              />
-              <TextRender
-                source="last_name"
-                isEditMode={isEditMode}
-                validate={PERSON_NAME}
-              />
-            </div>
-            <TextRender source="email" isEditMode={isEditMode} />
-            <SecondaryEmailsRender isEditMode={isEditMode} />
-            <LanguageSelector />
+            <TextRender
+              source="last_name"
+              isEditMode={isEditMode}
+              validate={PERSON_NAME}
+            />
           </div>
+          <TextRender source="email" isEditMode={isEditMode} />
+          <SecondaryEmailsRender isEditMode={isEditMode} />
+          <LanguageSelector />
+        </div>
 
-          <div className="flex flex-row justify-end gap-2">
-            {!isEditMode && (
-              <>
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={handleClickOpenPasswordChange}
-                >
-                  {translate("crm.profile.password.change")}
-                </Button>
-              </>
-            )}
-
-            <Button
-              type="button"
-              variant={isEditMode ? "ghost" : "outline"}
-              onClick={() => setEditMode(!isEditMode)}
-              className="flex items-center"
-            >
-              {isEditMode ? <CircleX /> : <Pencil />}
-              {isEditMode
-                ? translate("ra.action.cancel")
-                : translate("ra.action.edit")}
-            </Button>
-
-            {isEditMode && (
-              <Button type="submit" disabled={!isDirty} variant="outline">
-                <Save />
-                {translate("ra.action.save")}
+        <div className="flex flex-row justify-end gap-2">
+          {!isEditMode && (
+            <>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={handleClickOpenPasswordChange}
+              >
+                {translate("crm.profile.password.change")}
               </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-      <SecuritySection />
+            </>
+          )}
+
+          <Button
+            type="button"
+            variant={isEditMode ? "ghost" : "outline"}
+            onClick={() => setEditMode(!isEditMode)}
+            className="flex items-center"
+          >
+            {isEditMode ? <CircleX /> : <Pencil />}
+            {isEditMode
+              ? translate("ra.action.cancel")
+              : translate("ra.action.edit")}
+          </Button>
+
+          {isEditMode && (
+            <Button type="submit" disabled={!isDirty} variant="outline">
+              <Save />
+              {translate("ra.action.save")}
+            </Button>
+          )}
+        </div>
+      </SectionCard>
+      <SecuritySection index={1} />
       {import.meta.env.VITE_INBOUND_EMAIL && (
-        <Card>
-          <CardContent>
-            <div className="space-y-4 justify-between">
-              <h2 className="text-xl font-semibold text-muted-foreground">
-                {translate("crm.profile.inbound.title")}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {translate("crm.profile.inbound.description", {
-                  _: "You can start sending emails to your server's inbound email address, e.g. by adding it to the Cc: field. Connect will process the emails and add notes to the corresponding contacts.",
-                  field: "Cc:",
-                })}
-              </p>
-              <CopyPaste value={import.meta.env.VITE_INBOUND_EMAIL} />
-            </div>
-          </CardContent>
-        </Card>
+        <SectionCard
+          index={2}
+          icon={Inbox}
+          title={translate("crm.profile.inbound.title")}
+          description={translate("crm.profile.inbound.description", {
+            _: "You can start sending emails to your server's inbound email address, e.g. by adding it to the Cc: field. Connect will process the emails and add notes to the corresponding contacts.",
+            field: "Cc:",
+          })}
+        >
+          <CopyPaste value={import.meta.env.VITE_INBOUND_EMAIL} />
+        </SectionCard>
       )}
-      <Card>
-        <CardContent>
-          <div className="space-y-4 justify-between">
-            <h2 className="text-xl font-semibold text-muted-foreground">
-              {translate("crm.profile.mcp.title", {
-                _: "MCP Server",
-              })}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {translate("crm.profile.mcp.description", {
-                _: "Use this URL to connect your AI assistant to your CRM data via the Model Context Protocol (MCP).",
-              })}
-            </p>
-            <CopyPaste
-              value={`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mcp`}
-            />
-          </div>
-        </CardContent>
-      </Card>
+      {/* Developer tool: only shown when running locally, never on the site. */}
+      {import.meta.env.DEV && (
+        <SectionCard
+          index={3}
+          icon={Bot}
+          title={translate("crm.profile.mcp.title", {
+            _: "MCP Server",
+          })}
+          description={translate("crm.profile.mcp.description", {
+            _: "Use this URL to connect your AI assistant to your CRM data via the Model Context Protocol (MCP).",
+          })}
+        >
+          <CopyPaste
+            value={`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mcp`}
+          />
+        </SectionCard>
+      )}
     </div>
   );
 };

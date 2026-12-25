@@ -71,7 +71,7 @@ export const DealsPipeline = () => {
               style: "currency",
               currency,
               currencyDisplay: "narrowSymbol",
-              minimumSignificantDigits: 3,
+              maximumSignificantDigits: 3,
             })} , ${findDealLabel(dealStages, deal.stage)}`
           }
           leftAvatar={(deal) => (

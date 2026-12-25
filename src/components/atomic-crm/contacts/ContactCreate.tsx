@@ -1,5 +1,7 @@
 import { CreateBase, Form, useGetIdentity, type MutationMode } from "ra-core";
-import { Card, CardContent, Skeleton } from "@/components/ui/card";
+import { UserPlus } from "lucide-react";
+
+import { SectionCard } from "../misc/SectionCard";
 
 import { ContactInputs } from "./ContactInputs";
 import { FormToolbar } from "../layout/FormToolbar";
@@ -31,13 +33,14 @@ export const ContactCreate = ({
               phone_jsonb: defaultPhoneJsonb,
             }}
           >
-            <Card>
-              <CardContent>
-                <Skeleton className="h-48 w-full rounded-md mb-4" />
-                <ContactInputs />
-                <FormToolbar />
-              </CardContent>
-            </Card>
+            <SectionCard
+              icon={UserPlus}
+              title="New contact"
+              description="Add a person you work with."
+            >
+              <ContactInputs />
+              <FormToolbar />
+            </SectionCard>
           </Form>
         </div>
       </div>
