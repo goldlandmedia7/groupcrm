@@ -718,6 +718,8 @@ export type Message = {
     file_url: string;
     file_type: string;
     file_size?: string;
+    /** Storage path, so a fresh link can be made after file_url expires. */
+    file_path?: string;
   }>;
   reactions?: MessageReaction[];
   project_ref?: string;
