@@ -51,7 +51,10 @@ describe("MessengerPage on a phone", () => {
       </StoryWrapper>,
     );
 
-    // The first conversation opens automatically.
+    // Phones open on the chat list; tapping a chat opens it.
+    await screen
+      .getByRole("button", { name: conversation.name, exact: true })
+      .click();
 
     const actions = [
       screen.getByRole("button", { name: "Members" }),
@@ -86,6 +89,7 @@ describe("MessengerPage read receipts", () => {
   it("marks only a conversation the user belongs to as read, never the default id", async () => {
     // Arrange: no ?c= in the URL, so the page starts on conversation 1, which
     // the user is not a member of (only conversation 7 is listed for them).
+    await page.viewport(1280, 900);
     const screen = await render(
       <StoryWrapper
         authProvider={{

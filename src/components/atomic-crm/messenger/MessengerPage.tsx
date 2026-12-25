@@ -2,27 +2,17 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useGetList, useCreate, useNotify, useGetIdentity } from "ra-core";
 import {
-  Hash,
-  Send,
-  Paperclip,
-  FolderKanban,
-  Handshake,
+  ArrowLeft,
   ChevronRight,
   ExternalLink,
-  Plus,
-  Search,
-  Users,
-  Download,
-  FileText,
-  User,
-  ArrowRight,
-  ArrowLeft,
-  ThumbsUp,
-  Heart,
-  Check,
-  Star,
-  X,
+  FolderKanban,
+  Handshake,
+  Hash,
+  MessageSquarePlus,
   Phone,
+  Upload,
+  User,
+  Users,
   Video,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -39,11 +29,7 @@ import {
 import { generateJoinCode, generateRoomName } from "../meetings/meetingCodes";
 import { NewChannelModal } from "./NewChannelModal";
 import { NewDirectMessageDialog } from "./NewDirectMessageDialog";
-import {
-  byLatestActivity,
-  dmPartnerKey,
-  memberInitials,
-} from "./directMessages";
+import { dmPartnerKey } from "./directMessages";
 import { ConversationMembersDialog } from "./ConversationMembersDialog";
 import { useChatNotifications } from "./useChatNotifications";
 import { useConversationParticipants } from "./useConversationParticipants";
@@ -55,14 +41,21 @@ import {
   type CreateConversationInput,
 } from "./chatApi";
 import { requestCall } from "../calls/callsApi";
-import { AttachProjectModal } from "./AttachProjectModal";
 import { discussionRecordLink, discussionSubject } from "./discussionLinks";
 import { MeetingPanel } from "../meetings/MeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
 import { persistOptimisticMessage } from "./persistMessage";
 import { getAuthUserId } from "../providers/commons/canAccess";
 import { CALL_DIALOG_CLASS } from "../meetings/callDialog";
-import { ChatSkeleton, MessageListSkeleton } from "../misc/Skeletons";
+import { ChatSkeleton } from "../misc/Skeletons";
+import { PageTitle } from "../misc/PageTitle";
+import { ConversationList, type CompanyFilter } from "./ConversationList";
+import { MessageThread, type MessageAttachment } from "./MessageThread";
+import {
+  MessageComposer,
+  type MessageComposerHandle,
+  type StagedAttachment,
+} from "./MessageComposer";
 
 /** Icon-only on phones and tablets (44px tap target), labelled from xl. */
 const HEADER_ACTION_CLASS =
@@ -78,25 +71,18 @@ export const MessengerPage = () => {
   // Active channel id from URL query or default to 1
   const initialConvId = Number(searchParams.get("c")) || 1;
   const [selectedConvId, setSelectedConvId] = useState<number>(initialConvId);
-  const [showMobileChat, setShowMobileChat] = useState<boolean>(true);
+  // Phones open on the chat list unless a link points at one chat.
+  const [showMobileChat, setShowMobileChat] = useState<boolean>(
+    Boolean(searchParams.get("c")),
+  );
 
-  const [companyFilter, setCompanyFilter] = useState<
-    "all" | "goldland" | "abbadi" | "casavera"
-  >("all");
+  const [companyFilter, setCompanyFilter] = useState<CompanyFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [inputText, setInputText] = useState("");
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const composerRef = useRef<MessageComposerHandle>(null);
   const [isNewChannelModalOpen, setIsNewChannelModalOpen] = useState(false);
   const [isNewDmOpen, setIsNewDmOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
-  const [isAttachProjectModalOpen, setIsAttachProjectModalOpen] =
-    useState(false);
-  const [stagedAttachment, setStagedAttachment] = useState<{
-    file_name: string;
-    file_type: string;
-    file_size: string;
-    file_path?: string;
-    file_url?: string;
-  } | null>(null);
   const [activeCall, setActiveCall] = useState<{
     meeting: Meeting;
     mode: "audio" | "video";
@@ -211,8 +197,6 @@ export const MessengerPage = () => {
     }
   };
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
   // Fetch conversations, messages, and projects
   const {
     data: serverConversations = [],
@@ -303,8 +287,6 @@ export const MessengerPage = () => {
     };
   }, [selectedConvId, refetchMessages, refetchConversations]);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   const uploadFileToStorage = async (
     file: File,
     _conversationId: number,
@@ -379,11 +361,6 @@ export const MessengerPage = () => {
     setShowMobileChat(true);
     setSearchParams({ c: id.toString() });
   };
-
-  // Scroll to bottom when conversation or message changes
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [selectedConvId, localMessages.length]);
 
   const activeConversation =
     localConversations.find((c) => c.id === selectedConvId) ||
@@ -462,16 +439,6 @@ export const MessengerPage = () => {
     return true;
   });
 
-  const channelsList = filteredConversations.filter(
-    (c) => c.type === "channel",
-  );
-  const projectChatsList = filteredConversations.filter(
-    (c) => c.type === "project",
-  );
-  const dmChatsList = filteredConversations
-    .filter((c) => c.type === "dm")
-    .sort(byLatestActivity);
-  const leadChatsList = filteredConversations.filter((c) => c.type === "lead");
   const activeRecordLink = discussionRecordLink(activeConversation);
 
   // Current logged in persona from auth identity
@@ -520,12 +487,14 @@ export const MessengerPage = () => {
     void markConversationRead(selectedConvId, authUserId);
   }, [authUserId, selectedConvId, isMemberOfSelected, currentMessageCount]);
 
-  const handleSendMessage = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!inputText.trim() && !stagedAttachment) return;
+  const sendMessage = async (
+    text: string,
+    attachment: StagedAttachment | null,
+  ): Promise<boolean> => {
+    if (!text && !attachment) return false;
 
     // Detect project reference tags like #GL-PRJ-2026-001
-    const matchTag = inputText.match(/#(GL|AT|CV)-PRJ-\d{4}-\d{3}/i);
+    const matchTag = text.match(/#(GL|AT|CV)-PRJ-\d{4}-\d{3}/i);
     let linkedProjRef: string | undefined = undefined;
     let linkedProjId: number | undefined = undefined;
 
@@ -543,7 +512,7 @@ export const MessengerPage = () => {
     // Fail fast if no authenticated user — never send with a dummy ID
     if (!authUserId) {
       notify("Authentication required to send messages", { type: "error" });
-      return;
+      return false;
     }
 
     const newMessage: Message = {
@@ -553,15 +522,18 @@ export const MessengerPage = () => {
       sender_id: authUserId,
       sender_name: currentPersona.fullName || "Unknown",
       sender_role: currentPersona.role || "Employee",
-      body: inputText.trim(),
+      body: text,
       reactions: [],
-      attachments: stagedAttachment
+      attachments: attachment
         ? [
             {
-              file_name: stagedAttachment.file_name,
-              file_type: stagedAttachment.file_type,
-              file_url: stagedAttachment.file_url || "",
-              file_size: stagedAttachment.file_size,
+              file_name: attachment.file_name,
+              file_type: attachment.file_type,
+              file_url: attachment.file_url || "",
+              file_size: attachment.file_size,
+              // The stored path lets a fresh link be made later: the
+              // signed URL above expires after an hour.
+              ...(attachment.file_path && { file_path: attachment.file_path }),
             },
           ]
         : [],
@@ -591,9 +563,8 @@ export const MessengerPage = () => {
         },
         setLocalMessages,
       );
-      setInputText("");
-      setStagedAttachment(null);
       void refetchMessages();
+      return true;
     } catch (error) {
       notify(
         error instanceof Error
@@ -601,7 +572,39 @@ export const MessengerPage = () => {
           : "Message could not be saved. Please try again.",
         { type: "error" },
       );
+      return false;
     }
+  };
+
+  // Attachments open through a fresh short-lived link when the file's path
+  // is known; older messages only have the link saved when they were sent.
+  const openAttachment = async (attachment: MessageAttachment) => {
+    if (!attachment.file_path || !isSupabaseBackendAvailable()) {
+      if (attachment.file_url) {
+        window.open(attachment.file_url, "_blank", "noopener,noreferrer");
+      } else {
+        notify(`${attachment.file_name} is not available to open.`, {
+          type: "info",
+        });
+      }
+      return;
+    }
+    // Open the tab now: browsers block tabs opened after an await.
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    const { data, error } = await getSupabaseClient()
+      .storage.from(ATTACHMENTS_BUCKET)
+      .createSignedUrl(attachment.file_path, 300);
+    const url = error ? attachment.file_url : data?.signedUrl;
+    if (!url) {
+      tab?.close();
+      notify(`${attachment.file_name} could not be opened.`, {
+        type: "error",
+      });
+      return;
+    }
+    if (tab) tab.location.href = url;
+    else window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleRetryMessage = async (message: Message) => {
@@ -755,715 +758,272 @@ export const MessengerPage = () => {
 
   if (conversationsPending) return <ChatSkeleton />;
 
+  const conversationTypeIcon =
+    activeConversation?.type === "project" ? (
+      <FolderKanban className="w-5 h-5" />
+    ) : activeConversation?.type === "lead" ? (
+      <Handshake className="w-5 h-5" />
+    ) : activeConversation?.type === "dm" ? (
+      <User className="w-5 h-5" />
+    ) : (
+      <Hash className="w-5 h-5" />
+    );
+
+  // A placeholder wraps (and looks cut off) when a chat name is long.
+  const activeTitle = conversationTitle(activeConversation);
+  const composerPlaceholder =
+    activeTitle.length > 24
+      ? "Write a message"
+      : `Message ${activeConversation?.type === "channel" ? "#" : ""}${activeTitle}`;
+
+  const emptyThread =
+    activeConversation && activeRecordLink ? (
+      <>
+        <Hash className="w-10 h-10 stroke-1 opacity-50" />
+        <p className="font-semibold text-sm">
+          This chat was created to discuss {activeRecordLink.noun}{" "}
+          {discussionSubject(activeConversation)}
+        </p>
+        <p className="text-xs max-w-sm">
+          Everyone working on it is a member and is notified of new messages.
+          Share updates here instead of a separate group.
+        </p>
+      </>
+    ) : activeConversation?.type === "dm" ? (
+      <>
+        <MessageSquarePlus className="w-10 h-10 stroke-1 opacity-50" />
+        <p className="font-semibold text-sm">
+          Say hello to {conversationTitle(activeConversation)}
+        </p>
+        <p className="text-xs max-w-sm">
+          Only the two of you can see this conversation.
+        </p>
+      </>
+    ) : (
+      <>
+        <Hash className="w-10 h-10 stroke-1 opacity-50" />
+        <p className="font-semibold text-sm">
+          Welcome to #{activeConversation?.name}
+        </p>
+        <p className="text-xs max-w-sm">
+          This is the start of the conversation. Send the first update!
+        </p>
+      </>
+    );
+
+  const hasFiles = (e: React.DragEvent) =>
+    Array.from(e.dataTransfer.types).includes("Files");
+
   return (
-    <div className="w-full h-[calc(100vh-5rem)] flex flex-col pb-4">
-      {/* Top Banner Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/80">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight md:text-2xl text-foreground">
-            <Users className="w-5 h-5 text-primary" />
-            Group Team Messenger & Project Rooms
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Internal departmental coordination, site issue channels, and 1-on-1
-            team messaging.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Company filter */}
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar p-1 bg-muted/40 rounded-xl border border-border text-xs">
-            {(["all", "goldland", "abbadi", "casavera"] as const).map(
-              (comp) => (
-                <button
-                  key={comp}
-                  type="button"
-                  onClick={() => setCompanyFilter(comp)}
-                  className={`shrink-0 whitespace-nowrap px-3 py-1 font-semibold rounded-lg capitalize transition-colors ${
-                    companyFilter === comp
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {comp === "all"
-                    ? "All Channels"
-                    : comp === "goldland"
-                      ? "Goldland"
-                      : comp === "abbadi"
-                        ? "Abbadi"
-                        : "Casavera"}
-                </button>
-              ),
-            )}
-          </div>
-
-          <Button
-            size="sm"
-            onClick={() => setIsNewChannelModalOpen(true)}
-            className="text-xs flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" />
-            New Channel
-          </Button>
-        </div>
+    <div className="w-full h-[calc(100dvh-11rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:h-[calc(100vh-5rem)] flex flex-col md:pb-4">
+      <div className="hidden md:block">
+        <PageTitle
+          title="Messages"
+          subtitle="Talk with your team in channels, project rooms and direct messages."
+        />
       </div>
 
-      {/* Main Two-Column Messenger Body */}
-      <div className="flex-1 flex flex-col md:flex-row gap-4 pt-3 min-h-0 w-full overflow-hidden">
-        {/* Left Sidebar: Channels & DMs */}
-        <div
-          className={`${showMobileChat ? "hidden md:flex" : "flex"} w-full md:w-72 lg:w-80 shrink-0 flex-col rounded-2xl border border-border/70 bg-card/60 backdrop-blur-sm overflow-hidden min-h-0 shadow-sm`}
+      <div className="flex-1 flex flex-col md:flex-row gap-4 pt-1 min-h-0 w-full overflow-hidden">
+        <ConversationList
+          className={showMobileChat ? "hidden md:flex" : "flex"}
+          conversations={filteredConversations}
+          selectedId={selectedConvId}
+          onSelect={selectConversation}
+          titleOf={conversationTitle}
+          search={searchQuery}
+          onSearchChange={setSearchQuery}
+          companyFilter={companyFilter}
+          onCompanyFilterChange={setCompanyFilter}
+          onNewDirectMessage={() => setIsNewDmOpen(true)}
+          onNewChannel={() => setIsNewChannelModalOpen(true)}
+        />
+
+        {/* Active chat */}
+        <section
+          aria-label="Conversation"
+          className={`${showMobileChat ? "flex" : "hidden md:flex"} relative flex-1 min-w-0 flex-col rounded-2xl border border-border/70 bg-card overflow-hidden min-h-0 shadow-sm`}
+          onDragOver={(e) => {
+            if (!activeConversation || !hasFiles(e)) return;
+            e.preventDefault();
+            setIsDraggingFile(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+              setIsDraggingFile(false);
+          }}
+          onDrop={(e) => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            setIsDraggingFile(false);
+            const file = e.dataTransfer.files?.[0];
+            if (file) composerRef.current?.attachFile(file);
+          }}
         >
-          {/* Search channel */}
-          <div className="p-3 border-b border-border/60">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Search channels or DMs..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-background border border-border text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-          </div>
-
-          {/* Channels & DM scrollable container */}
-          <div className="flex-1 overflow-y-auto p-2 space-y-4 text-xs scrollbar-thin">
-            {/* 1. Departmental Channels */}
-            <div className="space-y-1">
-              <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center justify-between">
-                <span>Channels</span>
-                <span>{channelsList.length}</span>
-              </span>
-              <div className="space-y-0.5 pt-1">
-                {channelsList.map((chan) => {
-                  const isSelected = chan.id === selectedConvId;
-                  return (
-                    <button
-                      key={chan.id}
-                      type="button"
-                      onClick={() => selectConversation(chan.id)}
-                      className={`w-full text-left px-2.5 py-2 rounded-xl transition-all flex items-center justify-between gap-2 ${
-                        isSelected
-                          ? "bg-primary text-primary-foreground font-bold shadow-sm"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <Hash className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                        <span className="truncate">{chan.name}</span>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        {chan.unread_count > 0 && !isSelected && (
-                          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-primary text-primary-foreground font-bold">
-                            {chan.unread_count}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 2. Project Site Threads */}
-            <div className="space-y-1">
-              <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center justify-between">
-                <span>Project Rooms</span>
-                <span>{projectChatsList.length}</span>
-              </span>
-              <div className="space-y-0.5 pt-1">
-                {projectChatsList.map((projChan) => {
-                  const isSelected = projChan.id === selectedConvId;
-                  return (
-                    <button
-                      key={projChan.id}
-                      type="button"
-                      onClick={() => selectConversation(projChan.id)}
-                      className={`w-full text-left px-2.5 py-2 rounded-xl transition-all flex items-center justify-between gap-2 ${
-                        isSelected
-                          ? "bg-primary text-primary-foreground font-bold shadow-sm"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <FolderKanban className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                        <span className="truncate">{projChan.name}</span>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        {projChan.unread_count > 0 && !isSelected && (
-                          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-500 text-white font-bold">
-                            {projChan.unread_count}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Lead discussions: one chat per lead, opened from the lead page */}
-            {leadChatsList.length > 0 && (
-              <div className="space-y-1">
-                <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center justify-between">
-                  <span>Lead discussions</span>
-                  <span>{leadChatsList.length}</span>
-                </span>
-                <div className="space-y-0.5 pt-1">
-                  {leadChatsList.map((leadChat) => {
-                    const isSelected = leadChat.id === selectedConvId;
-                    return (
-                      <button
-                        key={leadChat.id}
-                        type="button"
-                        onClick={() => selectConversation(leadChat.id)}
-                        className={`w-full text-left px-2.5 py-2 rounded-xl transition-all flex items-center justify-between gap-2 ${
-                          isSelected
-                            ? "bg-primary text-primary-foreground font-bold shadow-sm"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 truncate">
-                          <Handshake className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                          <span className="truncate">{leadChat.name}</span>
-                        </div>
-                        {leadChat.unread_count > 0 && !isSelected && (
-                          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-primary text-primary-foreground font-bold">
-                            {leadChat.unread_count}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* 3. Direct Messages */}
-            <div className="space-y-1">
-              <span className="px-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 flex items-center justify-between">
-                <span>Direct Messages</span>
-                <button
-                  type="button"
-                  onClick={() => setIsNewDmOpen(true)}
-                  aria-label="New direct message"
-                  className="p-0.5 rounded hover:bg-muted hover:text-foreground"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </span>
-              <div className="space-y-0.5 pt-1">
-                {dmChatsList.map((dm) => {
-                  const isSelected = dm.id === selectedConvId;
-                  return (
-                    <button
-                      key={dm.id}
-                      type="button"
-                      onClick={() => selectConversation(dm.id)}
-                      className={`w-full text-left px-2.5 py-2 rounded-xl transition-all flex items-center justify-between gap-2 ${
-                        isSelected
-                          ? "bg-primary text-primary-foreground font-bold shadow-sm"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <div
-                          className="w-6 h-6 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-[10px] shrink-0"
-                          aria-hidden="true"
-                        >
-                          {memberInitials(conversationTitle(dm))}
-                        </div>
-                        <span className="truncate">
-                          {conversationTitle(dm)}
-                        </span>
-                      </div>
-                      {dm.unread_count > 0 && !isSelected && (
-                        <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-primary text-primary-foreground font-bold">
-                          {dm.unread_count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Active Chat Pane */}
-        <div
-          className={`${showMobileChat ? "flex" : "hidden md:flex"} flex-1 min-w-0 flex-col rounded-2xl border border-border/70 bg-card overflow-hidden min-h-0 shadow-sm`}
-        >
-          {/* Active Chat Header: one row on every screen size; actions
-              collapse to labelled icon buttons on narrow screens. */}
-          <div className="p-3 sm:p-4 border-b border-border/70 flex items-center justify-between gap-2 bg-muted/20">
-            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-              {/* Mobile Back Button */}
-              <button
-                type="button"
-                onClick={() => setShowMobileChat(false)}
-                aria-label="Back to conversations"
-                className="md:hidden relative z-10 inline-flex size-11 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0 touch-manipulation"
-                title="Back to Channels"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-
-              <div className="hidden sm:flex w-10 h-10 rounded-2xl bg-primary/10 text-primary items-center justify-center shrink-0">
-                {activeConversation?.type === "project" ? (
-                  <FolderKanban className="w-5 h-5" />
-                ) : activeConversation?.type === "lead" ? (
-                  <Handshake className="w-5 h-5" />
-                ) : activeConversation?.type === "dm" ? (
-                  <User className="w-5 h-5" />
-                ) : (
-                  <Hash className="w-5 h-5" />
-                )}
-              </div>
-
-              <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-2">
-                  <h2 className="truncate text-base font-bold text-foreground">
-                    {conversationTitle(activeConversation)}
-                  </h2>
-                  <span className="hidden shrink-0 sm:inline-flex">
-                    {getCompanyBadge(activeConversation?.operating_company)}
-                  </span>
-                </div>
-                {activeRecordLink ? (
-                  <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                    <span className="truncate">
-                      {activeRecordLink.noun === "lead"
-                        ? "Lead discussion"
-                        : "Project discussion"}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <Link
-                      to={activeRecordLink.to}
-                      className="inline-flex shrink-0 items-center font-medium text-primary hover:underline"
-                    >
-                      {activeRecordLink.label}
-                      <ChevronRight className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                    {activeConversation?.type === "dm"
-                      ? dmPartner(activeConversation)?.email ||
-                        "Private conversation"
-                      : activeConversation?.description ||
-                        "Active team discussion thread."}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Call & Project Hub Actions */}
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {activeConversation && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsMembersOpen(true)}
-                  className={HEADER_ACTION_CLASS}
-                  aria-label="Members"
-                  title="Members"
-                >
-                  <Users className="w-4 h-4" />
-                  <span className="hidden xl:inline">Members</span>
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleStartInstantCall("audio")}
-                className={HEADER_ACTION_CLASS}
-                aria-label="Start voice call"
-                title="Start Voice Call"
-              >
-                <Phone className="w-4 h-4 text-emerald-500" />
-                <span className="hidden xl:inline">Voice Call</span>
+          {!activeConversation ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+              <MessageSquarePlus className="size-10 stroke-1 text-muted-foreground" />
+              <p className="text-sm font-semibold text-foreground">
+                No chats yet
+              </p>
+              <p className="max-w-xs text-xs text-muted-foreground">
+                Message a colleague to start a conversation. Channels you are
+                added to appear on the left.
+              </p>
+              <Button size="sm" onClick={() => setIsNewDmOpen(true)}>
+                Message a colleague
               </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleStartInstantCall("video")}
-                className={HEADER_ACTION_CLASS}
-                aria-label="Start video call"
-                title="Start Video Meeting"
-              >
-                <Video className="w-4 h-4 text-primary" />
-                <span className="hidden xl:inline">Video Call</span>
-              </Button>
-
-              {activeConversation?.project_id && !activeRecordLink && (
-                <Button
-                  variant="outline"
-                  className={`${HEADER_ACTION_CLASS} text-primary border-primary/30 hover:bg-primary/10 font-bold`}
-                  aria-label={`Open project ${activeConversation.project_name ?? ""}`.trim()}
-                  title={`View Project Hub (${activeConversation.project_name})`}
-                  nativeButton={false}
-                  render={
-                    <Link
-                      to={`/projects/${activeConversation.project_id}/show`}
-                    />
-                  }
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  <span className="hidden xl:inline">Project Hub</span>
-                </Button>
-              )}
             </div>
-          </div>
+          ) : (
+            <>
+              {/* Header: one row on every screen size; actions collapse to
+                  labelled icon buttons on narrow screens. */}
+              <div className="p-3 sm:p-4 border-b border-border/70 flex items-center justify-between gap-2 bg-muted/20">
+                <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileChat(false)}
+                    aria-label="Back to conversations"
+                    className="md:hidden relative z-10 inline-flex size-11 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0 touch-manipulation"
+                    title="Back to chats"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
 
-          {/* Messages Scroll Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs scrollbar-thin">
-            {messagesLoading && currentMessages.length === 0 ? (
-              <MessageListSkeleton />
-            ) : currentMessages.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-8 text-muted-foreground space-y-2">
-                <Hash className="w-10 h-10 stroke-1 opacity-50" />
-                {activeConversation && activeRecordLink ? (
-                  <>
-                    <p className="font-semibold text-sm">
-                      This chat was created to discuss {activeRecordLink.noun}{" "}
-                      {discussionSubject(activeConversation)}
-                    </p>
-                    <p className="text-xs max-w-sm">
-                      Everyone working on it is a member and is notified of new
-                      messages. Share updates here instead of a separate group.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-semibold text-sm">
-                      Welcome to #{activeConversation?.name}
-                    </p>
-                    <p className="text-xs max-w-sm">
-                      This is the start of the #{activeConversation?.name}{" "}
-                      conversation. Send the first update!
-                    </p>
-                  </>
-                )}
-              </div>
-            ) : (
-              currentMessages.map((msg, index) => {
-                const prevMsg = currentMessages[index - 1];
-                const showDateHeader =
-                  !prevMsg ||
-                  new Date(prevMsg.created_at).toDateString() !==
-                    new Date(msg.created_at).toDateString();
-
-                return (
-                  <div key={msg.id} className="space-y-3">
-                    {showDateHeader && (
-                      <div className="flex items-center justify-center my-3">
-                        <span className="px-3 py-1 rounded-full text-[10px] font-semibold bg-muted/60 text-muted-foreground border border-border/50">
-                          {new Date(msg.created_at).toLocaleDateString(
-                            "en-AE",
-                            {
-                              weekday: "short",
-                              month: "short",
-                              day: "numeric",
-                            },
-                          )}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="flex items-start gap-3 group">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 ring-2 ring-primary/20">
-                        {msg.sender_name?.slice(0, 1) || "U"}
-                      </div>
-
-                      <div className="flex-1 space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-foreground">
-                            {msg.sender_name || "Team Member"}
-                          </span>
-                          {msg.sender_role && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-muted/70 text-muted-foreground font-medium">
-                              {msg.sender_role}
-                            </span>
-                          )}
-                          <span className="text-[10px] text-muted-foreground/70 tabular-nums ml-auto">
-                            {new Date(msg.created_at).toLocaleTimeString(
-                              "en-AE",
-                              {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              },
-                            )}
-                          </span>
-                        </div>
-
-                        {/* Message body */}
-                        <div className="p-3 rounded-2xl bg-muted/25 border border-border/50 text-foreground leading-relaxed text-xs">
-                          {msg.body}
-
-                          {/* Clickable project tag link */}
-                          {msg.project_ref && msg.project_id && (
-                            <div className="mt-2.5 pt-2 border-t border-border/40 flex items-center justify-between">
-                              <span className="inline-flex items-center gap-1 tracking-wide tabular-nums text-[11px] font-bold text-primary">
-                                <FolderKanban className="w-3 h-3" />
-                                {msg.project_ref}
-                              </span>
-                              <Link
-                                to={`/projects/${msg.project_id}/show`}
-                                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"
-                              >
-                                Jump to Project Hub{" "}
-                                <ArrowRight className="w-3 h-3" />
-                              </Link>
-                            </div>
-                          )}
-                        </div>
-
-                        {msg.delivery_status &&
-                          msg.delivery_status !== "sent" && (
-                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                              <span>
-                                {msg.delivery_status === "pending"
-                                  ? "Sending…"
-                                  : "Could not send"}
-                              </span>
-                              {msg.delivery_status === "failed" && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-6 px-2 text-[10px]"
-                                  onClick={() => void handleRetryMessage(msg)}
-                                >
-                                  Retry
-                                </Button>
-                              )}
-                            </div>
-                          )}
-
-                        {/* Attachments Card */}
-                        {msg.attachments && msg.attachments.length > 0 && (
-                          <div className="space-y-1 pt-1">
-                            {msg.attachments.map((att, i) => (
-                              <div
-                                key={i}
-                                className="p-2.5 rounded-xl border border-border/70 bg-background/80 flex items-center justify-between gap-3 max-w-sm"
-                              >
-                                <div className="flex items-center gap-2 truncate">
-                                  <FileText className="w-4 h-4 text-primary shrink-0" />
-                                  <div className="truncate">
-                                    <p className="font-semibold text-xs truncate text-foreground">
-                                      {att.file_name}
-                                    </p>
-                                    {att.file_size && (
-                                      <span className="text-[10px] text-muted-foreground tabular-nums">
-                                        {att.file_size}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 w-7 p-0 shrink-0"
-                                  onClick={() => {
-                                    const url = (att as { file_url?: string })
-                                      .file_url;
-                                    if (url) {
-                                      window.open(
-                                        url,
-                                        "_blank",
-                                        "noopener,noreferrer",
-                                      );
-                                    } else {
-                                      notify(
-                                        `Downloading ${att.file_name}...`,
-                                        {
-                                          type: "info",
-                                        },
-                                      );
-                                    }
-                                  }}
-                                >
-                                  <Download className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground" />
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Reactions bar */}
-                        <div className="flex items-center gap-1 pt-1">
-                          {msg.reactions &&
-                            msg.reactions.map((react, i) => {
-                              const userHasReacted = react.users
-                                .map(String)
-                                .includes(authUserId ?? "");
-                              return (
-                                <button
-                                  key={i}
-                                  type="button"
-                                  onClick={() =>
-                                    toggleReaction(msg.id, react.emoji)
-                                  }
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border transition-colors ${
-                                    userHasReacted
-                                      ? "bg-primary/15 border-primary text-primary font-bold"
-                                      : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted"
-                                  }`}
-                                >
-                                  {react.emoji === "like" ? (
-                                    <ThumbsUp className="w-3 h-3 text-primary" />
-                                  ) : react.emoji === "love" ? (
-                                    <Heart className="w-3 h-3 text-rose-500" />
-                                  ) : react.emoji === "check" ? (
-                                    <Check className="w-3 h-3 text-emerald-500" />
-                                  ) : (
-                                    <Star className="w-3 h-3 text-amber-500" />
-                                  )}
-                                  <span>{react.count}</span>
-                                </button>
-                              );
-                            })}
-
-                          {/* Quick Add Reaction Popover triggers */}
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1">
-                            {[
-                              { key: "like", icon: ThumbsUp, label: "Like" },
-                              { key: "check", icon: Check, label: "Check" },
-                              { key: "star", icon: Star, label: "Star" },
-                              { key: "love", icon: Heart, label: "Love" },
-                            ].map((item) => (
-                              <button
-                                key={item.key}
-                                type="button"
-                                title={item.label}
-                                onClick={() => toggleReaction(msg.id, item.key)}
-                                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                              >
-                                <item.icon className="w-3 h-3" />
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                  <div className="hidden sm:flex w-10 h-10 rounded-2xl bg-primary/10 text-primary items-center justify-center shrink-0">
+                    {conversationTypeIcon}
                   </div>
-                );
-              })
-            )}
-            <div ref={messagesEndRef} />
-          </div>
 
-          {/* Composer / Input Area */}
-          <div className="p-3 border-t border-border/70 bg-muted/10 space-y-2">
-            {stagedAttachment && (
-              <div className="flex items-center justify-between p-2 rounded-xl bg-primary/10 border border-primary/30 text-xs">
-                <span className="flex items-center gap-1.5 font-medium text-foreground">
-                  <FileText className="w-3.5 h-3.5 text-primary" />
-                  Attachment: <strong>{stagedAttachment.file_name}</strong> (
-                  {stagedAttachment.file_size})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setStagedAttachment(null)}
-                  className="text-muted-foreground hover:text-foreground p-0.5"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            <form onSubmit={handleSendMessage} className="space-y-2">
-              <div className="relative">
-                <textarea
-                  rows={2}
-                  placeholder={`Message #${activeConversation?.name || "chat"} (Enter to send, Shift+Enter for new line)...`}
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMessage();
-                    }
-                  }}
-                  className="w-full p-3 pr-12 rounded-xl bg-background border border-border text-foreground text-xs placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary resize-none"
-                />
-
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="absolute right-2.5 bottom-3 h-8 w-8 p-0 rounded-lg shadow-sm"
-                  disabled={!inputText.trim() && !stagedAttachment}
-                >
-                  <Send className="w-4 h-4" />
-                </Button>
-              </div>
-
-              {/* Action Toolbar */}
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-1">
-                  {/* Link Project button */}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsAttachProjectModalOpen(true)}
-                    className="h-7 text-xs flex items-center gap-1 text-muted-foreground hover:text-foreground"
-                  >
-                    <FolderKanban className="w-3.5 h-3.5 text-primary" />
-                    Link Project
-                  </Button>
-
-                  {/* Attach Document */}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="h-7 text-xs flex items-center gap-1 text-muted-foreground hover:text-foreground"
-                  >
-                    <Paperclip className="w-3.5 h-3.5" />
-                    Attach File
-                  </Button>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target?.files?.[0];
-                      if (!file) return;
-                      const uploadResult = await uploadFileToStorage(
-                        file,
-                        selectedConvId,
-                        activeConversation?.tenant_id,
-                      );
-                      if (uploadResult) {
-                        setStagedAttachment(uploadResult);
-                        notify(`Attached ${uploadResult.file_name}`, {
-                          type: "info",
-                        });
-                      }
-                      e.target.value = "";
-                    }}
-                  />
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <h2 className="truncate text-base font-bold text-foreground">
+                        {conversationTitle(activeConversation)}
+                      </h2>
+                      <span className="hidden shrink-0 sm:inline-flex">
+                        {getCompanyBadge(activeConversation.operating_company)}
+                      </span>
+                    </div>
+                    {activeRecordLink ? (
+                      <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                        <span className="truncate">
+                          {activeRecordLink.noun === "lead"
+                            ? "Lead discussion"
+                            : "Project discussion"}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <Link
+                          to={activeRecordLink.to}
+                          className="inline-flex shrink-0 items-center font-medium text-primary hover:underline"
+                        >
+                          {activeRecordLink.label}
+                          <ChevronRight
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                        {activeConversation.type === "dm"
+                          ? dmPartner(activeConversation)?.email ||
+                            "Private conversation"
+                          : activeConversation.description ||
+                            "Team conversation"}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
-                <span className="text-[11px] text-muted-foreground">
-                  Posting as{" "}
-                  <strong>
-                    {currentPersona.fullName ||
-                      currentPersona.email ||
-                      "Unknown"}
-                  </strong>
-                </span>
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsMembersOpen(true)}
+                    className={HEADER_ACTION_CLASS}
+                    aria-label="Members"
+                    title="Members"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span className="hidden xl:inline">Members</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleStartInstantCall("audio")}
+                    className={HEADER_ACTION_CLASS}
+                    aria-label="Start voice call"
+                    title="Start voice call"
+                  >
+                    <Phone className="w-4 h-4 text-emerald-500" />
+                    <span className="hidden xl:inline">Voice call</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleStartInstantCall("video")}
+                    className={HEADER_ACTION_CLASS}
+                    aria-label="Start video call"
+                    title="Start video call"
+                  >
+                    <Video className="w-4 h-4 text-primary" />
+                    <span className="hidden xl:inline">Video call</span>
+                  </Button>
+                  {activeConversation.project_id && !activeRecordLink && (
+                    <Button
+                      variant="outline"
+                      className={`${HEADER_ACTION_CLASS} text-primary border-primary/30 hover:bg-primary/10 font-bold`}
+                      aria-label={`Open project ${activeConversation.project_name ?? ""}`.trim()}
+                      title={`Open project (${activeConversation.project_name})`}
+                      nativeButton={false}
+                      render={
+                        <Link
+                          to={`/projects/${activeConversation.project_id}/show`}
+                        />
+                      }
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      <span className="hidden xl:inline">Project</span>
+                    </Button>
+                  )}
+                </div>
               </div>
-            </form>
-          </div>
-        </div>
+
+              <MessageThread
+                conversationId={selectedConvId}
+                messages={currentMessages}
+                isLoading={messagesLoading}
+                authUserId={authUserId}
+                emptyState={emptyThread}
+                onToggleReaction={(id, key) => void toggleReaction(id, key)}
+                onRetry={(message) => void handleRetryMessage(message)}
+                onOpenAttachment={(attachment) =>
+                  void openAttachment(attachment)
+                }
+              />
+
+              <MessageComposer
+                ref={composerRef}
+                conversationId={selectedConvId}
+                placeholder={composerPlaceholder}
+                projects={projects}
+                onSend={sendMessage}
+                onUpload={(file) =>
+                  uploadFileToStorage(
+                    file,
+                    selectedConvId,
+                    activeConversation.tenant_id,
+                  )
+                }
+              />
+
+              {isDraggingFile && (
+                <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-primary/10 text-sm font-semibold text-foreground backdrop-blur-[1px]">
+                  <Upload className="size-6 text-primary" />
+                  Drop to attach to this chat
+                </div>
+              )}
+            </>
+          )}
+        </section>
       </div>
 
       {/* New Channel Modal */}
@@ -1495,18 +1055,6 @@ export const MessengerPage = () => {
           onLeft={() => void refetchConversations()}
         />
       )}
-
-      {/* Attach Project Modal */}
-      <AttachProjectModal
-        isOpen={isAttachProjectModalOpen}
-        onClose={() => setIsAttachProjectModalOpen(false)}
-        projects={projects}
-        onSelectProject={(proj) => {
-          setInputText((prev) =>
-            prev ? `${prev} #${proj.reference_no}` : `#${proj.reference_no} `,
-          );
-        }}
-      />
 
       {/* LiveKit Instant Call Modal */}
       <Dialog
