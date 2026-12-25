@@ -25,6 +25,11 @@ import deals from "../deals";
 import leads from "../leads";
 import projects from "../projects";
 import { MyDayPage } from "../my-day/MyDayPage";
+const CompanyDrivePage = lazy(() =>
+  import("../files/CompanyDrivePage").then((m) => ({
+    default: m.CompanyDrivePage,
+  })),
+);
 const PortalsPage = lazy(() =>
   import("../portals/PortalsPage").then((m) => ({ default: m.PortalsPage })),
 );
@@ -414,6 +419,20 @@ const DesktopAdmin = (
           }
         />
         <Route
+          path="/files"
+          element={
+            <CanAccess
+              resource="drive"
+              action="list"
+              accessDenied={<AccessDeniedPage />}
+            >
+              <LazyRoute>
+                <CompanyDrivePage />
+              </LazyRoute>
+            </CanAccess>
+          }
+        />
+        <Route
           path="/performance"
           element={
             <CanAccess
@@ -662,6 +681,20 @@ const MobileAdmin = (
               >
                 <LazyRoute>
                   <PortalsPage />
+                </LazyRoute>
+              </CanAccess>
+            }
+          />
+          <Route
+            path="/files"
+            element={
+              <CanAccess
+                resource="drive"
+                action="list"
+                accessDenied={<AccessDeniedPage />}
+              >
+                <LazyRoute>
+                  <CompanyDrivePage />
                 </LazyRoute>
               </CanAccess>
             }

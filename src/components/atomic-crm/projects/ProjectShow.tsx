@@ -17,6 +17,7 @@ import {
   Pencil,
   Trash2,
   History,
+  FolderOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,7 @@ import { EditProjectModal } from "./EditProjectModal";
 import { DeleteProjectDialog } from "./DeleteProjectDialog";
 import { ProjectLeadName } from "./ProjectLeadName";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
+import { ProjectFilesTab } from "../files/ProjectFilesTab";
 import { formatProjectDate } from "./projectStatus";
 import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import type { Project } from "../types";
@@ -62,6 +64,7 @@ export const ProjectShow = () => {
     | "gantt"
     | "team"
     | "documents"
+    | "files"
     | "notes"
     | "history";
   const validTabs: TabType[] = [
@@ -71,6 +74,7 @@ export const ProjectShow = () => {
     "gantt",
     "team",
     "documents",
+    "files",
     "notes",
     "history",
   ];
@@ -477,6 +481,19 @@ export const ProjectShow = () => {
 
           <button
             type="button"
+            onClick={() => handleTabSelect("files")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all border-b-2 whitespace-nowrap ${
+              activeTab === "files"
+                ? "border-primary text-primary bg-primary/5"
+                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
+            }`}
+          >
+            <FolderOpen className="w-4 h-4" />
+            Files
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleTabSelect("notes")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition-all border-b-2 whitespace-nowrap ${
               activeTab === "notes"
@@ -539,6 +556,8 @@ export const ProjectShow = () => {
         {activeTab === "documents" && (
           <DocumentsNOCTab project={project} onRefresh={refetch} />
         )}
+
+        {activeTab === "files" && <ProjectFilesTab project={project} />}
 
         {activeTab === "notes" && <ProjectNotesTab project={project} />}
 
