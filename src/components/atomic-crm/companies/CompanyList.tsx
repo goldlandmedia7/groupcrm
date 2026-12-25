@@ -1,4 +1,5 @@
 import { useGetIdentity, useListContext, useTranslate } from "ra-core";
+import { PageTitle } from "../misc/PageTitle";
 import { CreateButton } from "@/components/admin/create-button";
 import { ExportButton } from "@/components/admin/export-button";
 import { List } from "@/components/admin/list";
@@ -17,7 +18,12 @@ export const CompanyList = () => {
   if (!identity) return null;
   return (
     <List
-      title={false}
+      title={
+        <PageTitle
+          title="Companies"
+          subtitle="Client organisations, with their contacts and leads."
+        />
+      }
       perPage={25}
       sort={{ field: "name", order: "ASC" }}
       actions={<CompanyListActions />}

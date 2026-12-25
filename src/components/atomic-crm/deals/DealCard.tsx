@@ -90,7 +90,7 @@ export const DealCardContent = ({
           } ${
             snapshot?.isDragging
               ? "opacity-90 transform rotate-1 shadow-lg"
-              : "shadow-sm hover:shadow-md"
+              : "shadow-sm hover:-translate-y-0.5 hover:shadow-md"
           }`}
         >
           <CardContent className="px-3 py-1 flex flex-col gap-1.5">

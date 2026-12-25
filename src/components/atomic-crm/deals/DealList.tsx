@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PageTitle } from "../misc/PageTitle";
 import type { InputProps } from "ra-core";
 import {
   useCanAccess,
@@ -87,7 +88,12 @@ const DealList = () => {
       key={activeTenantId}
       perPage={100}
       filter={{ "archived_at@is": null, ...companyFilter }}
-      title={false}
+      title={
+        <PageTitle
+          title="Leads"
+          subtitle="Enquiries by stage, from first contact to won."
+        />
+      }
       sort={{ field: "index", order: "DESC" }}
       filters={dealFilters}
       actions={<DealActions />}

@@ -15,7 +15,7 @@ import {
   useResourceDefinition,
   useTranslate,
 } from "ra-core";
-import type { ReactElement, ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { CreateButton } from "@/components/admin/create-button";
 import { ExportButton } from "@/components/admin/export-button";
@@ -143,9 +143,13 @@ export const ListView = <RecordType extends RaRecord = RaRecord>(
 
       <FilterContext.Provider value={filters}>
         <div className="flex justify-between items-start flex-wrap gap-2 my-2">
-          <h2 className="text-2xl font-bold tracking-tight mb-2">
-            {finalTitle}
-          </h2>
+          {isValidElement(finalTitle) ? (
+            finalTitle
+          ) : (
+            <h2 className="text-2xl font-bold tracking-tight mb-2">
+              {finalTitle}
+            </h2>
+          )}
           {actions ?? (
             <div className="flex items-center gap-2">
               {filters && filters.length > 0 ? <FilterButton /> : null}

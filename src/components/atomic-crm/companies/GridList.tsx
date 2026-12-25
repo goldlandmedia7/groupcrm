@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { RecordContextProvider, useListContext, useTranslate } from "ra-core";
 
 import type { Company } from "../types";
@@ -31,9 +32,11 @@ const LoadedGridList = () => {
         gridTemplateColumns: "repeat(auto-fill, minmax(min(150px, 100%), 1fr))",
       }}
     >
-      {data.map((record) => (
+      {data.map((record, index) => (
         <RecordContextProvider key={record.id} value={record}>
-          <CompanyCard />
+          <div className="ui-rise" style={{ "--i": index } as CSSProperties}>
+            <CompanyCard />
+          </div>
         </RecordContextProvider>
       ))}
 
