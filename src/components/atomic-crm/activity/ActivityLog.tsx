@@ -23,6 +23,13 @@ export function ActivityLog({
         sort={{ field: "date", order: "DESC" }}
         perPage={pageSize}
         disableSyncWithLocation
+        // activity_log is a security_invoker view: each row is filtered by
+        // the RLS of the contact, company, deal or note it comes from, and
+        // there is no activity_log permission. ra-core's own list check
+        // would ask for "activity_log.list", be refused, and redirect the
+        // whole page (the dashboard) to Access denied. Pages showing the
+        // feed are already behind sign-in.
+        disableAuthentication
       >
         <ActivityLogIterator />
       </InfiniteListBase>
