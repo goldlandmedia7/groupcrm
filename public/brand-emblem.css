@@ -1,0 +1,373 @@
+/*
+ * Connect emblem: the gold "C" around a Dubai skyline and an approved
+ * document, a leaf sprig, the CONNECT wordmark and the three companies.
+ * Drawn as SVG and text, animated with CSS only.
+ *
+ * Loaded by index.html for the first-paint splash and used, unchanged, by
+ * the app's full-screen loader (src/components/atomic-crm/brand/BrandEmblem.tsx).
+ * The markup lives in both places; this file is the only copy of the styles.
+ */
+
+.emblem {
+  --emblem-gold-1: #f8e3a8;
+  --emblem-gold-2: #d6a646;
+  --emblem-gold-3: #9c6a17;
+  --emblem-green: #3ccf62;
+  --emblem-ink: #a8741c;
+  --emblem-muted: #6f6450;
+  --emblem-strip-bg: rgba(255, 250, 238, 0.7);
+  --emblem-size: clamp(9rem, 28vmin, 13rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  text-align: center;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+.dark .emblem,
+html.dark .emblem {
+  --emblem-ink: #e9c779;
+  --emblem-muted: #c9bc9a;
+  --emblem-strip-bg: rgba(8, 24, 17, 0.55);
+}
+
+.emblem-art {
+  width: var(--emblem-size);
+  height: var(--emblem-size);
+  overflow: visible;
+  filter: drop-shadow(0 0.6rem 1.4rem rgba(156, 106, 23, 0.25));
+}
+
+/* Wordmark ---------------------------------------------------------------- */
+
+.emblem-word {
+  position: relative;
+  margin: 0;
+  font-size: clamp(1.9rem, 7vmin, 2.9rem);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  /* Letter spacing also pads the end; pull it back so the word centres. */
+  margin-right: -0.16em;
+  line-height: 1;
+  color: var(--emblem-ink);
+  white-space: nowrap;
+}
+.emblem-word::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 38%,
+    rgba(255, 247, 222, 0.95) 50%,
+    transparent 62%
+  );
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  opacity: 0;
+}
+.emblem-letter {
+  display: inline-block;
+}
+
+.emblem-tagline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: -0.35rem;
+  font-size: clamp(0.7rem, 2.2vmin, 0.85rem);
+  font-weight: 500;
+  letter-spacing: 0.38em;
+  margin-right: -0.38em;
+  color: var(--emblem-muted);
+  white-space: nowrap;
+}
+.emblem-tagline::before,
+.emblem-tagline::after {
+  content: "";
+  width: clamp(1.5rem, 6vmin, 2.75rem);
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--emblem-green));
+}
+.emblem-tagline::after {
+  background: linear-gradient(90deg, var(--emblem-green), transparent);
+  margin-left: -0.38em;
+}
+
+/* Companies strip --------------------------------------------------------- */
+
+.emblem-companies {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.6rem, 2.5vmin, 1.1rem);
+  margin: 0.4rem 0 0;
+  padding: 0.6rem clamp(0.8rem, 3vmin, 1.4rem);
+  list-style: none;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 166, 70, 0.55);
+  background: var(--emblem-strip-bg);
+  box-shadow:
+    0 0 0 1px rgba(248, 227, 168, 0.08) inset,
+    0 0.5rem 1.5rem -0.8rem rgba(156, 106, 23, 0.45);
+}
+.emblem-company {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  line-height: 1.1;
+}
+.emblem-company + .emblem-company {
+  padding-left: clamp(0.6rem, 2.5vmin, 1.1rem);
+  border-left: 1px solid rgba(214, 166, 70, 0.45);
+}
+.emblem-company-name {
+  font-size: clamp(0.62rem, 2.4vmin, 0.85rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--emblem-ink);
+  white-space: nowrap;
+}
+.emblem-company-name em {
+  font-style: normal;
+  color: var(--emblem-green);
+}
+.emblem-company-sub {
+  font-size: clamp(0.45rem, 1.5vmin, 0.58rem);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--emblem-muted);
+  white-space: nowrap;
+}
+
+/* Loading dots ------------------------------------------------------------ */
+
+.emblem-dots {
+  display: inline-flex;
+  gap: 0.45rem;
+  margin-top: 0.4rem;
+}
+.emblem-dots span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--emblem-gold-2);
+  opacity: 0.25;
+}
+.emblem-dots span:nth-child(3) {
+  background: var(--emblem-green);
+}
+
+/* Motion: everything ends in its final, readable state -------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .emblem-art {
+    animation: emblem-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .emblem-ring {
+    stroke-dasharray: 100;
+    animation: emblem-draw 1100ms cubic-bezier(0.65, 0, 0.35, 1) 120ms both;
+  }
+  .emblem-swoosh {
+    stroke-dasharray: 100;
+    animation: emblem-draw 850ms cubic-bezier(0.65, 0, 0.35, 1) 520ms both;
+  }
+  .emblem-building {
+    animation: emblem-rise 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(650ms + var(--i, 0) * 90ms);
+  }
+  .emblem-doc {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: emblem-doc 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 1050ms both;
+  }
+  .emblem-check {
+    stroke-dasharray: 100;
+    animation: emblem-draw 420ms cubic-bezier(0.65, 0, 0.35, 1) 1450ms both;
+  }
+  .emblem-leaf {
+    transform-box: fill-box;
+    transform-origin: 0% 100%;
+    animation:
+      emblem-grow 700ms cubic-bezier(0.34, 1.56, 0.64, 1) 1250ms both,
+      emblem-sway 3.2s ease-in-out 2s infinite;
+  }
+  .emblem-letter {
+    animation: emblem-letter 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(900ms + var(--i, 0) * 60ms);
+  }
+  .emblem-word::after {
+    animation: emblem-shimmer 2800ms ease-in-out 1900ms infinite both;
+  }
+  .emblem-tagline {
+    animation: emblem-fade 700ms ease-out 1450ms both;
+  }
+  .emblem-tagline::before,
+  .emblem-tagline::after {
+    animation: emblem-line 700ms ease-out 1550ms both;
+  }
+  .emblem-tagline::before {
+    transform-origin: 100% 50%;
+  }
+  .emblem-tagline::after {
+    transform-origin: 0% 50%;
+  }
+  .emblem-companies {
+    animation:
+      emblem-fade 700ms ease-out 1750ms both,
+      emblem-strip-glow 2800ms ease-in-out 2600ms infinite;
+  }
+  .emblem-dots span {
+    animation: emblem-wave 1.2s ease-in-out infinite;
+  }
+  .emblem-dots span:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .emblem-dots span:nth-child(3) {
+    animation-delay: 0.24s;
+  }
+  .emblem-dots span:nth-child(4) {
+    animation-delay: 0.36s;
+  }
+  .emblem-dots span:nth-child(5) {
+    animation-delay: 0.48s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emblem-dots span {
+    opacity: 0.6;
+  }
+}
+
+@keyframes emblem-pop {
+  from {
+    transform: scale(0.82);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes emblem-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes emblem-rise {
+  from {
+    transform: translateY(70px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes emblem-doc {
+  from {
+    transform: translateY(8px) scale(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes emblem-grow {
+  from {
+    transform: scale(0) rotate(-25deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes emblem-sway {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes emblem-letter {
+  from {
+    transform: translateY(0.45em);
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    transform: none;
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes emblem-shimmer {
+  from {
+    background-position: 100% 0;
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  to {
+    background-position: 0% 0;
+    opacity: 0;
+  }
+}
+@keyframes emblem-fade {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes emblem-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes emblem-strip-glow {
+  0%,
+  100% {
+    border-color: rgba(214, 166, 70, 0.55);
+  }
+  50% {
+    border-color: rgba(248, 227, 168, 0.95);
+  }
+}
+@keyframes emblem-wave {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0) scale(1);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-0.3rem) scale(1.15);
+  }
+}
