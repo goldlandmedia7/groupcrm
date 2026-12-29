@@ -1,7 +1,6 @@
-import ProjectList from "./ProjectList";
-import ProjectShow from "./ProjectShow";
+import { lazy } from "react";
 
 export default {
-  list: ProjectList,
-  show: ProjectShow,
+  list: lazy(() => import("./ProjectList")),
+  show: lazy(() => import("./ProjectShow")),
 };

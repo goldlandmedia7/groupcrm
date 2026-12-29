@@ -12,19 +12,25 @@ const Figure = ({
   value: ReactNode;
   detail: string;
 }) => (
-  <div className="bg-card px-4 py-3">
+  <div className="min-w-0 bg-card px-3 py-3 sm:px-4">
     <dt className="text-xs text-muted-foreground">{label}</dt>
-    <dd className="mt-0.5 text-lg font-semibold tabular-nums">{value}</dd>
+    <dd className="mt-0.5 text-base font-semibold tabular-nums sm:text-lg">
+      {value}
+    </dd>
     <dd className="text-xs text-muted-foreground">{detail}</dd>
   </div>
 );
 
+// A plain space after "AED" lets a long total wrap there on a phone, never
+// inside the number.
 const formatAED = (value: number) =>
   new Intl.NumberFormat("en-AE", {
     style: "currency",
     currency: "AED",
     maximumFractionDigits: 0,
-  }).format(value);
+  })
+    .format(value)
+    .replace(/\u00a0/g, " ");
 
 const count = (n: number) => `${n} ${n === 1 ? "project" : "projects"}`;
 

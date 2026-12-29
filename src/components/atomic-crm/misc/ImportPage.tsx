@@ -61,8 +61,6 @@ export const ImportPage = () => {
   );
 };
 
-ImportPage.path = "/import";
-
 const ImportFromJsonIdle = ({
   importFile,
   translate,

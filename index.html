@@ -137,18 +137,6 @@
         location.replace("/auth-callback.html" + location.hash);
       }
 
-      // Automatically clean up stale service workers in development to prevent stuck caches
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker
-          .getRegistrations()
-          .then(function (registrations) {
-            for (var r of registrations) {
-              r.unregister();
-            }
-          })
-          .catch(function () {});
-      }
-
       // Match the saved theme before first paint, so the splash is not white
       // for a dark-mode user. The app's store keeps it as "<prefix>.theme".
       (function () {

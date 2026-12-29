@@ -42,7 +42,7 @@ import {
 } from "./chatApi";
 import { requestCall } from "../calls/callsApi";
 import { discussionRecordLink, discussionSubject } from "./discussionLinks";
-import { MeetingPanel } from "../meetings/MeetingPanel";
+import { LazyMeetingPanel } from "../meetings/LazyMeetingPanel";
 import type { Conversation, Meeting, Message, Project } from "../types";
 import { persistOptimisticMessage } from "./persistMessage";
 import { getAuthUserId } from "../providers/commons/canAccess";
@@ -816,7 +816,8 @@ export const MessengerPage = () => {
 
   return (
     <div className="w-full h-[calc(100dvh-11rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:h-[calc(100vh-5rem)] flex flex-col md:pb-4">
-      <div className="hidden md:block">
+      {/* A phone held sideways has no height to spare for the title. */}
+      <div className="hidden md:block [@media(max-height:500px)]:hidden">
         <PageTitle
           title="Messages"
           subtitle="Talk with your team in channels, project rooms and direct messages."
@@ -1067,7 +1068,7 @@ export const MessengerPage = () => {
       >
         <DialogContent className={CALL_DIALOG_CLASS}>
           {activeCall && (
-            <MeetingPanel
+            <LazyMeetingPanel
               meeting={activeCall.meeting}
               mode={activeCall.mode}
               // The caller started this call, so they host it.

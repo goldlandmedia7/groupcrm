@@ -42,5 +42,3 @@ export const ChangelogPage = () => {
     </div>
   );
 };
-
-ChangelogPage.path = "/changelog";
