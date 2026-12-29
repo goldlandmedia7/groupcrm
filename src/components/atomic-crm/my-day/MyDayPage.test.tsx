@@ -18,6 +18,14 @@ vi.mock("../work/workApi", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...api,
 }));
+const shiftApi = vi.hoisted(() => ({
+  getOpenShift: vi.fn(),
+  listShifts: vi.fn(),
+}));
+vi.mock("../shifts/shiftApi", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...shiftApi,
+}));
 vi.mock("../meetings/livekitService", () => ({
   isSupabaseBackendAvailable: () => true,
 }));
@@ -28,6 +36,7 @@ vi.mock("../work/checklistApi", async (importOriginal) => ({
 vi.mock("@/hooks/useRealtimeSync", () => ({ useRealtimeSync: () => {} }));
 
 import { MyDayPage } from "./MyDayPage";
+import { buildShift } from "../shifts/shiftFixtures";
 
 const authProvider: AuthProvider = {
   login: async () => undefined,
@@ -58,9 +67,9 @@ const PEOPLE = [
 const hoursFromNow = (hours: number) =>
   new Date(Date.now() + hours * 3_600_000).toISOString();
 
-const renderPage = () =>
+const renderPage = (path = "/my-day") =>
   render(
-    <MemoryRouter initialEntries={["/my-day"]}>
+    <MemoryRouter initialEntries={[path]}>
       <CoreAdminContext authProvider={authProvider} store={memoryStore()}>
         <MyDayPage />
       </CoreAdminContext>
@@ -73,6 +82,8 @@ describe("MyDayPage", () => {
     api.listAssignablePeople.mockResolvedValue(PEOPLE);
     api.listPeopleNames.mockResolvedValue(PEOPLE);
     api.listReports.mockResolvedValue([]);
+    shiftApi.getOpenShift.mockResolvedValue(null);
+    shiftApi.listShifts.mockResolvedValue([]);
     api.generateRecurringTasks.mockResolvedValue(undefined);
     api.listTasks.mockResolvedValue([
       buildTask({
@@ -136,5 +147,39 @@ describe("MyDayPage", () => {
         1,
         { status: "on_hold", holdReason: "Waiting for client drawings" },
       ]);
+  });
+
+  it("shows each person's shift hours with their daily report", async () => {
+    api.listReports.mockResolvedValue([
+      {
+        id: 4,
+        tenant_id: 1,
+        user_id: MANAGER,
+        report_date: "2026-12-29",
+        status: "submitted",
+        summary: "Site visit done",
+        blockers: null,
+        plan_for_tomorrow: null,
+        completed_task_ids: [],
+        submitted_at: new Date().toISOString(),
+        acknowledged_by: null,
+        acknowledged_at: null,
+      },
+    ]);
+    shiftApi.listShifts.mockResolvedValue([buildShift({ user_id: MANAGER })]);
+    const screen = await renderPage("/my-day?tab=reports");
+    await expect.element(screen.getByText("Site visit done")).toBeVisible();
+    await expect
+      .element(screen.getByText("Shift: 2h 00m worked"))
+      .toBeVisible();
+  });
+
+  it("tells the person which hours go with their end-of-day report", async () => {
+    shiftApi.listShifts.mockResolvedValue([buildShift()]);
+    const screen = await renderPage();
+    await screen.getByRole("button", { name: "End-of-day report" }).click();
+    await expect
+      .element(screen.getByText("Shift: 2h 00m worked"))
+      .toBeVisible();
   });
 });

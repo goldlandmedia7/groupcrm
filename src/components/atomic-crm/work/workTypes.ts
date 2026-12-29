@@ -102,6 +102,7 @@ export interface WorkNotification {
   payload: {
     task_id?: number;
     report_id?: number;
+    shift_id?: number;
     lead_id?: number;
     /** A lead on the Leads board (stored in the deals table). */
     deal_id?: number;

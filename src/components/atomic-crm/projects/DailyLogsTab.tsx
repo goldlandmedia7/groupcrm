@@ -21,6 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AddDailyLogModal } from "./AddDailyLogModal";
+import { ProjectShiftHours } from "../shifts/ProjectShiftHours";
 import type { Project, ProjectDailyLogEntry } from "../types";
 import { formatProjectDate } from "./projectStatus";
 
@@ -147,6 +148,8 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
           </CardContent>
         </Card>
       </div>
+
+      <ProjectShiftHours projectId={Number(project.id)} />
 
       {/* Main Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

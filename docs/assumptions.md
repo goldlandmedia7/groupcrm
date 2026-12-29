@@ -481,6 +481,23 @@ Chosen defaults while the client confirms the details:
 8. Uploads, deletions, restores, folder deletions and downloads are written to the
    audit log. A folder can only be deleted when it is empty.
 
+## Work shifts (migration 20261229170000)
+
+1. People clock themselves in, on break, onto a project and out. Times come from the
+   server and cannot be edited from the browser. Nothing else is monitored.
+2. Who sees hours follows daily reports: the person, their managers (team or
+   department) and company administrators. Colleagues do not see each other's hours.
+3. A person has one open shift at a time across all companies. A shift belongs to the
+   Dubai date it started on.
+4. A shift open for more than 16 hours is a forgotten clock-out: it counts no hours
+   until a manager corrects it. The next clock-in closes it and flags it.
+5. A correction needs a reason, keeps the old times in the audit log and notifies the
+   person. Only system administrators can correct their own shift.
+6. Daily reports and project daily logs read the hours live from the shifts, so a
+   correction shows there too. Breaks are never counted as worked time.
+7. There is no overtime, leave, roster or payroll calculation.
+8. Deploy order: apply the migration before the website. The live-update channel
+   subscribes to `work_shifts`, which must already be in the publication.
 ## Tag and favicon list rules (migration 20261229150000)
 
 1. Tags are shared by all companies and used only on contacts. Adding or changing one
