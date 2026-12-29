@@ -9,6 +9,7 @@ export interface DiscussionMessage {
   body: string | null;
   sender_name: string | null;
   created_at: string;
+  deleted_at?: string | null;
 }
 
 export interface RecordDiscussionSummary {
@@ -81,7 +82,7 @@ export async function fetchRecordDiscussion(
 
   const { data: messages, error: messagesError } = await supabase
     .from("messages")
-    .select("id, body, sender_name, created_at")
+    .select("id, body, sender_name, created_at, deleted_at")
     .eq("conversation_id", conversation.id)
     .order("created_at", { ascending: false })
     .limit(DISCUSSION_PREVIEW_SIZE);

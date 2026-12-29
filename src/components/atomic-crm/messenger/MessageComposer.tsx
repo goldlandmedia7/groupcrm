@@ -18,7 +18,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { formatBytes, MAX_UPLOAD_BYTES } from "../files/filesApi";
-import type { Project } from "../types";
+import type { Message, Project } from "../types";
+import { messageSummary } from "./MessageMenu";
 import { AttachProjectModal } from "./AttachProjectModal";
 
 export interface StagedAttachment {
@@ -26,11 +27,13 @@ export interface StagedAttachment {
   file_type: string;
   file_size: string;
   file_path?: string;
+  file_bucket?: string;
   file_url?: string;
 }
 
 export interface MessageComposerHandle {
   attachFile: (file: File) => void;
+  focus: () => void;
 }
 
 interface Draft {
@@ -52,6 +55,9 @@ interface MessageComposerProps {
     attachment: StagedAttachment | null,
   ) => Promise<boolean>;
   onUpload: (file: File) => Promise<StagedAttachment | null>;
+  /** The message being answered. */
+  replyTo: Message | null;
+  onCancelReply: () => void;
 }
 
 /** Touch keyboards keep Enter for new lines; the send button sends. */
@@ -66,6 +72,8 @@ export const MessageComposer = ({
   projects,
   onSend,
   onUpload,
+  replyTo,
+  onCancelReply,
 }: MessageComposerProps) => {
   const notify = useNotify();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -120,7 +128,10 @@ export const MessageComposer = ({
     }
   };
 
-  useImperativeHandle(ref, () => ({ attachFile: (f) => void attachFile(f) }));
+  useImperativeHandle(ref, () => ({
+    attachFile: (f) => void attachFile(f),
+    focus: () => textareaRef.current?.focus(),
+  }));
 
   const canSend =
     !uploadingName && (draft.text.trim().length > 0 || draft.attachment);
@@ -141,6 +152,26 @@ export const MessageComposer = ({
 
   return (
     <div className="space-y-1.5 border-t border-border/70 bg-muted/10 p-3">
+      {replyTo && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border-l-4 border-primary bg-primary/10 py-1.5 pl-3 pr-1.5 text-xs">
+          <div className="min-w-0">
+            <p className="font-semibold">
+              Replying to {replyTo.sender_name || "Team member"}
+            </p>
+            <p className="truncate text-muted-foreground">
+              {messageSummary(replyTo)}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Cancel reply"
+            onClick={onCancelReply}
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
       {(draft.attachment || uploadingName) && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs">
           <span className="flex min-w-0 items-center gap-2 text-foreground">

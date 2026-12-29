@@ -40,11 +40,17 @@ const conversation: Conversation = {
   unread_count: 0,
 };
 
+const AUTH_USER_ID = "4d8f6a52-2b1e-4c4b-9a43-0e7f2b6c1d90";
+
 describe("MessengerPage on a phone", () => {
   it("keeps the conversation header on one row with tappable, named actions", async () => {
     await page.viewport(375, 812);
     const screen = await render(
       <StoryWrapper
+        // Phones keep the loaded user between tests, so all use the same one.
+        authProvider={{
+          getIdentity: async () => ({ id: AUTH_USER_ID, fullName: "QA User" }),
+        }}
         data={{ conversations: [conversation], messages: [], projects: [] }}
       >
         <MessengerPage />
@@ -80,8 +86,6 @@ describe("MessengerPage on a phone", () => {
 });
 
 describe("MessengerPage read receipts", () => {
-  const AUTH_USER_ID = "4d8f6a52-2b1e-4c4b-9a43-0e7f2b6c1d90";
-
   beforeEach(() => {
     markConversationRead.mockClear();
   });
@@ -111,6 +115,35 @@ describe("MessengerPage read receipts", () => {
       expect(markConversationRead).toHaveBeenCalledWith(7, AUTH_USER_ID),
     );
     expect(markConversationRead).not.toHaveBeenCalledWith(1, AUTH_USER_ID);
+  });
+
+  it("reads nothing on a phone until the chat is opened", async () => {
+    await page.viewport(375, 812);
+    const screen = await render(
+      <StoryWrapper
+        authProvider={{
+          getIdentity: async () => ({ id: AUTH_USER_ID, fullName: "QA User" }),
+        }}
+        data={{ conversations: [conversation], messages: [], projects: [] }}
+      >
+        <MessengerPage />
+      </StoryWrapper>,
+    );
+    const chat = screen.getByRole("button", {
+      name: conversation.name,
+      exact: true,
+    });
+    await expect.element(chat).toBeVisible();
+    expect(markConversationRead).not.toHaveBeenCalled();
+
+    await chat.click();
+    await expect
+      .element(screen.getByRole("button", { name: "Back to conversations" }))
+      .toBeVisible();
+    await vi.waitFor(
+      () => expect(markConversationRead).toHaveBeenCalledWith(7, AUTH_USER_ID),
+      { timeout: 10_000 },
+    );
   });
 
   it("marks nothing read when the user belongs to no conversation", async () => {

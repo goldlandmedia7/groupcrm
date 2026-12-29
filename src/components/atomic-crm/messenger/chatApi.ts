@@ -108,6 +108,25 @@ export async function toggleMessageReaction(
   return (data as MessageReaction[] | null) ?? [];
 }
 
+export async function editMessage(
+  messageId: number,
+  body: string,
+): Promise<void> {
+  const { error } = await getSupabaseClient().rpc("crm_edit_message", {
+    _message_id: messageId,
+    _body: body,
+  });
+  if (error) throw toChatError(error, "The message could not be edited.");
+}
+
+/** Removes the message's text and files; a placeholder stays in the chat. */
+export async function deleteMessage(messageId: number): Promise<void> {
+  const { error } = await getSupabaseClient().rpc("crm_delete_message", {
+    _message_id: messageId,
+  });
+  if (error) throw toChatError(error, "The message could not be deleted.");
+}
+
 export async function fetchConversationParticipants(
   conversationIds: number[],
 ): Promise<ConversationParticipant[]> {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useGetList, useCreate, useNotify, useGetIdentity } from "ra-core";
 import {
   ArrowLeft,
@@ -21,7 +21,6 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
-import { ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/commons/attachments";
 import {
   inviteMeetingMembers,
   isSupabaseBackendAvailable,
@@ -30,6 +29,7 @@ import { generateJoinCode, generateRoomName } from "../meetings/meetingCodes";
 import { NewChannelModal } from "./NewChannelModal";
 import { NewDirectMessageDialog } from "./NewDirectMessageDialog";
 import { dmPartnerKey } from "./directMessages";
+import { applyReaction } from "./reactionTypes";
 import { ConversationMembersDialog } from "./ConversationMembersDialog";
 import { useChatNotifications } from "./useChatNotifications";
 import { useConversationParticipants } from "./useConversationParticipants";
@@ -50,7 +50,15 @@ import { CALL_DIALOG_CLASS } from "../meetings/callDialog";
 import { ChatSkeleton } from "../misc/Skeletons";
 import { PageTitle } from "../misc/PageTitle";
 import { ConversationList, type CompanyFilter } from "./ConversationList";
-import { MessageThread, type MessageAttachment } from "./MessageThread";
+import { MessageThread } from "./MessageThread";
+import {
+  isWebAddress,
+  signChatFile,
+  uploadChatFile,
+  type MessageAttachment,
+} from "./chatFiles";
+import { MessageChangeDialog, type MessageChange } from "./MessageChangeDialog";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   MessageComposer,
   type MessageComposerHandle,
@@ -65,16 +73,19 @@ export const MessengerPage = () => {
   const notify = useNotify();
   const [create] = useCreate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { identity } = useGetIdentity();
   const authUserId = getAuthUserId(identity);
 
   // Active channel id from URL query or default to 1
   const initialConvId = Number(searchParams.get("c")) || 1;
   const [selectedConvId, setSelectedConvId] = useState<number>(initialConvId);
-  // Phones open on the chat list unless a link points at one chat.
-  const [showMobileChat, setShowMobileChat] = useState<boolean>(
-    Boolean(searchParams.get("c")),
-  );
+  // Phones show the chat list unless the address names a chat, so the phone's
+  // own Back and Forward move between the list and the chat.
+  const showMobileChat = Boolean(searchParams.get("c"));
+  const isMobile = useIsMobile();
+  const isChatVisible = showMobileChat || !isMobile;
 
   const [companyFilter, setCompanyFilter] = useState<CompanyFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -82,6 +93,11 @@ export const MessengerPage = () => {
   const composerRef = useRef<MessageComposerHandle>(null);
   const [isNewChannelModalOpen, setIsNewChannelModalOpen] = useState(false);
   const [isNewDmOpen, setIsNewDmOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [messageChange, setMessageChange] = useState<MessageChange | null>(
+    null,
+  );
+  useEffect(() => setReplyTo(null), [selectedConvId]);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [activeCall, setActiveCall] = useState<{
     meeting: Meeting;
@@ -289,7 +305,7 @@ export const MessengerPage = () => {
 
   const uploadFileToStorage = async (
     file: File,
-    _conversationId: number,
+    conversationId: number,
     tenantId?: number,
   ) => {
     if (!isSupabaseBackendAvailable()) {
@@ -299,52 +315,13 @@ export const MessengerPage = () => {
         file_size: `${Math.max(0.1, file.size / 1024 / 1024).toFixed(1)} MB`,
       };
     }
-
-    const supabase = getSupabaseClient();
-    const pathPrefix =
-      tenantId !== undefined && tenantId !== null ? `${tenantId}/` : "";
-    const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
-    const fileExt = file.name.split(".").pop() || "";
-    const fileName = fileExt ? `${uniqueId}.${fileExt}` : uniqueId;
-    const filePath = `${pathPrefix}${fileName}`;
-
     try {
-      const { error: uploadError } = await supabase.storage
-        .from(ATTACHMENTS_BUCKET)
-        .upload(filePath, file);
-
-      if (uploadError) {
-        console.error("Storage upload error", uploadError);
-        notify("Failed to upload attachment", { type: "error" });
-        return null;
-      }
-
-      const { data: signedUrlData, error: signedError } = await supabase.storage
-        .from(ATTACHMENTS_BUCKET)
-        .createSignedUrl(filePath, 3600);
-
-      if (signedError) {
-        console.error("Signed URL error", signedError);
-        notify("Failed to generate signed URL", { type: "error" });
-        return null;
-      }
-
-      const fileUrl = signedUrlData?.signedUrl || "";
-      if (!fileUrl) {
-        notify("Failed to get attachment URL", { type: "error" });
-        return null;
-      }
-
-      return {
-        file_name: file.name,
-        file_type: file.type,
-        file_size: `${Math.max(0.1, file.size / 1024 / 1024).toFixed(1)} MB`,
-        file_path: filePath,
-        file_url: fileUrl,
-      };
-    } catch (err) {
-      console.error("Attachment upload failed", err);
-      notify("Attachment upload failed", { type: "error" });
+      if (!tenantId) throw new Error("This chat has no company.");
+      return await uploadChatFile(file, tenantId, conversationId);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Upload failed", {
+        type: "error",
+      });
       return null;
     }
   };
@@ -358,8 +335,13 @@ export const MessengerPage = () => {
 
   const selectConversation = (id: number) => {
     setSelectedConvId(id);
-    setShowMobileChat(true);
-    setSearchParams({ c: id.toString() });
+    setSearchParams({ c: id.toString() }, { state: { fromList: true } });
+  };
+
+  // Undo the step that opened the chat; a chat opened from a link has none.
+  const backToList = () => {
+    if (location.state?.fromList) navigate(-1);
+    else setSearchParams({}, { replace: true });
   };
 
   const activeConversation =
@@ -469,7 +451,7 @@ export const MessengerPage = () => {
   // its notifications read. Only conversations the caller belongs to are
   // listed (RLS), and only those may be marked read: the default id from the
   // URL can point at a conversation the caller is not a member of, which the
-  // database rejects with 403.
+  // database rejects with 403. On a phone showing the list, nothing is read.
   const currentMessageCount = localMessages.filter(
     (m) => m.conversation_id === selectedConvId,
   ).length;
@@ -481,11 +463,18 @@ export const MessengerPage = () => {
       !authUserId ||
       !selectedConvId ||
       !isMemberOfSelected ||
+      !isChatVisible ||
       !isSupabaseBackendAvailable()
     )
       return;
     void markConversationRead(selectedConvId, authUserId);
-  }, [authUserId, selectedConvId, isMemberOfSelected, currentMessageCount]);
+  }, [
+    authUserId,
+    selectedConvId,
+    isMemberOfSelected,
+    isChatVisible,
+    currentMessageCount,
+  ]);
 
   const sendMessage = async (
     text: string,
@@ -531,17 +520,21 @@ export const MessengerPage = () => {
               file_type: attachment.file_type,
               file_url: attachment.file_url || "",
               file_size: attachment.file_size,
-              // The stored path lets a fresh link be made later: the
-              // signed URL above expires after an hour.
+              // The path lets a fresh link be made each time it is opened.
               ...(attachment.file_path && { file_path: attachment.file_path }),
+              ...(attachment.file_bucket && {
+                file_bucket: attachment.file_bucket,
+              }),
             },
           ]
         : [],
       project_ref: linkedProjRef,
       project_id: linkedProjId,
+      ...(replyTo && { reply_to: replyTo.id }),
       created_at: new Date().toISOString(),
     };
 
+    setReplyTo(null);
     try {
       await persistOptimisticMessage(
         newMessage,
@@ -556,6 +549,8 @@ export const MessengerPage = () => {
               _attachments: data.attachments,
               _project_ref: data.project_ref,
               _project_id: data.project_id,
+              // Left out unless used, so sending works before the migration.
+              ...(data.reply_to && { _reply_to: data.reply_to }),
             },
           );
           if (error) throw error;
@@ -566,6 +561,7 @@ export const MessengerPage = () => {
       void refetchMessages();
       return true;
     } catch (error) {
+      setReplyTo((current) => current ?? replyTo);
       notify(
         error instanceof Error
           ? error.message
@@ -580,7 +576,7 @@ export const MessengerPage = () => {
   // is known; older messages only have the link saved when they were sent.
   const openAttachment = async (attachment: MessageAttachment) => {
     if (!attachment.file_path || !isSupabaseBackendAvailable()) {
-      if (attachment.file_url) {
+      if (isWebAddress(attachment.file_url)) {
         window.open(attachment.file_url, "_blank", "noopener,noreferrer");
       } else {
         notify(`${attachment.file_name} is not available to open.`, {
@@ -592,19 +588,17 @@ export const MessengerPage = () => {
     // Open the tab now: browsers block tabs opened after an await.
     const tab = window.open("about:blank", "_blank");
     if (tab) tab.opener = null;
-    const { data, error } = await getSupabaseClient()
-      .storage.from(ATTACHMENTS_BUCKET)
-      .createSignedUrl(attachment.file_path, 300);
-    const url = error ? attachment.file_url : data?.signedUrl;
-    if (!url) {
+    try {
+      const url = await signChatFile(attachment, 300);
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank", "noopener,noreferrer");
+    } catch (error) {
       tab?.close();
-      notify(`${attachment.file_name} could not be opened.`, {
-        type: "error",
-      });
-      return;
+      notify(
+        error instanceof Error ? error.message : "The file could not be opened",
+        { type: "error" },
+      );
     }
-    if (tab) tab.location.href = url;
-    else window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleRetryMessage = async (message: Message) => {
@@ -627,9 +621,10 @@ export const MessengerPage = () => {
       attachments,
       project_ref,
       project_id,
+      reply_to,
     } = message;
     try {
-      const { data: _savedMessage, error } = await getSupabaseClient().rpc(
+      const { data: savedMessage, error } = await getSupabaseClient().rpc(
         "crm_send_message",
         {
           _conversation_id: conversation_id,
@@ -639,13 +634,18 @@ export const MessengerPage = () => {
           _attachments: attachments,
           _project_ref: project_ref,
           _project_id: project_id,
+          ...(reply_to && { _reply_to: reply_to }),
         },
       );
       if (error) throw error;
       setLocalMessages((messages) =>
         messages.map((current) =>
           current.id === message.id
-            ? { ...current, delivery_status: "sent" }
+            ? {
+                ...current,
+                id: (savedMessage as Message).id,
+                delivery_status: "sent",
+              }
             : current,
         ),
       );
@@ -701,13 +701,31 @@ export const MessengerPage = () => {
   };
 
   const toggleReaction = async (messageId: number, emoji: string) => {
-    if (!isSupabaseBackendAvailable()) return;
+    if (!isSupabaseBackendAvailable() || !authUserId) return;
+    // Show it at once; toggling again puts it back if saving fails.
+    const toggleLocally = () =>
+      setLocalMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId
+            ? {
+                ...msg,
+                reactions: applyReaction(
+                  msg.reactions ?? [],
+                  emoji,
+                  authUserId,
+                ),
+              }
+            : msg,
+        ),
+      );
+    toggleLocally();
     try {
       const reactions = await toggleMessageReaction(messageId, emoji);
       setLocalMessages((prev) =>
         prev.map((msg) => (msg.id === messageId ? { ...msg, reactions } : msg)),
       );
     } catch (error) {
+      toggleLocally();
       notify(
         error instanceof Error ? error.message : "Reaction could not be saved",
         { type: "error" },
@@ -882,7 +900,7 @@ export const MessengerPage = () => {
                 <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                   <button
                     type="button"
-                    onClick={() => setShowMobileChat(false)}
+                    onClick={backToList}
                     aria-label="Back to conversations"
                     className="md:hidden relative z-10 inline-flex size-11 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0 touch-manipulation"
                     title="Back to chats"
@@ -989,6 +1007,9 @@ export const MessengerPage = () => {
               </div>
 
               <MessageThread
+                // Hidden on a phone showing the list, where it cannot scroll:
+                // start afresh when shown, at the latest message.
+                key={isChatVisible ? "shown" : "hidden"}
                 conversationId={selectedConvId}
                 messages={currentMessages}
                 isLoading={messagesLoading}
@@ -999,6 +1020,16 @@ export const MessengerPage = () => {
                 onOpenAttachment={(attachment) =>
                   void openAttachment(attachment)
                 }
+                onReply={(message) => {
+                  setReplyTo(message);
+                  composerRef.current?.focus();
+                }}
+                onEdit={(message) =>
+                  setMessageChange({ kind: "edit", message })
+                }
+                onDelete={(message) =>
+                  setMessageChange({ kind: "delete", message })
+                }
               />
 
               <MessageComposer
@@ -1007,6 +1038,8 @@ export const MessengerPage = () => {
                 placeholder={composerPlaceholder}
                 projects={projects}
                 onSend={sendMessage}
+                replyTo={replyTo}
+                onCancelReply={() => setReplyTo(null)}
                 onUpload={(file) =>
                   uploadFileToStorage(
                     file,
@@ -1026,6 +1059,14 @@ export const MessengerPage = () => {
           )}
         </section>
       </div>
+
+      {messageChange && (
+        <MessageChangeDialog
+          change={messageChange}
+          onClose={() => setMessageChange(null)}
+          onSaved={() => void refetchMessages()}
+        />
+      )}
 
       {/* New Channel Modal */}
       <NewChannelModal

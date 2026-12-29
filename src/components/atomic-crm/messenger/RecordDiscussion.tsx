@@ -157,7 +157,9 @@ export function RecordDiscussionPanel({
                     {message.sender_name || "Team member"}:
                   </span>{" "}
                   <span className="break-words">
-                    {message.body || "Attachment"}
+                    {message.deleted_at
+                      ? "This message was deleted"
+                      : message.body || "Attachment"}
                   </span>
                 </span>
               </li>

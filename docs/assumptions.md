@@ -541,3 +541,32 @@ Supabase project.
    links; those fall back to the project's Site URL.
 4. Calls must ring when the app is closed. The one maintained Capacitor plugin for this
    is MPL-2.0, outside the project's licence rule, so that part will be our own code.
+
+## Phone messaging and navigation (feat/mobile-chat)
+
+1. On phones the address decides whether the chat list or a chat shows, so the phone's
+   Back and Forward move between them. Android's Back on the first screen sends the app
+   to the background.
+2. Everyone in a conversation can see who reacted; the database already gave them this.
+   A reaction shows at once and is taken back if saving fails.
+
+## Message replies, edits and deletions (migration 20261230100000)
+
+1. People edit and delete only their own messages, with no time limit. An edit shows
+   "Edited"; a deletion leaves "This message was deleted" and removes the text.
+2. The audit log records who edited or deleted which message and when, never the text.
+3. Messages can no longer be updated or deleted directly, only through these functions.
+4. Deleting a message also removes its file (see "Private chat files").
+5. On a phone, a chat is marked read only once it is open, not while the list shows.
+6. Deploy order: apply the migration before the website.
+
+## Private chat files (migration 20261230120000)
+
+1. New chat files go to the private `chat-files` bucket; only the chat's members can open
+   them, through links that expire within an hour. Someone who leaves loses access.
+2. A file is removed with its message, by its sender, unless another message uses it.
+3. Files sent earlier stay in the public `attachments` bucket and keep opening. QA had
+   none; production must be counted, and moved if any, before the live release.
+4. Notes, avatars and logos still use the public `attachments` bucket. People can now
+   delete only their own files there.
+5. Deploy order: apply the migration before the website.

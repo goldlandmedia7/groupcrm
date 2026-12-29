@@ -7,22 +7,20 @@ import {
   type ReactNode,
 } from "react";
 import { Link } from "react-router";
-import {
-  ArrowDown,
-  ArrowRight,
-  Check,
-  FileText,
-  FolderKanban,
-  Heart,
-  Star,
-  ThumbsUp,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowDown, ArrowRight, FolderKanban, SmilePlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Message } from "../types";
 import { MessageListSkeleton } from "../misc/Skeletons";
+import { MessageReactions, ReactionBar } from "./MessageReactions";
+import type { MessageAttachment } from "./chatFiles";
+import { MessageAttachments } from "./MessageAttachments";
+import {
+  MessageMenu,
+  QuotedMessage,
+  type MessageMenuActions,
+} from "./MessageMenu";
 import { memberInitials } from "./directMessages";
 import {
   buildThread,
@@ -35,22 +33,7 @@ import {
 /** Closer than this to the bottom counts as "reading the latest". */
 const NEAR_BOTTOM_PX = 120;
 
-const REACTIONS: Array<{ key: string; label: string; icon: LucideIcon }> = [
-  { key: "like", label: "Like", icon: ThumbsUp },
-  { key: "check", label: "Done", icon: Check },
-  { key: "star", label: "Important", icon: Star },
-  { key: "love", label: "Love", icon: Heart },
-];
-const REACTION_COLORS: Record<string, string> = {
-  like: "text-primary",
-  check: "text-emerald-500",
-  star: "text-amber-500",
-  love: "text-rose-500",
-};
-
-export type MessageAttachment = Message["attachments"][number];
-
-interface MessageThreadProps {
+interface MessageThreadProps extends MessageMenuActions {
   conversationId: number;
   messages: Message[];
   isLoading: boolean;
@@ -70,6 +53,9 @@ export const MessageThread = ({
   onToggleReaction,
   onRetry,
   onOpenAttachment,
+  onReply,
+  onEdit,
+  onDelete,
 }: MessageThreadProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const isAtBottomRef = useRef(true);
@@ -86,6 +72,16 @@ export const MessageThread = ({
     () => buildThread(messages, authUserId),
     [messages, authUserId],
   );
+
+  const byId = useMemo(
+    () => new Map(messages.map((message) => [message.id, message])),
+    [messages],
+  );
+  // Choosing an action closes the tapped message's bar.
+  const closing = (action: (message: Message) => void) => (m: Message) => {
+    setActiveId(null);
+    action(m);
+  };
 
   const scrollToBottom = (behavior: ScrollBehavior) => {
     const el = containerRef.current;
@@ -157,9 +153,20 @@ export const MessageThread = ({
                     id === item.message.id ? null : item.message.id,
                   )
                 }
-                onToggleReaction={onToggleReaction}
+                onToggleReaction={(id, key) => {
+                  setActiveId(null);
+                  onToggleReaction(id, key);
+                }}
                 onRetry={onRetry}
                 onOpenAttachment={onOpenAttachment}
+                original={
+                  item.message.reply_to
+                    ? byId.get(item.message.reply_to)
+                    : undefined
+                }
+                onReply={closing(onReply)}
+                onEdit={closing(onEdit)}
+                onDelete={closing(onDelete)}
               />
             </Fragment>
           ))
@@ -192,7 +199,7 @@ const DayDivider = ({ iso }: { iso: string }) => (
   </div>
 );
 
-interface MessageRowProps {
+interface MessageRowProps extends MessageMenuActions {
   item: ThreadItem;
   authUserId?: string;
   isActive: boolean;
@@ -200,6 +207,8 @@ interface MessageRowProps {
   onToggleReaction: (messageId: number, key: string) => void;
   onRetry: (message: Message) => void;
   onOpenAttachment: (attachment: MessageAttachment) => void;
+  /** The message this one replies to, when it is loaded. */
+  original?: Message;
 }
 
 const MessageRow = ({
@@ -210,9 +219,15 @@ const MessageRow = ({
   onToggleReaction,
   onRetry,
   onOpenAttachment,
+  original,
+  onReply,
+  onEdit,
+  onDelete,
 }: MessageRowProps) => {
   const { message, startsGroup, isMine } = item;
   const name = message.sender_name || "Team member";
+  const isSaved =
+    !message.delivery_status || message.delivery_status === "sent";
   const fullTime = new Date(message.created_at).toLocaleString("en-AE", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -268,6 +283,11 @@ const MessageRow = ({
         )}
 
         <div className="relative max-w-full">
+          {message.deleted_at && (
+            <p className="rounded-2xl border border-dashed border-border/60 px-3.5 py-2 text-sm italic text-muted-foreground">
+              This message was deleted
+            </p>
+          )}
           {message.body && (
             <div
               title={fullTime}
@@ -280,7 +300,13 @@ const MessageRow = ({
                 message.delivery_status === "pending" && "opacity-70",
               )}
             >
+              {message.reply_to && <QuotedMessage original={original} />}
               <MessageText text={message.body} />
+              {message.edited_at && (
+                <span className="ml-1.5 text-[11px] text-muted-foreground">
+                  Edited
+                </span>
+              )}
               {message.project_ref && message.project_id && (
                 <Link
                   to={`/projects/${message.project_id}/show`}
@@ -298,39 +324,44 @@ const MessageRow = ({
             </div>
           )}
 
-          <ReactionBar
-            isMine={isMine}
-            isActive={isActive}
-            onReact={(key) => onToggleReaction(message.id, key)}
-          />
+          {!message.body && message.reply_to && (
+            <QuotedMessage original={original} />
+          )}
+          {/* A file has no text to tap, so touch screens get a button. */}
+          {!message.body && message.attachments?.length > 0 && (
+            <button
+              type="button"
+              aria-label="Reply or react"
+              aria-expanded={isActive}
+              onClick={onActivate}
+              className="flex size-9 touch-manipulation items-center justify-center rounded-full text-muted-foreground hover:bg-muted md:size-7"
+            >
+              <SmilePlus className="size-4" />
+            </button>
+          )}
+
+          {isSaved && !message.deleted_at && (
+            <ReactionBar
+              isMine={isMine}
+              isActive={isActive}
+              onReact={(key) => onToggleReaction(message.id, key)}
+            >
+              <MessageMenu
+                message={message}
+                isMine={isMine}
+                onReply={onReply}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
+            </ReactionBar>
+          )}
         </div>
 
         {message.attachments?.length > 0 && (
-          <div className="mt-1 w-full max-w-xs space-y-1">
-            {message.attachments.map((attachment, index) => (
-              <button
-                key={index}
-                type="button"
-                onClick={() => onOpenAttachment(attachment)}
-                aria-label={`Open ${attachment.file_name}`}
-                className="flex w-full items-center gap-2.5 rounded-xl border border-border/70 bg-background/80 p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/40"
-              >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                  <FileText className="size-4 text-primary" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-foreground">
-                    {attachment.file_name}
-                  </span>
-                  {attachment.file_size && (
-                    <span className="text-[11px] tabular-nums text-muted-foreground">
-                      {attachment.file_size}
-                    </span>
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
+          <MessageAttachments
+            attachments={message.attachments}
+            onOpen={onOpenAttachment}
+          />
         )}
 
         {message.delivery_status && message.delivery_status !== "sent" && (
@@ -357,78 +388,16 @@ const MessageRow = ({
         )}
 
         {message.reactions && message.reactions.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {message.reactions.map((reaction) => {
-              const meta = REACTIONS.find((r) => r.key === reaction.emoji);
-              const Icon = meta?.icon ?? Star;
-              const mine = reaction.users
-                .map(String)
-                .includes(authUserId ?? "");
-              return (
-                <button
-                  key={reaction.emoji}
-                  type="button"
-                  aria-pressed={mine}
-                  aria-label={`${meta?.label ?? reaction.emoji}: ${reaction.count}`}
-                  onClick={() => onToggleReaction(message.id, reaction.emoji)}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
-                    mine
-                      ? "border-primary/60 bg-primary/15 font-semibold text-foreground"
-                      : "border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted",
-                  )}
-                >
-                  <Icon
-                    className={cn(
-                      "size-3",
-                      REACTION_COLORS[reaction.emoji] ?? "text-amber-500",
-                    )}
-                  />
-                  <span className="tabular-nums">{reaction.count}</span>
-                </button>
-              );
-            })}
-          </div>
+          <MessageReactions
+            reactions={message.reactions}
+            authUserId={authUserId}
+            onReact={(key) => onToggleReaction(message.id, key)}
+          />
         )}
       </div>
     </div>
   );
 };
-
-const ReactionBar = ({
-  isMine,
-  isActive,
-  onReact,
-}: {
-  isMine: boolean;
-  isActive: boolean;
-  onReact: (key: string) => void;
-}) => (
-  <div
-    className={cn(
-      "absolute -top-3.5 z-10 flex items-center gap-0.5 rounded-full border border-border bg-popover p-0.5 shadow-md transition-opacity",
-      isMine ? "left-2" : "right-2",
-      isActive
-        ? "opacity-100"
-        : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
-    )}
-  >
-    {REACTIONS.map((reaction) => (
-      <button
-        key={reaction.key}
-        type="button"
-        title={reaction.label}
-        aria-label={`React with ${reaction.label}`}
-        onClick={() => onReact(reaction.key)}
-        className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      >
-        <reaction.icon
-          className={cn("size-3.5", REACTION_COLORS[reaction.key])}
-        />
-      </button>
-    ))}
-  </div>
-);
 
 /** Message text with web addresses as links; never rendered as HTML. */
 const MessageText = ({ text }: { text: string }) => (
