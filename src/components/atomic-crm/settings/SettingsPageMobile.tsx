@@ -44,7 +44,7 @@ import {
 
 import { MobileContent } from "../layout/MobileContent";
 import MobileHeader from "../layout/MobileHeader";
-import { ChangelogPage } from "../misc/ChangelogPage";
+import { CHANGELOG_PATH } from "../misc/pagePaths";
 import ImageEditorField from "../misc/ImageEditorField";
 import type { CrmDataProvider } from "../providers/types";
 import { getSalesErrorNotification } from "../sales/salesErrorNotification";
@@ -133,8 +133,6 @@ export const SettingsPageMobile = () => {
     </>
   );
 };
-
-SettingsPageMobile.path = "/settings";
 
 // A bordered list of rows split by separators: ItemGroup's own gap and the
 // separators' margin would leave empty space under every row.
@@ -592,7 +590,7 @@ const AboutSection = () => {
         <Item
           size="sm"
           className="cursor-pointer"
-          render={<Link to={ChangelogPage.path} />}
+          render={<Link to={CHANGELOG_PATH} />}
         >
           <ItemContent>
             <ItemTitle className="font-normal">

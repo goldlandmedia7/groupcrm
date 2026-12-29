@@ -19,12 +19,10 @@ import { OAuthConsentPage } from "@/components/supabase/oauth-consent-page";
 
 import companies from "../companies";
 import contacts from "../contacts";
-import { Dashboard } from "../dashboard/Dashboard";
 import { MobileDashboard } from "../dashboard/MobileDashboard";
 import deals from "../deals";
 import leads from "../leads";
 import projects from "../projects";
-import { MyDayPage } from "../my-day/MyDayPage";
 const CompanyDrivePage = lazy(() =>
   import("../files/CompanyDrivePage").then((m) => ({
     default: m.CompanyDrivePage,
@@ -73,8 +71,6 @@ import { LoginPage } from "../login/LoginPage";
 import { BrandLoader } from "../brand/BrandLoader";
 import { SignupPage } from "../login/SignupPage";
 import { ConfirmationRequired } from "../login/ConfirmationRequired";
-import { ImportPage } from "../misc/ImportPage";
-import { ChangelogPage } from "../misc/ChangelogPage";
 
 import {
   getAuthProvider as defaultAuthProviderBuilder,
@@ -82,9 +78,6 @@ import {
 } from "../providers/supabase";
 import { withSessionConfigSync } from "../providers/commons/authSession";
 import sales from "../sales";
-import { SettingsPageMobile } from "../settings/SettingsPageMobile";
-import { ProfilePage } from "../settings/ProfilePage";
-import { SettingsPage } from "../settings/SettingsPage";
 import {
   CONFIGURATION_STORE_KEY,
   type ConfigurationContextValue,
@@ -104,15 +97,65 @@ import {
 } from "./defaultConfiguration";
 import { i18nProvider as defaulti18nProvider } from "../providers/commons/i18nProvider";
 import { useIsMobile } from "@/hooks/use-mobile.ts";
-import { MobileTasksList } from "../tasks/MobileTasksList.tsx";
 import { ContactListMobile } from "../contacts/ContactList.tsx";
-import { ContactShow } from "../contacts/ContactShow.tsx";
-import { CompanyShow } from "../companies/CompanyShow.tsx";
-import { NoteShowPage } from "../notes/NoteShowPage.tsx";
 import meetings from "../meetings";
-import { UserAccessPage } from "../access/UserAccessPage";
-import { RequestAccessPage } from "../access/RequestAccessPage";
 import { PageSkeleton } from "../misc/Skeletons";
+import { lazyNamed } from "../misc/lazyNamed";
+import {
+  CHANGELOG_PATH,
+  IMPORT_PATH,
+  PROFILE_PATH,
+  SETTINGS_PATH,
+} from "../misc/pagePaths";
+
+// Pages download when first opened (the service worker keeps them for later),
+// so starting the app on a phone stays light. The layouts show the skeleton.
+const Dashboard = lazyNamed(
+  () => import("../dashboard/Dashboard"),
+  "Dashboard",
+);
+const MyDayPage = lazyNamed(() => import("../my-day/MyDayPage"), "MyDayPage");
+const ImportPage = lazyNamed(() => import("../misc/ImportPage"), "ImportPage");
+const ChangelogPage = lazyNamed(
+  () => import("../misc/ChangelogPage"),
+  "ChangelogPage",
+);
+const SettingsPageMobile = lazyNamed(
+  () => import("../settings/SettingsPageMobile"),
+  "SettingsPageMobile",
+);
+const ProfilePage = lazyNamed(
+  () => import("../settings/ProfilePage"),
+  "ProfilePage",
+);
+const SettingsPage = lazyNamed(
+  () => import("../settings/SettingsPage"),
+  "SettingsPage",
+);
+const MobileTasksList = lazyNamed(
+  () => import("../tasks/MobileTasksList.tsx"),
+  "MobileTasksList",
+);
+const ContactShow = lazyNamed(
+  () => import("../contacts/ContactShow.tsx"),
+  "ContactShow",
+);
+const CompanyShow = lazyNamed(
+  () => import("../companies/CompanyShow.tsx"),
+  "CompanyShow",
+);
+const NoteShowPage = lazyNamed(
+  () => import("../notes/NoteShowPage.tsx"),
+  "NoteShowPage",
+);
+const UserAccessPage = lazyNamed(
+  () => import("../access/UserAccessPage"),
+  "UserAccessPage",
+);
+const RequestAccessPage = lazyNamed(
+  () => import("../access/RequestAccessPage"),
+  "RequestAccessPage",
+);
 const GuestWaitingRoomPage = lazy(() =>
   import("../meetings/GuestWaitingRoomPage").then((m) => ({
     default: m.GuestWaitingRoomPage,
@@ -446,9 +489,9 @@ const DesktopAdmin = (
             </CanAccess>
           }
         />
-        <Route path={ProfilePage.path} element={<ProfilePage />} />
+        <Route path={PROFILE_PATH} element={<ProfilePage />} />
         <Route
-          path={SettingsPage.path}
+          path={SETTINGS_PATH}
           element={
             <CanAccess
               resource="configuration"
@@ -460,7 +503,7 @@ const DesktopAdmin = (
           }
         />
         <Route
-          path={ImportPage.path}
+          path={IMPORT_PATH}
           element={
             <CanAccess
               resource="configuration"
@@ -472,7 +515,7 @@ const DesktopAdmin = (
           }
         />
         <Route
-          path={ChangelogPage.path}
+          path={CHANGELOG_PATH}
           element={
             <CanAccess
               resource="changelog"
@@ -597,7 +640,7 @@ const MobileAdmin = (
             }
           />
           <Route path="/request-access" element={<RequestAccessPage />} />
-          <Route path={ProfilePage.path} element={<ProfilePage />} />
+          <Route path={PROFILE_PATH} element={<ProfilePage />} />
           <Route path="/my-day" element={<MyDayPage />} />
           <Route
             path="/calendar"
@@ -714,7 +757,7 @@ const MobileAdmin = (
             }
           />
           <Route
-            path={SettingsPageMobile.path}
+            path={SETTINGS_PATH}
             element={
               <CanAccess
                 resource="configuration"
@@ -725,7 +768,7 @@ const MobileAdmin = (
               </CanAccess>
             }
           />
-          <Route path={ChangelogPage.path} element={<ChangelogPage />} />
+          <Route path={CHANGELOG_PATH} element={<ChangelogPage />} />
         </CustomRoutes>
         <Resource name="deals" {...deals} />
         <Resource name="projects" {...projects} />

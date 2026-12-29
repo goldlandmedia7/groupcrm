@@ -16,11 +16,13 @@ if (import.meta.env.DEV && "serviceWorker" in navigator) {
     .catch(() => undefined);
 }
 
-// Automatically reload once when a lazy-loaded chunk 404s after a new deployment
+// Automatically reload when a lazy-loaded chunk 404s after a new deployment
 window.addEventListener("vite:preloadError", (event) => {
   const key = "vite-preload-reloaded";
-  if (!sessionStorage.getItem(key)) {
-    sessionStorage.setItem(key, "1");
+  // An installed app can stay open across several deployments, so allow one
+  // reload a minute rather than one per session; never a reload loop.
+  if (Date.now() - Number(sessionStorage.getItem(key)) > 60_000) {
+    sessionStorage.setItem(key, String(Date.now()));
     event.preventDefault();
     window.location.reload();
   }

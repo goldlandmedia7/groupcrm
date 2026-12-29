@@ -1,12 +1,10 @@
+import { lazyNamed } from "../misc/lazyNamed";
 import type { Sale } from "../types";
-import { SalesCreate } from "./SalesCreate";
-import { SalesEdit } from "./SalesEdit";
-import { SalesList } from "./SalesList";
 
 export default {
-  list: SalesList,
-  create: SalesCreate,
-  edit: SalesEdit,
+  list: lazyNamed(() => import("./SalesList"), "SalesList"),
+  create: lazyNamed(() => import("./SalesCreate"), "SalesCreate"),
+  edit: lazyNamed(() => import("./SalesEdit"), "SalesEdit"),
   recordRepresentation: (record: Sale) =>
     `${record.first_name} ${record.last_name}`,
 };

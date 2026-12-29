@@ -1,12 +1,9 @@
-import { LeadList } from "./LeadList";
-import { LeadShow } from "./LeadShow";
-import { LeadCreate } from "./LeadCreate";
+import { lazyNamed } from "../misc/lazyNamed";
 
-export { LeadList, LeadShow, LeadCreate };
 export type { Lead } from "@/components/atomic-crm/types";
 
 export default {
-  list: LeadList,
-  show: LeadShow,
-  create: LeadCreate,
+  list: lazyNamed(() => import("./LeadList"), "LeadList"),
+  show: lazyNamed(() => import("./LeadShow"), "LeadShow"),
+  create: lazyNamed(() => import("./LeadCreate"), "LeadCreate"),
 };

@@ -490,3 +490,11 @@ Chosen defaults while the client confirms the details:
    device's push subscription. Only the development server cleans up old workers.
    A device that already lost its subscription is not re-subscribed automatically,
    because it looks the same as one where the person turned alerts off.
+3. Pages, charts, the lead board and the video-call library download when first
+   used, not at startup. The call screen starts downloading while a call rings. The
+   service worker still stores every page, so they open offline after the first visit.
+4. After a deployment, a page that can no longer be downloaded reloads the app at most
+   once a minute (it was once per session, too few for an app that stays open).
+5. `npm run test:phone` opens the production build as an Android phone and as an iPhone
+   (Playwright WebKit, close to Safari but not a real device) and fails above 780 KB of
+   compressed startup JavaScript. CI runs it on every pull request.
