@@ -517,3 +517,13 @@ Chosen defaults while the client confirms the details:
    to the background.
 2. Everyone in a conversation can see who reacted; the database already gave them this.
    A reaction shows at once and is taken back if saving fails.
+
+## Message replies, edits and deletions (migration 20261230100000)
+
+1. People edit and delete only their own messages, with no time limit. An edit shows
+   "Edited"; a deletion leaves "This message was deleted" and removes the text.
+2. The audit log records who edited or deleted which message and when, never the text.
+3. Messages can no longer be updated or deleted directly, only through these functions.
+4. Deleting a message does not remove its file from storage.
+5. On a phone, a chat is marked read only once it is open, not while the list shows.
+6. Deploy order: apply the migration before the website.

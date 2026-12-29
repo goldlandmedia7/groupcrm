@@ -8,6 +8,7 @@ import type { Message } from "@/components/atomic-crm/types";
 /**
  * Subscribes to Supabase private Broadcast channel `conversation:{conversationId}`
  * for `message.created` events and reconciles incoming messages into TanStack Query.
+ * `message.updated` (edit, deletion, reaction) carries only an id: messages reload.
  */
 export function useRealtimeMessaging(
   conversationId: number | null | undefined,
@@ -38,6 +39,11 @@ export function useRealtimeMessaging(
           queryKey: ["messages", "getList"],
         });
         onMessageCreated?.(newMessage);
+      })
+      .on("broadcast", { event: "message.updated" }, () => {
+        void queryClient.invalidateQueries({
+          queryKey: ["messages", "getList"],
+        });
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {

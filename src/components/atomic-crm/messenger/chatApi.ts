@@ -1,3 +1,4 @@
+import { ATTACHMENTS_BUCKET } from "../providers/commons/attachments";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
 import type { Conversation, MessageReaction } from "../types";
 
@@ -106,6 +107,34 @@ export async function toggleMessageReaction(
   );
   if (error) throw toChatError(error, "The reaction could not be saved.");
   return (data as MessageReaction[] | null) ?? [];
+}
+
+export async function editMessage(
+  messageId: number,
+  body: string,
+): Promise<void> {
+  const { error } = await getSupabaseClient().rpc("crm_edit_message", {
+    _message_id: messageId,
+    _body: body,
+  });
+  if (error) throw toChatError(error, "The message could not be edited.");
+}
+
+/** Removes the message's text and files; a placeholder stays in the chat. */
+export async function deleteMessage(messageId: number): Promise<void> {
+  const { error } = await getSupabaseClient().rpc("crm_delete_message", {
+    _message_id: messageId,
+  });
+  if (error) throw toChatError(error, "The message could not be deleted.");
+}
+
+/** A link to a chat file that works for one hour. */
+export async function signAttachment(path: string): Promise<string> {
+  const { data, error } = await getSupabaseClient()
+    .storage.from(ATTACHMENTS_BUCKET)
+    .createSignedUrl(path, 3600);
+  if (error) throw new Error("The photo could not be loaded.");
+  return data.signedUrl;
 }
 
 export async function fetchConversationParticipants(

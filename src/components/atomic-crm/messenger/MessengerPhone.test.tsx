@@ -162,7 +162,7 @@ describe("Messenger on a phone", () => {
       { emoji: "love", count: 1, users: [ME] },
     ]);
     const screen = await openChat();
-    await screen.getByRole("button", { name: "Add reaction" }).click();
+    await screen.getByRole("button", { name: "Reply or react" }).click();
     const love = screen.getByRole("button", { name: "React with Love" }).last();
     const box = love.element().getBoundingClientRect();
     expect(box.width).toBeGreaterThanOrEqual(44);

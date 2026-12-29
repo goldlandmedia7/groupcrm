@@ -29,7 +29,7 @@ export async function persistOptimisticMessage(
     updateMessages((messages) =>
       messages.map((current) =>
         current.id === message.id
-          ? { ...current, delivery_status: "sent" }
+          ? { ...current, id: savedMessage.id, delivery_status: "sent" }
           : current,
       ),
     );

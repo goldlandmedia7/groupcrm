@@ -7,19 +7,22 @@ import {
   type ReactNode,
 } from "react";
 import { Link } from "react-router";
-import {
-  ArrowDown,
-  ArrowRight,
-  FileText,
-  FolderKanban,
-  SmilePlus,
-} from "lucide-react";
+import { ArrowDown, ArrowRight, FolderKanban, SmilePlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Message } from "../types";
 import { MessageListSkeleton } from "../misc/Skeletons";
 import { MessageReactions, ReactionBar } from "./MessageReactions";
+import {
+  MessageAttachments,
+  type MessageAttachment,
+} from "./MessageAttachments";
+import {
+  MessageMenu,
+  QuotedMessage,
+  type MessageMenuActions,
+} from "./MessageMenu";
 import { memberInitials } from "./directMessages";
 import {
   buildThread,
@@ -32,9 +35,7 @@ import {
 /** Closer than this to the bottom counts as "reading the latest". */
 const NEAR_BOTTOM_PX = 120;
 
-export type MessageAttachment = Message["attachments"][number];
-
-interface MessageThreadProps {
+interface MessageThreadProps extends MessageMenuActions {
   conversationId: number;
   messages: Message[];
   isLoading: boolean;
@@ -54,6 +55,9 @@ export const MessageThread = ({
   onToggleReaction,
   onRetry,
   onOpenAttachment,
+  onReply,
+  onEdit,
+  onDelete,
 }: MessageThreadProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const isAtBottomRef = useRef(true);
@@ -70,6 +74,16 @@ export const MessageThread = ({
     () => buildThread(messages, authUserId),
     [messages, authUserId],
   );
+
+  const byId = useMemo(
+    () => new Map(messages.map((message) => [message.id, message])),
+    [messages],
+  );
+  // Choosing an action closes the tapped message's bar.
+  const closing = (action: (message: Message) => void) => (m: Message) => {
+    setActiveId(null);
+    action(m);
+  };
 
   const scrollToBottom = (behavior: ScrollBehavior) => {
     const el = containerRef.current;
@@ -147,6 +161,14 @@ export const MessageThread = ({
                 }}
                 onRetry={onRetry}
                 onOpenAttachment={onOpenAttachment}
+                original={
+                  item.message.reply_to
+                    ? byId.get(item.message.reply_to)
+                    : undefined
+                }
+                onReply={closing(onReply)}
+                onEdit={closing(onEdit)}
+                onDelete={closing(onDelete)}
               />
             </Fragment>
           ))
@@ -179,7 +201,7 @@ const DayDivider = ({ iso }: { iso: string }) => (
   </div>
 );
 
-interface MessageRowProps {
+interface MessageRowProps extends MessageMenuActions {
   item: ThreadItem;
   authUserId?: string;
   isActive: boolean;
@@ -187,6 +209,8 @@ interface MessageRowProps {
   onToggleReaction: (messageId: number, key: string) => void;
   onRetry: (message: Message) => void;
   onOpenAttachment: (attachment: MessageAttachment) => void;
+  /** The message this one replies to, when it is loaded. */
+  original?: Message;
 }
 
 const MessageRow = ({
@@ -197,9 +221,15 @@ const MessageRow = ({
   onToggleReaction,
   onRetry,
   onOpenAttachment,
+  original,
+  onReply,
+  onEdit,
+  onDelete,
 }: MessageRowProps) => {
   const { message, startsGroup, isMine } = item;
   const name = message.sender_name || "Team member";
+  const isSaved =
+    !message.delivery_status || message.delivery_status === "sent";
   const fullTime = new Date(message.created_at).toLocaleString("en-AE", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -255,6 +285,11 @@ const MessageRow = ({
         )}
 
         <div className="relative max-w-full">
+          {message.deleted_at && (
+            <p className="rounded-2xl border border-dashed border-border/60 px-3.5 py-2 text-sm italic text-muted-foreground">
+              This message was deleted
+            </p>
+          )}
           {message.body && (
             <div
               title={fullTime}
@@ -267,7 +302,13 @@ const MessageRow = ({
                 message.delivery_status === "pending" && "opacity-70",
               )}
             >
+              {message.reply_to && <QuotedMessage original={original} />}
               <MessageText text={message.body} />
+              {message.edited_at && (
+                <span className="ml-1.5 text-[11px] text-muted-foreground">
+                  Edited
+                </span>
+              )}
               {message.project_ref && message.project_id && (
                 <Link
                   to={`/projects/${message.project_id}/show`}
@@ -285,11 +326,14 @@ const MessageRow = ({
             </div>
           )}
 
+          {!message.body && message.reply_to && (
+            <QuotedMessage original={original} />
+          )}
           {/* A file has no text to tap, so touch screens get a button. */}
           {!message.body && message.attachments?.length > 0 && (
             <button
               type="button"
-              aria-label="Add reaction"
+              aria-label="Reply or react"
               aria-expanded={isActive}
               onClick={onActivate}
               className="flex size-9 touch-manipulation items-center justify-center rounded-full text-muted-foreground hover:bg-muted md:size-7"
@@ -298,39 +342,28 @@ const MessageRow = ({
             </button>
           )}
 
-          <ReactionBar
-            isMine={isMine}
-            isActive={isActive}
-            onReact={(key) => onToggleReaction(message.id, key)}
-          />
+          {isSaved && !message.deleted_at && (
+            <ReactionBar
+              isMine={isMine}
+              isActive={isActive}
+              onReact={(key) => onToggleReaction(message.id, key)}
+            >
+              <MessageMenu
+                message={message}
+                isMine={isMine}
+                onReply={onReply}
+                onEdit={onEdit}
+                onDelete={onDelete}
+              />
+            </ReactionBar>
+          )}
         </div>
 
         {message.attachments?.length > 0 && (
-          <div className="mt-1 w-full max-w-xs space-y-1">
-            {message.attachments.map((attachment, index) => (
-              <button
-                key={index}
-                type="button"
-                onClick={() => onOpenAttachment(attachment)}
-                aria-label={`Open ${attachment.file_name}`}
-                className="flex w-full items-center gap-2.5 rounded-xl border border-border/70 bg-background/80 p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/40"
-              >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                  <FileText className="size-4 text-primary" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-foreground">
-                    {attachment.file_name}
-                  </span>
-                  {attachment.file_size && (
-                    <span className="text-[11px] tabular-nums text-muted-foreground">
-                      {attachment.file_size}
-                    </span>
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
+          <MessageAttachments
+            attachments={message.attachments}
+            onOpen={onOpenAttachment}
+          />
         )}
 
         {message.delivery_status && message.delivery_status !== "sent" && (

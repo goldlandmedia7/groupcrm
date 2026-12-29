@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Popover,
@@ -99,10 +100,13 @@ export const ReactionBar = ({
   isMine,
   isActive,
   onReact,
+  children,
 }: {
   isMine: boolean;
   isActive: boolean;
   onReact: (key: string) => void;
+  /** More actions, after the reactions. */
+  children?: ReactNode;
 }) => (
   <div
     className={cn(
@@ -127,5 +131,6 @@ export const ReactionBar = ({
         <reaction.icon className={cn("size-5 md:size-3.5", reaction.color)} />
       </button>
     ))}
+    {children}
   </div>
 );

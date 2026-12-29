@@ -51,7 +51,10 @@ import { CALL_DIALOG_CLASS } from "../meetings/callDialog";
 import { ChatSkeleton } from "../misc/Skeletons";
 import { PageTitle } from "../misc/PageTitle";
 import { ConversationList, type CompanyFilter } from "./ConversationList";
-import { MessageThread, type MessageAttachment } from "./MessageThread";
+import { MessageThread } from "./MessageThread";
+import type { MessageAttachment } from "./MessageAttachments";
+import { MessageChangeDialog, type MessageChange } from "./MessageChangeDialog";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   MessageComposer,
   type MessageComposerHandle,
@@ -77,6 +80,8 @@ export const MessengerPage = () => {
   // Phones show the chat list unless the address names a chat, so the phone's
   // own Back and Forward move between the list and the chat.
   const showMobileChat = Boolean(searchParams.get("c"));
+  const isMobile = useIsMobile();
+  const isChatVisible = showMobileChat || !isMobile;
 
   const [companyFilter, setCompanyFilter] = useState<CompanyFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -84,6 +89,11 @@ export const MessengerPage = () => {
   const composerRef = useRef<MessageComposerHandle>(null);
   const [isNewChannelModalOpen, setIsNewChannelModalOpen] = useState(false);
   const [isNewDmOpen, setIsNewDmOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [messageChange, setMessageChange] = useState<MessageChange | null>(
+    null,
+  );
+  useEffect(() => setReplyTo(null), [selectedConvId]);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [activeCall, setActiveCall] = useState<{
     meeting: Meeting;
@@ -476,7 +486,7 @@ export const MessengerPage = () => {
   // its notifications read. Only conversations the caller belongs to are
   // listed (RLS), and only those may be marked read: the default id from the
   // URL can point at a conversation the caller is not a member of, which the
-  // database rejects with 403.
+  // database rejects with 403. On a phone showing the list, nothing is read.
   const currentMessageCount = localMessages.filter(
     (m) => m.conversation_id === selectedConvId,
   ).length;
@@ -488,11 +498,18 @@ export const MessengerPage = () => {
       !authUserId ||
       !selectedConvId ||
       !isMemberOfSelected ||
+      !isChatVisible ||
       !isSupabaseBackendAvailable()
     )
       return;
     void markConversationRead(selectedConvId, authUserId);
-  }, [authUserId, selectedConvId, isMemberOfSelected, currentMessageCount]);
+  }, [
+    authUserId,
+    selectedConvId,
+    isMemberOfSelected,
+    isChatVisible,
+    currentMessageCount,
+  ]);
 
   const sendMessage = async (
     text: string,
@@ -546,9 +563,11 @@ export const MessengerPage = () => {
         : [],
       project_ref: linkedProjRef,
       project_id: linkedProjId,
+      ...(replyTo && { reply_to: replyTo.id }),
       created_at: new Date().toISOString(),
     };
 
+    setReplyTo(null);
     try {
       await persistOptimisticMessage(
         newMessage,
@@ -563,6 +582,8 @@ export const MessengerPage = () => {
               _attachments: data.attachments,
               _project_ref: data.project_ref,
               _project_id: data.project_id,
+              // Left out unless used, so sending works before the migration.
+              ...(data.reply_to && { _reply_to: data.reply_to }),
             },
           );
           if (error) throw error;
@@ -573,6 +594,7 @@ export const MessengerPage = () => {
       void refetchMessages();
       return true;
     } catch (error) {
+      setReplyTo((current) => current ?? replyTo);
       notify(
         error instanceof Error
           ? error.message
@@ -634,9 +656,10 @@ export const MessengerPage = () => {
       attachments,
       project_ref,
       project_id,
+      reply_to,
     } = message;
     try {
-      const { data: _savedMessage, error } = await getSupabaseClient().rpc(
+      const { data: savedMessage, error } = await getSupabaseClient().rpc(
         "crm_send_message",
         {
           _conversation_id: conversation_id,
@@ -646,13 +669,18 @@ export const MessengerPage = () => {
           _attachments: attachments,
           _project_ref: project_ref,
           _project_id: project_id,
+          ...(reply_to && { _reply_to: reply_to }),
         },
       );
       if (error) throw error;
       setLocalMessages((messages) =>
         messages.map((current) =>
           current.id === message.id
-            ? { ...current, delivery_status: "sent" }
+            ? {
+                ...current,
+                id: (savedMessage as Message).id,
+                delivery_status: "sent",
+              }
             : current,
         ),
       );
@@ -1014,6 +1042,9 @@ export const MessengerPage = () => {
               </div>
 
               <MessageThread
+                // Hidden on a phone showing the list, where it cannot scroll:
+                // start afresh when shown, at the latest message.
+                key={isChatVisible ? "shown" : "hidden"}
                 conversationId={selectedConvId}
                 messages={currentMessages}
                 isLoading={messagesLoading}
@@ -1024,6 +1055,16 @@ export const MessengerPage = () => {
                 onOpenAttachment={(attachment) =>
                   void openAttachment(attachment)
                 }
+                onReply={(message) => {
+                  setReplyTo(message);
+                  composerRef.current?.focus();
+                }}
+                onEdit={(message) =>
+                  setMessageChange({ kind: "edit", message })
+                }
+                onDelete={(message) =>
+                  setMessageChange({ kind: "delete", message })
+                }
               />
 
               <MessageComposer
@@ -1032,6 +1073,8 @@ export const MessengerPage = () => {
                 placeholder={composerPlaceholder}
                 projects={projects}
                 onSend={sendMessage}
+                replyTo={replyTo}
+                onCancelReply={() => setReplyTo(null)}
                 onUpload={(file) =>
                   uploadFileToStorage(
                     file,
@@ -1051,6 +1094,14 @@ export const MessengerPage = () => {
           )}
         </section>
       </div>
+
+      {messageChange && (
+        <MessageChangeDialog
+          change={messageChange}
+          onClose={() => setMessageChange(null)}
+          onSaved={() => void refetchMessages()}
+        />
+      )}
 
       {/* New Channel Modal */}
       <NewChannelModal
