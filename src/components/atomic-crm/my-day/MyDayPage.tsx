@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardList,
+  Clock,
   FileText,
   ListTodo,
   Plus,
@@ -32,9 +33,11 @@ import {
   useWorkLiveUpdates,
 } from "../work/useWorkData";
 import { generateRecurringTasks, listReports } from "../work/workApi";
+import { WorktimeTrackerWidget } from "../layout/WorktimeTrackerWidget";
+import { ShiftsView } from "../shifts/ShiftsView";
 import { CardListSkeleton } from "../misc/Skeletons";
 
-type WorkTab = "mine" | "team" | "reports" | "recurring";
+type WorkTab = "mine" | "team" | "reports" | "shifts" | "recurring";
 
 /**
  * My Day: each person's live task list, the team board for managers,
@@ -130,6 +133,7 @@ function WorkWorkspace() {
       ? [{ id: "team" as const, label: "Team board", icon: Users }]
       : []),
     { id: "reports", label: "Daily reports", icon: FileText },
+    { id: "shifts", label: "Shifts", icon: Clock },
     { id: "recurring", label: "Recurring", icon: Repeat },
   ];
   const stats = [
@@ -169,6 +173,10 @@ function WorkWorkspace() {
           </h1>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
+          {/* On larger screens the clock is in the top bar. */}
+          <div className="col-span-2 grid md:hidden">
+            <WorktimeTrackerWidget />
+          </div>
           <Button
             variant="outline"
             className="h-11 sm:h-9"
@@ -248,6 +256,8 @@ function WorkWorkspace() {
         />
       ) : tab === "reports" ? (
         <ReportsView context={context} />
+      ) : tab === "shifts" ? (
+        <ShiftsView context={context} />
       ) : tab === "recurring" ? (
         <RecurringView context={context} />
       ) : (
@@ -279,6 +289,7 @@ function WorkWorkspace() {
       {isReporting && (
         <EndOfDayDialog
           tenantId={context.workTenantId}
+          userId={context.userId}
           finishedToday={groups.finished}
           openTasks={openMine}
           existing={myReport}

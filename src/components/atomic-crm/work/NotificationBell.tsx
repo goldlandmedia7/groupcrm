@@ -55,7 +55,9 @@ const targetOf = (item: WorkNotification, canManageUsers: boolean): string =>
                 ? `/my-day?task=${item.payload.task_id}`
                 : item.payload?.report_id
                   ? "/my-day?tab=reports"
-                  : "/my-day";
+                  : item.payload?.shift_id
+                    ? "/my-day?tab=shifts"
+                    : "/my-day";
 
 /** Task and report alerts for the signed-in person, updated live. */
 export function NotificationBell() {

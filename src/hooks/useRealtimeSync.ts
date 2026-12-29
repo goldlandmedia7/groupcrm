@@ -29,6 +29,7 @@ export const REALTIME_SYNC_TABLES = [
   "task_activity",
   "task_recurrences",
   "daily_reports",
+  "work_shifts",
   "meetings",
   "meeting_participants",
 ] as const;
