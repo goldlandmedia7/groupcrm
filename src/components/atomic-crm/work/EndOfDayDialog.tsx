@@ -12,12 +12,16 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ReportShiftHours } from "../shifts/ReportShiftHours";
+import { dubaiToday } from "../shifts/shiftTime";
+import { useDayShifts } from "../shifts/useShifts";
 import { WORK_KEY } from "./useWorkData";
 import { submitDailyReport } from "./workApi";
 import type { WorkReport, WorkTask } from "./workTypes";
 
 interface EndOfDayDialogProps {
   tenantId: number;
+  userId: string | undefined;
   finishedToday: WorkTask[];
   openTasks: WorkTask[];
   existing?: WorkReport;
@@ -29,6 +33,7 @@ const bulletList = (tasks: WorkTask[]) =>
 
 export function EndOfDayDialog({
   tenantId,
+  userId,
   finishedToday,
   openTasks,
   existing,
@@ -36,6 +41,7 @@ export function EndOfDayDialog({
 }: EndOfDayDialogProps) {
   const notify = useNotify();
   const queryClient = useQueryClient();
+  const shifts = useDayShifts(tenantId, dubaiToday());
   const [summary, setSummary] = useState(
     existing?.summary ??
       (finishedToday.length ? `Completed:\n${bulletList(finishedToday)}` : ""),
@@ -91,6 +97,16 @@ export function EndOfDayDialog({
               sending again today replaces your earlier report.
             </DialogDescription>
           </DialogHeader>
+          {shifts.isSuccess && (
+            <div className="rounded-md bg-muted/50 p-3">
+              <ReportShiftHours
+                shifts={shifts.data.filter((shift) => shift.user_id === userId)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Your manager sees these hours with this report.
+              </p>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="eod-summary">What did you get done?</Label>
             <Textarea

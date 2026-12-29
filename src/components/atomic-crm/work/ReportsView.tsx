@@ -4,6 +4,8 @@ import { useNotify } from "ra-core";
 import { CheckCheck, CircleDashed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ReportShiftHours } from "../shifts/ReportShiftHours";
+import { useDayShifts } from "../shifts/useShifts";
 import { WORK_KEY, useAssignablePeople, type WorkContext } from "./useWorkData";
 import { acknowledgeReport, listReports } from "./workApi";
 import { localDateInput } from "./taskGroups";
@@ -20,6 +22,8 @@ export function ReportsView({ context }: { context: WorkContext }) {
     queryFn: () => listReports(context.tenantId, day),
     meta: { persist: false },
   });
+
+  const shifts = useDayShifts(context.tenantId, day);
 
   const reported = new Set((reports.data ?? []).map((item) => item.user_id));
   const missing = people.filter((person) => !reported.has(person.user_id));
@@ -94,6 +98,17 @@ export function ReportsView({ context }: { context: WorkContext }) {
                 {report.submitted_at &&
                   ` · sent ${new Date(report.submitted_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
               </p>
+              {shifts.isSuccess && (
+                <div className="mt-2">
+                  <ReportShiftHours
+                    shifts={shifts.data.filter(
+                      (shift) =>
+                        shift.user_id === report.user_id &&
+                        shift.tenant_id === report.tenant_id,
+                    )}
+                  />
+                </div>
+              )}
               <p className="mt-3 whitespace-pre-wrap text-sm">
                 {report.summary}
               </p>
