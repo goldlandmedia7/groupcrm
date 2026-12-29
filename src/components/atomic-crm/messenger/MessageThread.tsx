@@ -14,10 +14,8 @@ import { cn } from "@/lib/utils";
 import type { Message } from "../types";
 import { MessageListSkeleton } from "../misc/Skeletons";
 import { MessageReactions, ReactionBar } from "./MessageReactions";
-import {
-  MessageAttachments,
-  type MessageAttachment,
-} from "./MessageAttachments";
+import type { MessageAttachment } from "./chatFiles";
+import { MessageAttachments } from "./MessageAttachments";
 import {
   MessageMenu,
   QuotedMessage,

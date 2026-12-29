@@ -27,6 +27,7 @@ export interface StagedAttachment {
   file_type: string;
   file_size: string;
   file_path?: string;
+  file_bucket?: string;
   file_url?: string;
 }
 

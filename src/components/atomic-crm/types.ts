@@ -720,6 +720,8 @@ export type Message = {
     file_size?: string;
     /** Storage path, so a fresh link can be made after file_url expires. */
     file_path?: string;
+    /** Set for private chat files; absent means the shared public bucket. */
+    file_bucket?: string;
   }>;
   reactions?: MessageReaction[];
   project_ref?: string;

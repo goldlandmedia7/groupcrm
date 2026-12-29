@@ -21,7 +21,6 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import { useRealtimeMessaging } from "@/hooks/useRealtimeMessaging";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
-import { ATTACHMENTS_BUCKET } from "@/components/atomic-crm/providers/commons/attachments";
 import {
   inviteMeetingMembers,
   isSupabaseBackendAvailable,
@@ -52,7 +51,12 @@ import { ChatSkeleton } from "../misc/Skeletons";
 import { PageTitle } from "../misc/PageTitle";
 import { ConversationList, type CompanyFilter } from "./ConversationList";
 import { MessageThread } from "./MessageThread";
-import type { MessageAttachment } from "./MessageAttachments";
+import {
+  isWebAddress,
+  signChatFile,
+  uploadChatFile,
+  type MessageAttachment,
+} from "./chatFiles";
 import { MessageChangeDialog, type MessageChange } from "./MessageChangeDialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -301,7 +305,7 @@ export const MessengerPage = () => {
 
   const uploadFileToStorage = async (
     file: File,
-    _conversationId: number,
+    conversationId: number,
     tenantId?: number,
   ) => {
     if (!isSupabaseBackendAvailable()) {
@@ -311,52 +315,13 @@ export const MessengerPage = () => {
         file_size: `${Math.max(0.1, file.size / 1024 / 1024).toFixed(1)} MB`,
       };
     }
-
-    const supabase = getSupabaseClient();
-    const pathPrefix =
-      tenantId !== undefined && tenantId !== null ? `${tenantId}/` : "";
-    const uniqueId = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
-    const fileExt = file.name.split(".").pop() || "";
-    const fileName = fileExt ? `${uniqueId}.${fileExt}` : uniqueId;
-    const filePath = `${pathPrefix}${fileName}`;
-
     try {
-      const { error: uploadError } = await supabase.storage
-        .from(ATTACHMENTS_BUCKET)
-        .upload(filePath, file);
-
-      if (uploadError) {
-        console.error("Storage upload error", uploadError);
-        notify("Failed to upload attachment", { type: "error" });
-        return null;
-      }
-
-      const { data: signedUrlData, error: signedError } = await supabase.storage
-        .from(ATTACHMENTS_BUCKET)
-        .createSignedUrl(filePath, 3600);
-
-      if (signedError) {
-        console.error("Signed URL error", signedError);
-        notify("Failed to generate signed URL", { type: "error" });
-        return null;
-      }
-
-      const fileUrl = signedUrlData?.signedUrl || "";
-      if (!fileUrl) {
-        notify("Failed to get attachment URL", { type: "error" });
-        return null;
-      }
-
-      return {
-        file_name: file.name,
-        file_type: file.type,
-        file_size: `${Math.max(0.1, file.size / 1024 / 1024).toFixed(1)} MB`,
-        file_path: filePath,
-        file_url: fileUrl,
-      };
-    } catch (err) {
-      console.error("Attachment upload failed", err);
-      notify("Attachment upload failed", { type: "error" });
+      if (!tenantId) throw new Error("This chat has no company.");
+      return await uploadChatFile(file, tenantId, conversationId);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Upload failed", {
+        type: "error",
+      });
       return null;
     }
   };
@@ -555,9 +520,11 @@ export const MessengerPage = () => {
               file_type: attachment.file_type,
               file_url: attachment.file_url || "",
               file_size: attachment.file_size,
-              // The stored path lets a fresh link be made later: the
-              // signed URL above expires after an hour.
+              // The path lets a fresh link be made each time it is opened.
               ...(attachment.file_path && { file_path: attachment.file_path }),
+              ...(attachment.file_bucket && {
+                file_bucket: attachment.file_bucket,
+              }),
             },
           ]
         : [],
@@ -609,7 +576,7 @@ export const MessengerPage = () => {
   // is known; older messages only have the link saved when they were sent.
   const openAttachment = async (attachment: MessageAttachment) => {
     if (!attachment.file_path || !isSupabaseBackendAvailable()) {
-      if (attachment.file_url) {
+      if (isWebAddress(attachment.file_url)) {
         window.open(attachment.file_url, "_blank", "noopener,noreferrer");
       } else {
         notify(`${attachment.file_name} is not available to open.`, {
@@ -621,19 +588,17 @@ export const MessengerPage = () => {
     // Open the tab now: browsers block tabs opened after an await.
     const tab = window.open("about:blank", "_blank");
     if (tab) tab.opener = null;
-    const { data, error } = await getSupabaseClient()
-      .storage.from(ATTACHMENTS_BUCKET)
-      .createSignedUrl(attachment.file_path, 300);
-    const url = error ? attachment.file_url : data?.signedUrl;
-    if (!url) {
+    try {
+      const url = await signChatFile(attachment, 300);
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank", "noopener,noreferrer");
+    } catch (error) {
       tab?.close();
-      notify(`${attachment.file_name} could not be opened.`, {
-        type: "error",
-      });
-      return;
+      notify(
+        error instanceof Error ? error.message : "The file could not be opened",
+        { type: "error" },
+      );
     }
-    if (tab) tab.location.href = url;
-    else window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleRetryMessage = async (message: Message) => {

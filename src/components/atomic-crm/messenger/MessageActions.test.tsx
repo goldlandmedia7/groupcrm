@@ -12,7 +12,10 @@ import type * as SupabaseModule from "../providers/supabase/supabase";
 const mocks = vi.hoisted(() => ({
   editMessage: vi.fn(),
   deleteMessage: vi.fn(),
-  signAttachment: vi.fn(),
+  createSignedUrl: vi.fn(),
+  upload: vi.fn(),
+  remove: vi.fn(),
+  from: vi.fn(),
   rpc: vi.fn(),
 }));
 const ME = "4d8f6a52-2b1e-4c4b-9a43-0e7f2b6c1d90";
@@ -29,11 +32,13 @@ vi.mock("./chatApi", async (importOriginal) => ({
   markConversationRead: async () => undefined,
   editMessage: mocks.editMessage,
   deleteMessage: mocks.deleteMessage,
-  signAttachment: mocks.signAttachment,
 }));
 vi.mock("../providers/supabase/supabase", async (importOriginal) => ({
   ...(await importOriginal<typeof SupabaseModule>()),
-  getSupabaseClient: () => ({ rpc: mocks.rpc }),
+  getSupabaseClient: () => ({
+    rpc: mocks.rpc,
+    storage: { from: mocks.from },
+  }),
 }));
 vi.mock("@/hooks/useRealtimeMessaging", () => ({
   useRealtimeMessaging: () => undefined,
@@ -102,7 +107,10 @@ describe("Message actions on a phone", () => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.editMessage.mockResolvedValue(undefined);
     mocks.deleteMessage.mockResolvedValue(undefined);
-    mocks.signAttachment.mockResolvedValue(PIXEL);
+    mocks.createSignedUrl.mockResolvedValue({ data: { signedUrl: PIXEL } });
+    mocks.upload.mockResolvedValue({ error: null });
+    mocks.remove.mockResolvedValue({ error: null });
+    mocks.from.mockReturnValue(mocks);
     mocks.rpc.mockResolvedValue({ data: { id: 50 }, error: null });
   });
 
@@ -197,14 +205,82 @@ describe("Message actions on a phone", () => {
         screen.getByRole("dialog").getByRole("img", { name: "slab.jpg" }),
       )
       .toBeInTheDocument();
-    expect(mocks.signAttachment).toHaveBeenCalledWith("1/slab.jpg");
+    // Sent before chat files were private, so it is still in the old bucket.
+    expect(mocks.from).toHaveBeenCalledWith("attachments");
+    expect(mocks.createSignedUrl).toHaveBeenCalledWith("1/slab.jpg", 3600);
   });
 
   it("falls back to a file card when a photo cannot be loaded", async () => {
-    mocks.signAttachment.mockResolvedValue("data:image/heic;base64,AAAA");
+    mocks.createSignedUrl.mockResolvedValue({
+      data: { signedUrl: "data:image/heic;base64,AAAA" },
+    });
     const screen = await openChat([PHOTO]);
     await expect
       .element(screen.getByRole("button", { name: "Open slab.jpg" }))
       .toBeVisible();
+  });
+
+  it("uploads a file to the chat's own private folder", async () => {
+    const screen = await openChat([]);
+    const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
+    const files = new DataTransfer();
+    files.items.add(new File(["x"], "plan.pdf", { type: "application/pdf" }));
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await expect.element(screen.getByText("plan.pdf")).toBeVisible();
+    await screen.getByRole("button", { name: "Send message" }).click();
+
+    expect(mocks.from).toHaveBeenCalledWith("chat-files");
+    const path = mocks.upload.mock.calls[0][0];
+    expect(path).toMatch(/^1\/7\/[\w-]+\.pdf$/);
+    await expect
+      .poll(() => mocks.rpc.mock.calls[0]?.[1]._attachments[0])
+      .toMatchObject({ file_path: path, file_bucket: "chat-files" });
+  });
+
+  it("removes the file with its message", async () => {
+    const screen = await openChat([
+      {
+        ...FROM_ME,
+        body: "",
+        attachments: [
+          {
+            file_name: "plan.pdf",
+            file_url: "",
+            file_type: "application/pdf",
+            file_path: "1/7/a.pdf",
+            file_bucket: "chat-files",
+          },
+        ],
+      },
+    ]);
+    await screen.getByRole("button", { name: "Reply or react" }).click();
+    await screen.getByRole("button", { name: "More message actions" }).click();
+    await screen.getByRole("menuitem", { name: "Delete" }).click();
+    await screen.getByRole("button", { name: "Delete message" }).click();
+    await expect
+      .poll(() => mocks.remove.mock.calls[0])
+      .toEqual([["1/7/a.pdf"]]);
+  });
+
+  it("never opens a script hidden in a message's file link", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const screen = await openChat([
+      message(1, {
+        attachments: [
+          {
+            file_name: "bad.pdf",
+            file_url: "javascript:alert(1)",
+            file_type: "application/pdf",
+          },
+        ],
+      }),
+    ]);
+    await screen.getByRole("button", { name: "Open bad.pdf" }).click();
+    await expect
+      .element(screen.getByText(/not available to open/))
+      .toBeVisible();
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
   });
 });

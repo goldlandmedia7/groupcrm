@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useNotify } from "ra-core";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { Message } from "../types";
 import { deleteMessage, editMessage } from "./chatApi";
+import { removeChatFiles } from "./chatFiles";
 
 export interface MessageChange {
   kind: "edit" | "delete";
@@ -31,12 +33,17 @@ export const MessageChangeDialog = ({
   onClose,
   onSaved,
 }: MessageChangeDialogProps) => {
+  const notify = useNotify();
   const [text, setText] = useState(message.body ?? "");
   const save = useMutation({
-    mutationFn: () =>
-      kind === "edit"
-        ? editMessage(message.id, text.trim())
-        : deleteMessage(message.id),
+    mutationFn: async () => {
+      if (kind === "edit") return editMessage(message.id, text.trim());
+      await deleteMessage(message.id);
+      // The message is gone either way; say so if its file could not follow.
+      await removeChatFiles(message.attachments ?? []).catch((error: Error) =>
+        notify(error.message, { type: "warning" }),
+      );
+    },
     onSuccess: () => {
       onSaved();
       onClose();

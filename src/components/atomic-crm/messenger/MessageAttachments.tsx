@@ -8,10 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { Message } from "../types";
-import { signAttachment } from "./chatApi";
-
-export type MessageAttachment = Message["attachments"][number];
+import { signChatFile, type MessageAttachment } from "./chatFiles";
 
 /** Renewed before the one-hour link expires. */
 const LINK_REFRESH_MS = 50 * 60_000;
@@ -50,7 +47,7 @@ const PhotoPreview = ({ attachment, onOpen }: AttachmentProps) => {
   const [isBroken, setIsBroken] = useState(false);
   const { data: url, isError } = useQuery({
     queryKey: ["chat-photo", attachment.file_path],
-    queryFn: () => signAttachment(attachment.file_path as string),
+    queryFn: () => signChatFile(attachment, 3600),
     staleTime: LINK_REFRESH_MS,
     refetchInterval: LINK_REFRESH_MS,
     meta: { persist: false },

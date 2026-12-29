@@ -524,6 +524,17 @@ Chosen defaults while the client confirms the details:
    "Edited"; a deletion leaves "This message was deleted" and removes the text.
 2. The audit log records who edited or deleted which message and when, never the text.
 3. Messages can no longer be updated or deleted directly, only through these functions.
-4. Deleting a message does not remove its file from storage.
+4. Deleting a message also removes its file (see "Private chat files").
 5. On a phone, a chat is marked read only once it is open, not while the list shows.
 6. Deploy order: apply the migration before the website.
+
+## Private chat files (migration 20261230120000)
+
+1. New chat files go to the private `chat-files` bucket; only the chat's members can open
+   them, through links that expire within an hour. Someone who leaves loses access.
+2. A file is removed with its message, by its sender, unless another message uses it.
+3. Files sent earlier stay in the public `attachments` bucket and keep opening. QA had
+   none; production must be counted, and moved if any, before the live release.
+4. Notes, avatars and logos still use the public `attachments` bucket. People can now
+   delete only their own files there.
+5. Deploy order: apply the migration before the website.
