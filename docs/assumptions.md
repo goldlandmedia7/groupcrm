@@ -498,3 +498,35 @@ Chosen defaults while the client confirms the details:
 7. There is no overtime, leave, roster or payroll calculation.
 8. Deploy order: apply the migration before the website. The live-update channel
    subscribes to `work_shifts`, which must already be in the publication.
+## Tag and favicon list rules (migration 20261229150000)
+
+1. Tags are shared by all companies and used only on contacts. Adding or changing one
+   needs `contacts.create` or `contacts.edit` in at least one of the person's companies.
+2. Deleting a tag affects every company, so it needs group-wide `contacts.manage`
+   (administrators have it). The app has no delete button for tags today.
+3. The favicon exclusion list is read-only for signed-in people.
+
+## Local signing key
+
+`supabase/signing_keys.json` is created on each computer by
+`scripts/ensure-signing-key.mjs` (run by `make start-supabase` and CI) and is not in
+git. The key that was in git must be treated as public: never import it into a hosted
+Supabase project.
+## Phone rotation and push reliability (fix/mobile-rotation-push)
+
+1. A touch device whose screen's short side is under 768px always gets the phone
+   layout, in both orientations, so turning it never swaps the app and loses unsaved
+   forms or a call. This includes small tablets (such as iPad mini); larger tablets
+   and computers still follow the window width.
+2. Production never unregisters the service worker: doing so also deletes the
+   device's push subscription. Only the development server cleans up old workers.
+   A device that already lost its subscription is not re-subscribed automatically,
+   because it looks the same as one where the person turned alerts off.
+3. Pages, charts, the lead board and the video-call library download when first
+   used, not at startup. The call screen starts downloading while a call rings. The
+   service worker still stores every page, so they open offline after the first visit.
+4. After a deployment, a page that can no longer be downloaded reloads the app at most
+   once a minute (it was once per session, too few for an app that stays open).
+5. `npm run test:phone` opens the production build as an Android phone and as an iPhone
+   (Playwright WebKit, close to Safari but not a real device) and fails above 780 KB of
+   compressed startup JavaScript. CI runs it on every pull request.

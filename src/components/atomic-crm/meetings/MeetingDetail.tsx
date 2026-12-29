@@ -41,7 +41,7 @@ import {
 import { InviteMembersDialog } from "./InviteMembersDialog";
 import { MeetingJoinAction } from "./MeetingJoinAction";
 import { MeetingOutcomesCard } from "./MeetingOutcomesCard";
-import { MeetingPanel } from "./MeetingPanel";
+import { LazyMeetingPanel } from "./LazyMeetingPanel";
 import { MeetingParticipantsCard } from "./MeetingParticipantsCard";
 import { useMeetingParticipants } from "./useMeetingParticipants";
 import { CALL_DIALOG_CLASS } from "./callDialog";
@@ -475,7 +475,7 @@ export const MeetingDetail = () => {
       >
         <DialogContent className={CALL_DIALOG_CLASS}>
           {isCallOpen && (
-            <MeetingPanel
+            <LazyMeetingPanel
               meeting={meeting}
               canModerate={canModerate}
               onEndCall={() => {

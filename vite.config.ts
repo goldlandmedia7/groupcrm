@@ -40,7 +40,8 @@ export default defineConfig({
     tailwindcss(),
     visualizer({
       open: process.env.NODE_ENV !== "CI",
-      filename: "./dist/stats.html",
+      // Outside dist, so the report is never published with the site.
+      filename: "./bundle-stats.html",
     }),
     createHtmlPlugin({
       minify: true,
@@ -100,13 +101,16 @@ export default defineConfig({
         keepNames: true,
         manualChunks(id: string) {
           if (!id.includes("node_modules")) return;
-          if (id.includes("@livekit") || id.includes("livekit-client"))
-            return "vendor-livekit";
           if (id.includes("@supabase") || id.includes("supabase"))
             return "vendor-supabase";
-          if (id.includes("react") || id.includes("react-router"))
+          // Only what every page needs. Everything else (video calls, charts,
+          // drag and drop, the image cropper...) follows the page that uses it.
+          if (
+            /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/.test(
+              id,
+            )
+          )
             return "vendor-react";
-          return "vendor-ui";
         },
       },
     },
