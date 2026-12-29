@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authRedirectUrl } from "./cors";
+import { authRedirectUrl, getCorsHeaders } from "./cors";
 
 const from = (origin?: string) =>
   new Request("https://example.supabase.co/functions/v1/user-access", {
@@ -29,5 +29,31 @@ describe("authRedirectUrl", () => {
       expect(authRedirectUrl(from(origin))).toBeUndefined();
     }
     expect(authRedirectUrl(from())).toBeUndefined();
+  });
+});
+
+describe("phone app addresses", () => {
+  const appOrigins = ["https://localhost", "capacitor://localhost"];
+
+  it("lets the Android and iPhone apps call the functions", () => {
+    for (const origin of appOrigins) {
+      expect(getCorsHeaders(from(origin))["Access-Control-Allow-Origin"]).toBe(
+        origin,
+      );
+    }
+  });
+
+  it("never emails a link that only opens on the sender's phone", () => {
+    for (const origin of appOrigins) {
+      expect(authRedirectUrl(from(origin))).toBeUndefined();
+    }
+  });
+
+  it("still refuses look-alike origins", () => {
+    for (const origin of ["https://localhost.evil.example", "null"]) {
+      expect(
+        getCorsHeaders(from(origin))["Access-Control-Allow-Origin"],
+      ).not.toBe(origin);
+    }
   });
 });

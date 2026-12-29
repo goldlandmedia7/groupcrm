@@ -1,3 +1,4 @@
+import { publicSiteUrl } from "@/lib/appPlatform";
 import { useState } from "react";
 import { useResetPassword } from "ra-supabase-core";
 import { Form, required, useNotify, useRedirect, useTranslate } from "ra-core";
@@ -28,8 +29,8 @@ export const ForgotPasswordPage = () => {
       setLoading(true);
       await resetPassword({
         email: values.email,
-        // Open the reset link on this site, not the project's default URL.
-        redirectTo: window.location.origin,
+        // Open the reset link on our site, not the project's default URL.
+        redirectTo: publicSiteUrl(),
       });
     } catch (error: any) {
       notify(
