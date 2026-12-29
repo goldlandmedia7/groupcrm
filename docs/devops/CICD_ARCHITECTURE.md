@@ -1,5 +1,11 @@
 # Dual-Environment CI/CD Architecture (QA + Production)
 
+> **Current setup (supersedes the GitHub Pages workflows described below, which no longer exist):**
+>
+> - Hosting: one Vercel project, `groupcrm` in the Goldland team, connected to this GitHub repository. Pushing `develop` deploys QA (`qaconnect.goldlandcontracting.ae`); merging into `main` deploys Production (`connect.goldlandcontracting.ae`).
+> - GitHub Actions: `ci.yml` (typecheck, unit tests, build, database security tests on every PR and push to `develop`/`main`), `deploy-supabase.yml` (migrations and Edge Functions, off until `SUPABASE_DEPLOY_ENABLED=true`), `uptime.yml` (hourly check of both sites and both Supabase projects).
+> - No other hosting integration (Cloudflare Workers, a second Vercel account) is connected to this repository.
+
 ## 1. Branching Strategy
 
 | Branch | Purpose | Protection Rules |

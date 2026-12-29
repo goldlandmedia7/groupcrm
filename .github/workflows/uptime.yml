@@ -1,10 +1,13 @@
 name: Uptime check
 
-# Every 15 minutes: both websites load, and both Supabase projects answer.
+# Every hour: both websites load, and both Supabase projects answer.
 # A failed run makes GitHub email the person who last changed this schedule.
+# The repository is private, so every run uses Actions minutes (each run is
+# billed as at least one minute). Every 15 minutes would use about 2,900 of
+# the 2,000 free minutes a month on its own and leave none for CI.
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions:

@@ -1,6 +1,17 @@
 # Secrets & GitHub Environments Configuration Guide
 
-> Live mapping (checked 2026-12-21 from the deployed bundles): `connect.goldlandcontracting.ae` uses Supabase `wzeepawnofhelprgptnk`; `qaconnect.goldlandcontracting.ae` (Vercel project `groupcrm-easi`) uses `nkwewheqnlvaacqhazmo`. Both sites are hosted on Vercel. Supabase deploys: see `SUPABASE_DEPLOY_PIPELINE.md`.
+> Live mapping: `connect.goldlandcontracting.ae` uses Supabase `wzeepawnofhelprgptnk`; `qaconnect.goldlandcontracting.ae` uses `nkwewheqnlvaacqhazmo`. Both sites are hosted on ONE Vercel project, `groupcrm` in the Goldland team: `main` = Production (connect), `develop` = Preview branch domain (qaconnect). The old personal project `groupcrm-easi` is retired. Supabase deploys: see `SUPABASE_DEPLOY_PIPELINE.md`.
+>
+> Vercel environment variables (Project Settings -> Environment Variables), names only:
+>
+> | Name | Production (`main`) | Preview (`develop` and other branches) |
+> |---|---|---|
+> | `VITE_SUPABASE_URL` | production Supabase URL | QA Supabase URL |
+> | `VITE_SB_PUBLISHABLE_KEY` | production publishable key | QA publishable key |
+> | `VITE_INBOUND_EMAIL` | optional | optional |
+> | `VITE_ATTACHMENTS_BUCKET` | optional (`attachments`) | optional (`attachments`) |
+>
+> Never set `VITE_IS_DEMO` on either; never put a service-role key or any secret in a `VITE_*` variable.
 
 Configure two **GitHub Environments** under **Repository Settings → Environments**:
 1. `qa` — No required reviewers (auto-deploys from `develop`), Deployment branches: `develop` only.
