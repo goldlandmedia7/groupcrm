@@ -38,6 +38,7 @@ const CreateContact = () => {
   const { filter, onCancel, onCreate } = useCreateSuggestionContext();
   const queryClient = useQueryClient();
   const company_id = useWatch({ name: "company_id" });
+  const tenant_id = useWatch({ name: "tenant_id" });
 
   const handleSuccess = (contact: RaRecord) => {
     queryClient.invalidateQueries({ queryKey: ["contacts_summary"] });
@@ -50,6 +51,7 @@ const CreateContact = () => {
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
+      presetTenantId={Number(tenant_id) || undefined}
       defaultValues={{ ...splitFullName(filter), company_id }}
       mutationOptions={{ onSuccess: handleSuccess }}
       redirect={false}

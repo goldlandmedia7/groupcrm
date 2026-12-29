@@ -424,6 +424,8 @@ export const createDataProvider = ({
         maxResults,
       );
     },
+    // The demo user is an administrator of the three operating companies.
+    getCreatableTenantIds: async (): Promise<number[]> => [1, 2, 3],
     mergeContacts: async (sourceId: Identifier, targetId: Identifier) => {
       return mergeContacts(sourceId, targetId, baseDataProvider);
     },

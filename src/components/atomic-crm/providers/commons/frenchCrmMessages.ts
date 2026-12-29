@@ -449,6 +449,11 @@ export const frenchCrmMessages = {
       },
       upcoming_tasks: "Tâches à venir",
     },
+    record_tenant: {
+      label: "Société du groupe",
+      choose_first: "Choisissez d'abord la société du groupe",
+      placeholder: "Choisir une société",
+    },
     data_import: {
       button: "Importer un fichier CSV",
       complete:

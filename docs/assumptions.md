@@ -556,5 +556,23 @@ Chosen defaults while the client confirms the details:
    ignores any company the caller sends. Notes follow a record that changes company.
 2. The migration corrects notes already saved under the wrong company. QA had no notes;
    on production, count the notes that will change before applying it.
-3. Known gap, not fixed here: contacts, client organisations and deals are also created
-   without a company, so they default to company 1 and other companies' staff are refused.
+3. Contacts, client organisations and deals had the same gap: see migration 20261230180000.
+
+## New records go to the right company (migration 20261230180000)
+
+1. A new contact, client organisation or deal goes to the only company where the person may
+   add it, otherwise to the company selected in the header. With "Group" selected the form
+   and the imports ask. The choices come from the person's create permissions.
+2. The database no longer assumes company 1. If the company is missing it uses the person's
+   only company, or refuses with a clear message.
+3. A client organisation added from inside a contact or deal form goes where that record
+   goes. A CSV import only reuses client organisations of the company imported into.
+4. Inbound email files a new contact under the sender's main company, and only matches
+   contacts in the sender's companies. With no company, or several and no main one, the
+   email is refused.
+5. Existing records were not moved.
+6. Deploy the migration, the `postmark` function and the website together: the older
+   website does not send the company, so people in several companies cannot add records
+   with it once the migration is applied.
+7. Known gap, not fixed here: tasks still default to company 1, so staff of other companies
+   cannot add a task.

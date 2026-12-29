@@ -12,6 +12,8 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 import { FormToolbar } from "../layout/FormToolbar";
+import { RecordTenantInput } from "../tenants/RecordTenantInput";
+import { useRecordTenant } from "../tenants/useRecordTenant";
 import type { Deal } from "../types";
 import { DealInputs } from "./DealInputs";
 
@@ -71,11 +73,19 @@ export const DealCreate = ({ open }: { open: boolean }) => {
   };
 
   const { identity } = useGetIdentity();
+  const { tenantId } = useRecordTenant("deals");
 
   return (
     <Dialog open={open} onOpenChange={() => handleClose()}>
       <DialogContent className="lg:max-w-4xl overflow-y-auto max-h-9/10 top-1/20 translate-y-0">
-        <CreateBase resource="deals" mutationOptions={{ onSuccess }}>
+        <CreateBase
+          resource="deals"
+          mutationOptions={{ onSuccess }}
+          transform={(data: Deal) => ({
+            ...data,
+            tenant_id: tenantId ?? data.tenant_id,
+          })}
+        >
           <CreateHeader />
           <Form
             defaultValues={{
@@ -86,6 +96,7 @@ export const DealCreate = ({ open }: { open: boolean }) => {
               index: 0,
             }}
           >
+            <RecordTenantInput resource="deals" />
             <DealInputs />
             <FormToolbar />
           </Form>

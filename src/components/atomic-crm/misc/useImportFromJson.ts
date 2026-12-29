@@ -67,7 +67,11 @@ export type ImportFromJsonState =
   | ImportFromJsonImportingState
   | ImportFromJsonSuccessState;
 
-export type ImportFromJsonFunction = (file: File) => Promise<void>;
+export type ImportFromJsonFunction = (
+  file: File,
+  /** Operating company the records are added to. */
+  tenantId?: number,
+) => Promise<void>;
 type ResetFunction = () => void;
 
 const defaultFailedImports = {
@@ -115,7 +119,7 @@ export const useImportFromJson = (): [
     });
   });
 
-  const importFile = useEvent(async (file: File) => {
+  const importFile = useEvent(async (file: File, tenantId?: number) => {
     if (currentSale == null) {
       throw new Error("Importing data requires to be authenticated");
     }
@@ -250,6 +254,7 @@ export const useImportFromJson = (): [
         const { data } = await dataProvider.create("companies", {
           data: {
             name: dataToImport.name.trim(),
+            tenant_id: tenantId,
             description: dataToImport.description?.trim(),
             city: dataToImport.city?.trim(),
             country: dataToImport.country?.trim(),
@@ -367,6 +372,7 @@ export const useImportFromJson = (): [
           data: {
             last_name: dataToImport.last_name.trim(),
             first_name: dataToImport.first_name.trim(),
+            tenant_id: tenantId,
             title: dataToImport.title?.trim(),
             background: dataToImport.background?.trim(),
             linkedin_url: dataToImport.linkedin_url?.trim(),
@@ -559,6 +565,7 @@ export const useImportFromJson = (): [
         await dataProvider.create("tasks", {
           data: {
             contact_id: idsMaps.contacts[dataToImport.contact_id],
+            tenant_id: tenantId,
             sales_id: idsMaps.sales[dataToImport.sales_id] ?? currentSale.id,
             text: dataToImport.text,
             due_date: dataToImport.due_date || undefined,

@@ -26,6 +26,7 @@ import { FormToolbar } from "@/components/admin/simple-form";
 import { FileInput } from "@/components/admin/file-input";
 import { FileField } from "@/components/admin/file-field";
 
+import { useRecordTenant } from "../tenants/useRecordTenant";
 import type { ImportableResource } from "./types";
 import type { ImportableResourceName } from "./useImportableResources";
 
@@ -35,7 +36,7 @@ type DataImportDialogProps = {
   resources: ImportableResource[];
   resource: ImportableResource;
   onResourceChange(name: ImportableResourceName): void;
-  onStart(file: File): void;
+  onStart(file: File, tenantId?: number): void;
   onClose(): void;
 };
 
@@ -51,8 +52,14 @@ export function DataImportDialog({
   const getResourceLabel = useGetResourceLabel();
   const [file, setFile] = useState<File | null>(null);
 
+  const { choices, isPending, needsChoice, tenantId } = useRecordTenant(
+    resource.name,
+  );
+  const [chosenTenantId, setChosenTenantId] = useState<number | null>(null);
+
   useEffect(() => {
     setFile(null);
+    setChosenTenantId(null);
   }, [resource.name, open]);
 
   // Importing a single resource names the dialog after it, falling back to the
@@ -75,7 +82,7 @@ export function DataImportDialog({
 
   const handleStart = () => {
     if (!file) return;
-    onStart(file);
+    onStart(file, tenantId ?? chosenTenantId ?? undefined);
   };
 
   return (
@@ -115,6 +122,35 @@ export function DataImportDialog({
               </div>
             )}
 
+            {needsChoice && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="data-import-tenant">
+                  {translate("crm.record_tenant.label")}
+                </Label>
+                <Select
+                  value={chosenTenantId}
+                  onValueChange={setChosenTenantId}
+                  items={choices.map(({ id, name }) => ({
+                    value: id,
+                    label: name,
+                  }))}
+                >
+                  <SelectTrigger id="data-import-tenant" className="w-full">
+                    <SelectValue
+                      placeholder={translate("crm.record_tenant.placeholder")}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {choices.map(({ id, name }) => (
+                      <SelectItem key={id} value={id}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <Alert>
               <AlertDescription className="flex flex-col gap-4">
                 {translate("crm.data_import.sample_hint")}
@@ -141,7 +177,10 @@ export function DataImportDialog({
 
         <div className="flex justify-start">
           <FormToolbar>
-            <Button onClick={handleStart} disabled={!file}>
+            <Button
+              onClick={handleStart}
+              disabled={!file || isPending || (needsChoice && !chosenTenantId)}
+            >
               {translate("crm.data_import.start")}
             </Button>
           </FormToolbar>

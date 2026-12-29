@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { useState } from "react";
 
-import { createDataProvider } from "@/components/atomic-crm/providers/fakerest";
+import { createDataProvider as createDemoDataProvider } from "@/components/atomic-crm/providers/fakerest";
 import { DEFAULT_USER } from "@/components/atomic-crm/providers/fakerest/authProvider";
 import type { Db } from "@/components/atomic-crm/providers/fakerest/dataGenerator/types";
 import type { Deal } from "@/components/atomic-crm/types";
@@ -34,6 +34,14 @@ const testDealCategories = [
 
 const mockIsMobile = vi.hoisted(() => vi.fn(() => false));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: mockIsMobile }));
+
+/** The demo provider, for a person of one company: the import does not ask. */
+const createDataProvider = (
+  options: Parameters<typeof createDemoDataProvider>[0],
+) => ({
+  ...createDemoDataProvider(options),
+  getCreatableTenantIds: async () => [1],
+});
 
 const listAll = (dataProvider: DataProvider, resource: string) =>
   dataProvider.getList(resource, {

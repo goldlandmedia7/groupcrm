@@ -25,6 +25,7 @@ import type { CrmDataProvider } from "../types";
 import { getIsInitialized } from "./authProvider";
 import { searchDealCategories } from "./searchDealCategories";
 import { uploadIfNew, withUploadedNoteFiles } from "./storage";
+import { loadMyPermissions, tenantsWithPermission } from "./permissions";
 import { getSupabaseClient } from "./supabase";
 
 /**
@@ -135,6 +136,15 @@ const getDataProviderWithCustomMethods = (): CrmDataProvider => {
     getMany: (resource, params) => base.getMany(writeTable(resource), params),
     getManyReference: (resource, params) =>
       base.getManyReference(writeTable(resource), params),
+    getCreatableTenantIds: async (resource) => {
+      const { data } = await getSupabaseClient().auth.getSession();
+      const userId = data.session?.user.id;
+      if (!userId) return [];
+      return tenantsWithPermission(
+        await loadMyPermissions(userId),
+        `${resource}.create`,
+      );
+    },
     create: async (resource, params) =>
       afterMutation(resource, await base.create(writeTable(resource), params)),
     update: async (resource, params) =>

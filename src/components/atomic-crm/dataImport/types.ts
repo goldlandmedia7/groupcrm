@@ -30,6 +30,8 @@ export type ImportBatchResult = {
  */
 export type ProcessImportBatch = (
   batch: ImportRow[],
+  /** Operating company the records are added to. */
+  tenantId?: number,
 ) => Promise<ImportBatchResult>;
 
 /** A resource the import dialog can import a CSV file into. */

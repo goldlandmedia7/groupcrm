@@ -132,7 +132,7 @@ do $$
 declare counts jsonb; preview jsonb; cid bigint; tid bigint;
 begin
   update public.tenant_memberships set status = 'active', effective_to = null where user_id = pg_temp.uid('T');
-  insert into public.contacts (first_name, last_name, sales_id) values ('Lc', 'Contact', pg_temp.sid('L')) returning id into cid;
+  insert into public.contacts (first_name, last_name, sales_id, tenant_id) values ('Lc', 'Contact', pg_temp.sid('L'), 1) returning id into cid;
   insert into _vars values ('contact', cid);
   insert into public.leads (tenant_id, title, owner_id) values (1, 'Villa fit-out lead', pg_temp.sid('L'));
   insert into public.task_recurrences (tenant_id, title, assignee_user_id, weekdays, created_by)

@@ -55,12 +55,13 @@ export function useContactImport() {
   );
 
   const processBatch = useCallback(
-    async (batch: ContactImportSchema[]) => {
+    async (batch: ContactImportSchema[], tenantId?: number) => {
       const [companies, tags] = await Promise.all([
         getCompanies(
           batch
             .map((contact) => contact.company?.trim())
             .filter((name) => name),
+          tenantId,
         ),
         getTags(batch.flatMap((batch) => parseTags(batch.tags))),
       ]);
@@ -122,6 +123,7 @@ export function useContactImport() {
                 has_newsletter,
                 status,
                 company_id: company?.id,
+                tenant_id: tenantId,
                 tags: tagList.map((tag) => tag.id),
                 sales_id: user?.identity?.id,
                 linkedin_url,

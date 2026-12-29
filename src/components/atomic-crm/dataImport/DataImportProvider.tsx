@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -62,10 +63,16 @@ export const DataImportProvider = ({ children }: { children: ReactNode }) => {
   const resource =
     resources.find(({ name }) => name === resourceName) ?? resources[0];
 
+  // Fixed when the import starts, so switching company meanwhile cannot split a
+  // file between two companies.
+  const importTenantId = useRef<number | undefined>(undefined);
+
   const { importer, parseCsv, reset } = usePapaParse<ImportRow>({
     batchSize: 10,
     textColumns: resource?.textColumns,
-    processBatch: resource?.processBatch ?? rejectImport,
+    processBatch: resource
+      ? (batch) => resource.processBatch(batch, importTenantId.current)
+      : rejectImport,
   });
 
   const isImporting =
@@ -133,7 +140,8 @@ export const DataImportProvider = ({ children }: { children: ReactNode }) => {
     });
   }, [importer, notify, refresh, reset]);
 
-  const startImport = (file: File) => {
+  const startImport = (file: File, tenantId?: number) => {
+    importTenantId.current = tenantId;
     parseCsv(file);
     setIsDialogOpen(false);
   };

@@ -5,6 +5,7 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { addNoteToContact, findActiveSaleByEmail } from "./addNoteToContact.ts";
+import { findSenderTenantIds } from "./senderTenants.ts";
 import {
   getForwardedMailContent,
   stripSubjectForwardingPrefix,
@@ -134,6 +135,15 @@ Deno.serve(async (req) => {
     );
   }
 
+  const tenantIds = await findSenderTenantIds(sales.user_id);
+  if (tenantIds.length === 0) {
+    // 403 again: a retry would not help until the sender's access is set up.
+    return new Response(
+      `No operating company to file this email under, email: ${salesEmail}`,
+      { status: 403 },
+    );
+  }
+
   const attachments = await extractAndUploadAttachments(Attachments);
 
   const failedContacts: string[] = [];
@@ -157,6 +167,7 @@ Deno.serve(async (req) => {
     const errorResponse = await addNoteToContact({
       sales,
       salesEmail,
+      tenantIds,
       email,
       domain,
       firstName,
