@@ -480,3 +480,13 @@ Chosen defaults while the client confirms the details:
    download. Only PDFs, images and text open in the browser; other types download.
 8. Uploads, deletions, restores, folder deletions and downloads are written to the
    audit log. A folder can only be deleted when it is empty.
+## Phone rotation and push reliability (fix/mobile-rotation-push)
+
+1. A touch device whose screen's short side is under 768px always gets the phone
+   layout, in both orientations, so turning it never swaps the app and loses unsaved
+   forms or a call. This includes small tablets (such as iPad mini); larger tablets
+   and computers still follow the window width.
+2. Production never unregisters the service worker: doing so also deletes the
+   device's push subscription. Only the development server cleans up old workers.
+   A device that already lost its subscription is not re-subscribed automatically,
+   because it looks the same as one where the person turned alerts off.

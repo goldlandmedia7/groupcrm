@@ -4,6 +4,18 @@ import "./index.css";
 import App from "./App.tsx";
 import { ThemeProvider } from "./lib/theme-provider";
 
+// Development only: remove service workers left by a production preview, which
+// would serve stale files. Never in production: removing the worker also deletes
+// the device's push subscription, so alerts for a closed app silently stop.
+if (import.meta.env.DEV && "serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) =>
+      Promise.all(registrations.map((r) => r.unregister())),
+    )
+    .catch(() => undefined);
+}
+
 // Automatically reload once when a lazy-loaded chunk 404s after a new deployment
 window.addEventListener("vite:preloadError", (event) => {
   const key = "vite-preload-reloaded";
