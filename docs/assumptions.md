@@ -574,5 +574,16 @@ Chosen defaults while the client confirms the details:
 6. Deploy the migration, the `postmark` function and the website together: the older
    website does not send the company, so people in several companies cannot add records
    with it once the migration is applied.
-7. Known gap, not fixed here: tasks still default to company 1, so staff of other companies
-   cannot add a task.
+7. Tasks had the same gap: see migration 20261230200000.
+
+## Tasks take their record's company (migration 20261230200000)
+
+1. A task belongs to the company of its contact, else its deal, else its project; the
+   database sets it and ignores any other company the caller sends.
+2. A task about none of these keeps the company it is given. If it is missing, the rule for
+   new records applies: the person's only company, or a clear refusal.
+3. Tasks, their history and their checklist follow a record that changes company. The
+   person assigned is not changed, and may lose sight of the task if they do not work there.
+4. The migration corrects tasks already saved under the wrong company. QA had none; on
+   production, count the tasks that will change before applying it.
+5. It needs migration 20261230180000 first. The older website keeps working with it.
