@@ -72,6 +72,17 @@ describe("MobileShell", () => {
     await expect.element(topBar().getByText("Dashboard")).not.toBeVisible();
   });
 
+  it("offers light, dark and system in the More menu", async () => {
+    renderOnPhone(["/"]);
+    await userEvent.click(page.getByRole("button", { name: "More" }));
+    await userEvent.click(page.getByRole("button", { name: "Toggle theme" }));
+    for (const theme of ["Light", "Dark", "System"]) {
+      await expect
+        .element(page.getByRole("menuitem", { name: theme }))
+        .toBeVisible();
+    }
+  });
+
   it("lists every module and log out in the More menu", async () => {
     renderOnPhone(["/"]);
 

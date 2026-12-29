@@ -10,19 +10,16 @@ import { Link } from "react-router";
 import {
   ArrowDown,
   ArrowRight,
-  Check,
   FileText,
   FolderKanban,
-  Heart,
-  Star,
-  ThumbsUp,
-  type LucideIcon,
+  SmilePlus,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Message } from "../types";
 import { MessageListSkeleton } from "../misc/Skeletons";
+import { MessageReactions, ReactionBar } from "./MessageReactions";
 import { memberInitials } from "./directMessages";
 import {
   buildThread,
@@ -34,19 +31,6 @@ import {
 
 /** Closer than this to the bottom counts as "reading the latest". */
 const NEAR_BOTTOM_PX = 120;
-
-const REACTIONS: Array<{ key: string; label: string; icon: LucideIcon }> = [
-  { key: "like", label: "Like", icon: ThumbsUp },
-  { key: "check", label: "Done", icon: Check },
-  { key: "star", label: "Important", icon: Star },
-  { key: "love", label: "Love", icon: Heart },
-];
-const REACTION_COLORS: Record<string, string> = {
-  like: "text-primary",
-  check: "text-emerald-500",
-  star: "text-amber-500",
-  love: "text-rose-500",
-};
 
 export type MessageAttachment = Message["attachments"][number];
 
@@ -157,7 +141,10 @@ export const MessageThread = ({
                     id === item.message.id ? null : item.message.id,
                   )
                 }
-                onToggleReaction={onToggleReaction}
+                onToggleReaction={(id, key) => {
+                  setActiveId(null);
+                  onToggleReaction(id, key);
+                }}
                 onRetry={onRetry}
                 onOpenAttachment={onOpenAttachment}
               />
@@ -298,6 +285,19 @@ const MessageRow = ({
             </div>
           )}
 
+          {/* A file has no text to tap, so touch screens get a button. */}
+          {!message.body && message.attachments?.length > 0 && (
+            <button
+              type="button"
+              aria-label="Add reaction"
+              aria-expanded={isActive}
+              onClick={onActivate}
+              className="flex size-9 touch-manipulation items-center justify-center rounded-full text-muted-foreground hover:bg-muted md:size-7"
+            >
+              <SmilePlus className="size-4" />
+            </button>
+          )}
+
           <ReactionBar
             isMine={isMine}
             isActive={isActive}
@@ -357,78 +357,16 @@ const MessageRow = ({
         )}
 
         {message.reactions && message.reactions.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {message.reactions.map((reaction) => {
-              const meta = REACTIONS.find((r) => r.key === reaction.emoji);
-              const Icon = meta?.icon ?? Star;
-              const mine = reaction.users
-                .map(String)
-                .includes(authUserId ?? "");
-              return (
-                <button
-                  key={reaction.emoji}
-                  type="button"
-                  aria-pressed={mine}
-                  aria-label={`${meta?.label ?? reaction.emoji}: ${reaction.count}`}
-                  onClick={() => onToggleReaction(message.id, reaction.emoji)}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
-                    mine
-                      ? "border-primary/60 bg-primary/15 font-semibold text-foreground"
-                      : "border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted",
-                  )}
-                >
-                  <Icon
-                    className={cn(
-                      "size-3",
-                      REACTION_COLORS[reaction.emoji] ?? "text-amber-500",
-                    )}
-                  />
-                  <span className="tabular-nums">{reaction.count}</span>
-                </button>
-              );
-            })}
-          </div>
+          <MessageReactions
+            reactions={message.reactions}
+            authUserId={authUserId}
+            onReact={(key) => onToggleReaction(message.id, key)}
+          />
         )}
       </div>
     </div>
   );
 };
-
-const ReactionBar = ({
-  isMine,
-  isActive,
-  onReact,
-}: {
-  isMine: boolean;
-  isActive: boolean;
-  onReact: (key: string) => void;
-}) => (
-  <div
-    className={cn(
-      "absolute -top-3.5 z-10 flex items-center gap-0.5 rounded-full border border-border bg-popover p-0.5 shadow-md transition-opacity",
-      isMine ? "left-2" : "right-2",
-      isActive
-        ? "opacity-100"
-        : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
-    )}
-  >
-    {REACTIONS.map((reaction) => (
-      <button
-        key={reaction.key}
-        type="button"
-        title={reaction.label}
-        aria-label={`React with ${reaction.label}`}
-        onClick={() => onReact(reaction.key)}
-        className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      >
-        <reaction.icon
-          className={cn("size-3.5", REACTION_COLORS[reaction.key])}
-        />
-      </button>
-    ))}
-  </div>
-);
 
 /** Message text with web addresses as links; never rendered as HTML. */
 const MessageText = ({ text }: { text: string }) => (

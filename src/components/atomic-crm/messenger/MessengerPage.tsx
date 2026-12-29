@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useGetList, useCreate, useNotify, useGetIdentity } from "ra-core";
 import {
   ArrowLeft,
@@ -30,6 +30,7 @@ import { generateJoinCode, generateRoomName } from "../meetings/meetingCodes";
 import { NewChannelModal } from "./NewChannelModal";
 import { NewDirectMessageDialog } from "./NewDirectMessageDialog";
 import { dmPartnerKey } from "./directMessages";
+import { applyReaction } from "./reactionTypes";
 import { ConversationMembersDialog } from "./ConversationMembersDialog";
 import { useChatNotifications } from "./useChatNotifications";
 import { useConversationParticipants } from "./useConversationParticipants";
@@ -65,16 +66,17 @@ export const MessengerPage = () => {
   const notify = useNotify();
   const [create] = useCreate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { identity } = useGetIdentity();
   const authUserId = getAuthUserId(identity);
 
   // Active channel id from URL query or default to 1
   const initialConvId = Number(searchParams.get("c")) || 1;
   const [selectedConvId, setSelectedConvId] = useState<number>(initialConvId);
-  // Phones open on the chat list unless a link points at one chat.
-  const [showMobileChat, setShowMobileChat] = useState<boolean>(
-    Boolean(searchParams.get("c")),
-  );
+  // Phones show the chat list unless the address names a chat, so the phone's
+  // own Back and Forward move between the list and the chat.
+  const showMobileChat = Boolean(searchParams.get("c"));
 
   const [companyFilter, setCompanyFilter] = useState<CompanyFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -358,8 +360,13 @@ export const MessengerPage = () => {
 
   const selectConversation = (id: number) => {
     setSelectedConvId(id);
-    setShowMobileChat(true);
-    setSearchParams({ c: id.toString() });
+    setSearchParams({ c: id.toString() }, { state: { fromList: true } });
+  };
+
+  // Undo the step that opened the chat; a chat opened from a link has none.
+  const backToList = () => {
+    if (location.state?.fromList) navigate(-1);
+    else setSearchParams({}, { replace: true });
   };
 
   const activeConversation =
@@ -701,13 +708,31 @@ export const MessengerPage = () => {
   };
 
   const toggleReaction = async (messageId: number, emoji: string) => {
-    if (!isSupabaseBackendAvailable()) return;
+    if (!isSupabaseBackendAvailable() || !authUserId) return;
+    // Show it at once; toggling again puts it back if saving fails.
+    const toggleLocally = () =>
+      setLocalMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId
+            ? {
+                ...msg,
+                reactions: applyReaction(
+                  msg.reactions ?? [],
+                  emoji,
+                  authUserId,
+                ),
+              }
+            : msg,
+        ),
+      );
+    toggleLocally();
     try {
       const reactions = await toggleMessageReaction(messageId, emoji);
       setLocalMessages((prev) =>
         prev.map((msg) => (msg.id === messageId ? { ...msg, reactions } : msg)),
       );
     } catch (error) {
+      toggleLocally();
       notify(
         error instanceof Error ? error.message : "Reaction could not be saved",
         { type: "error" },
@@ -882,7 +907,7 @@ export const MessengerPage = () => {
                 <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                   <button
                     type="button"
-                    onClick={() => setShowMobileChat(false)}
+                    onClick={backToList}
                     aria-label="Back to conversations"
                     className="md:hidden relative z-10 inline-flex size-11 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground shrink-0 touch-manipulation"
                     title="Back to chats"

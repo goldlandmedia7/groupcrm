@@ -17,7 +17,7 @@ import { useTheme } from "@/components/admin/use-theme";
  *
  * @see {@link https://marmelab.com/shadcn-admin-kit/docs/thememodetoggle ThemeModeToggle documentation}
  */
-export function ThemeModeToggle() {
+export function ThemeModeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
 
   return (
@@ -27,7 +27,7 @@ export function ThemeModeToggle() {
           <Button
             variant="ghost"
             size="icon"
-            className="hidden sm:inline-flex"
+            className={cn("hidden sm:inline-flex", className)}
           />
         }
       >

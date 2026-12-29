@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
 import { ThemeProvider } from "./lib/theme-provider";
+import { isNativeApp } from "./lib/appPlatform";
 
 // Development only: remove service workers left by a production preview, which
 // would serve stale files. Never in production: removing the worker also deletes
@@ -14,6 +15,10 @@ if (import.meta.env.DEV && "serviceWorker" in navigator) {
       Promise.all(registrations.map((r) => r.unregister())),
     )
     .catch(() => undefined);
+}
+
+if (isNativeApp()) {
+  void import("./lib/nativeBackButton").then((m) => m.handleNativeBack());
 }
 
 // Automatically reload when a lazy-loaded chunk 404s after a new deployment

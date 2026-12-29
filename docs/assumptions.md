@@ -509,3 +509,11 @@ Chosen defaults while the client confirms the details:
    links; those fall back to the project's Site URL.
 4. Calls must ring when the app is closed. The one maintained Capacitor plugin for this
    is MPL-2.0, outside the project's licence rule, so that part will be our own code.
+
+## Phone messaging and navigation (feat/mobile-chat)
+
+1. On phones the address decides whether the chat list or a chat shows, so the phone's
+   Back and Forward move between them. Android's Back on the first screen sends the app
+   to the background.
+2. Everyone in a conversation can see who reacted; the database already gave them this.
+   A reaction shows at once and is taken back if saving fails.

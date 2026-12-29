@@ -54,7 +54,7 @@ export const MobileMoreSheet = ({
 
         <div className="flex items-center justify-between gap-2 px-4 pb-3">
           <CompanySwitcher />
-          <ThemeModeToggle />
+          <ThemeModeToggle className="inline-flex size-11" />
         </div>
 
         <nav aria-label="All modules" className="px-3">
