@@ -549,3 +549,12 @@ Chosen defaults while the client confirms the details:
 4. Files saved earlier stay public until moved. QA had none; count production first.
 5. Deploy order: migration, then the `delete_note_attachments` and `postmark` functions,
    then the website.
+
+## Notes take their record's company (migration 20261230160000)
+
+1. A note always belongs to the company of its contact or deal; the database sets it and
+   ignores any company the caller sends. Notes follow a record that changes company.
+2. The migration corrects notes already saved under the wrong company. QA had no notes;
+   on production, count the notes that will change before applying it.
+3. Known gap, not fixed here: contacts, client organisations and deals are also created
+   without a company, so they default to company 1 and other companies' staff are refused.
