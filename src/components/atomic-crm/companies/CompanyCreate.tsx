@@ -3,20 +3,26 @@ import { Building2 } from "lucide-react";
 
 import { SectionCard } from "../misc/SectionCard";
 
+import { FormToolbar } from "../layout/FormToolbar";
+import { RecordTenantInput } from "../tenants/RecordTenantInput";
+import { useRecordTenant } from "../tenants/useRecordTenant";
 import { CompanyInputs } from "./CompanyInputs";
 
 export const CompanyCreate = () => {
   const { identity } = useGetIdentity();
+  const { tenantId } = useRecordTenant("companies");
   return (
     <CreateBase
       redirect="show"
-      transform={(values) => {
+      transform={(values) => ({
+        ...values,
+        tenant_id: tenantId ?? values.tenant_id,
         // add https:// before website if not present
-        if (values.website && !values.website.startsWith("http")) {
-          values.website = `https://${values.website}`;
-        }
-        return values;
-      }}
+        ...(values.website &&
+          !values.website.startsWith("http") && {
+            website: `https://${values.website}`,
+          }),
+      })}
     >
       <div className="mt-2 flex lg:mr-72">
         <div className="flex-1">
@@ -26,7 +32,9 @@ export const CompanyCreate = () => {
               title="New organization"
               description="Add a client or partner organization."
             >
+              <RecordTenantInput resource="companies" />
               <CompanyInputs />
+              <FormToolbar />
             </SectionCard>
           </Form>
         </div>

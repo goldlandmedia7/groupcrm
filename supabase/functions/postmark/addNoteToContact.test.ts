@@ -26,6 +26,11 @@ const secondaryLookupResult = (
   }),
 });
 
+const contactLookup = (
+  rows: unknown[] | null,
+  error: { message: string } | null = null,
+) => ({ in: () => ({ order: () => Promise.resolve({ data: rows, error }) }) });
+
 const primaryLookupMiss = {
   select: () => ({
     eq: () => ({
@@ -53,9 +58,11 @@ describe("addNoteToContact", () => {
       };
       mockFrom.mockReturnValue({
         select: () => ({
-          or: () => ({
-            maybeSingle: () =>
-              Promise.resolve({ data: existingCompany, error: null }),
+          eq: () => ({
+            or: () => ({
+              maybeSingle: () =>
+                Promise.resolve({ data: existingCompany, error: null }),
+            }),
           }),
         }),
       });
@@ -63,20 +70,23 @@ describe("addNoteToContact", () => {
       const result = await getOrCreateCompanyFromDomain({
         domain: "acme.com",
         salesId: 42,
+        tenantId: 3,
         companyName: "Acme",
         website: "https://acme.com",
       });
 
       expect(result).toEqual(existingCompany);
-      expect(mockFrom).toHaveBeenCalledWith("companies");
+      expect(mockFrom).toHaveBeenCalledWith("organizations");
     });
 
     it("throws when fetching the company fails", async () => {
       mockFrom.mockReturnValue({
         select: () => ({
-          or: () => ({
-            maybeSingle: () =>
-              Promise.resolve({ data: null, error: { message: "DB error" } }),
+          eq: () => ({
+            or: () => ({
+              maybeSingle: () =>
+                Promise.resolve({ data: null, error: { message: "DB error" } }),
+            }),
           }),
         }),
       });
@@ -85,6 +95,7 @@ describe("addNoteToContact", () => {
         getOrCreateCompanyFromDomain({
           domain: "acme.com",
           salesId: 42,
+          tenantId: 3,
           companyName: "Acme",
           website: "https://acme.com",
         }),
@@ -97,6 +108,7 @@ describe("addNoteToContact", () => {
       const result = await getOrCreateCompanyFromDomain({
         domain: "gmail.com",
         salesId: 42,
+        tenantId: 3,
         companyName: "Gmail",
         website: "https://gmail.com",
       });
@@ -113,40 +125,46 @@ describe("addNoteToContact", () => {
         website: "https://acme.com",
         sales_id: 42,
       };
+      const insert = vi.fn(() => ({
+        select: () => Promise.resolve({ data: [newCompany], error: null }),
+      }));
       mockFrom
         .mockReturnValueOnce({
           // first call: fetch
           select: () => ({
-            or: () => ({
-              maybeSingle: () => Promise.resolve({ data: null, error: null }),
+            eq: () => ({
+              or: () => ({
+                maybeSingle: () => Promise.resolve({ data: null, error: null }),
+              }),
             }),
           }),
         })
-        .mockReturnValueOnce({
-          // second call: insert
-          insert: () => ({
-            select: () => Promise.resolve({ data: [newCompany], error: null }),
-          }),
-        });
+        .mockReturnValueOnce({ insert });
 
       const result = await getOrCreateCompanyFromDomain({
         domain: "acme.com",
         salesId: 42,
+        tenantId: 3,
         companyName: "Acme",
         website: "https://acme.com",
       });
 
       expect(result).toEqual(newCompany);
       expect(mockFrom).toHaveBeenCalledTimes(2);
-      expect(mockFrom).toHaveBeenNthCalledWith(2, "companies");
+      expect(mockFrom).toHaveBeenNthCalledWith(2, "organizations");
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({ tenant_id: 3 }),
+      );
     });
 
     it("throws when creating the company fails", async () => {
       mockFrom
         .mockReturnValueOnce({
           select: () => ({
-            or: () => ({
-              maybeSingle: () => Promise.resolve({ data: null, error: null }),
+            eq: () => ({
+              or: () => ({
+                maybeSingle: () => Promise.resolve({ data: null, error: null }),
+              }),
             }),
           }),
         })
@@ -164,6 +182,7 @@ describe("addNoteToContact", () => {
         getOrCreateCompanyFromDomain({
           domain: "acme.com",
           salesId: 42,
+          tenantId: 3,
           companyName: "Acme",
           website: "https://acme.com",
         }),
@@ -179,6 +198,7 @@ describe("addNoteToContact", () => {
       firstName: "Alice",
       lastName: "Smith",
       salesId: 42,
+      tenantIds: [3, 1],
       domain: "acme.com",
       companyName: "Acme",
       website: "https://acme.com",
@@ -187,15 +207,13 @@ describe("addNoteToContact", () => {
     it("returns the existing contact when it already exists in the database", async () => {
       const existingContact = {
         id: 10,
+        tenant_id: 3,
         first_name: "Alice",
         last_name: "Smith",
       };
       mockFrom.mockReturnValue({
         select: () => ({
-          contains: () => ({
-            maybeSingle: () =>
-              Promise.resolve({ data: existingContact, error: null }),
-          }),
+          contains: () => contactLookup([existingContact], null),
         }),
       });
 
@@ -205,13 +223,30 @@ describe("addNoteToContact", () => {
       expect(mockFrom).toHaveBeenCalledWith("contacts");
     });
 
+    it("prefers the contact of the sender's main company, and never looks outside their companies", async () => {
+      const inOtherCompany = { id: 4, tenant_id: 1 };
+      const inMainCompany = { id: 9, tenant_id: 3 };
+      const within = vi.fn(() => ({
+        order: () =>
+          Promise.resolve({
+            data: [inOtherCompany, inMainCompany],
+            error: null,
+          }),
+      }));
+      mockFrom.mockReturnValue({
+        select: () => ({ contains: () => ({ in: within }) }),
+      });
+
+      const result = await getOrCreateContactFromEmailInfo(contactParams);
+
+      expect(result).toEqual(inMainCompany);
+      expect(within).toHaveBeenCalledWith("tenant_id", [3, 1]);
+    });
+
     it("throws when fetching the contact fails", async () => {
       mockFrom.mockReturnValue({
         select: () => ({
-          contains: () => ({
-            maybeSingle: () =>
-              Promise.resolve({ data: null, error: { message: "DB error" } }),
-          }),
+          contains: () => contactLookup(null, { message: "DB error" }),
         }),
       });
 
@@ -240,17 +275,17 @@ describe("addNoteToContact", () => {
         .mockReturnValueOnce({
           // 1st call: fetch contact → not found
           select: () => ({
-            contains: () => ({
-              maybeSingle: () => Promise.resolve({ data: null, error: null }),
-            }),
+            contains: () => contactLookup(null, null),
           }),
         })
         .mockReturnValueOnce({
           // 2nd call: fetch company → found
           select: () => ({
-            or: () => ({
-              maybeSingle: () =>
-                Promise.resolve({ data: existingCompany, error: null }),
+            eq: () => ({
+              or: () => ({
+                maybeSingle: () =>
+                  Promise.resolve({ data: existingCompany, error: null }),
+              }),
             }),
           }),
         })
@@ -279,9 +314,7 @@ describe("addNoteToContact", () => {
         .mockReturnValueOnce({
           // 1st call: fetch contact → not found
           select: () => ({
-            contains: () => ({
-              maybeSingle: () => Promise.resolve({ data: null, error: null }),
-            }),
+            contains: () => contactLookup(null, null),
           }),
         })
         .mockReturnValueOnce({
@@ -315,16 +348,16 @@ describe("addNoteToContact", () => {
       mockFrom
         .mockReturnValueOnce({
           select: () => ({
-            contains: () => ({
-              maybeSingle: () => Promise.resolve({ data: null, error: null }),
-            }),
+            contains: () => contactLookup(null, null),
           }),
         })
         .mockReturnValueOnce({
           select: () => ({
-            or: () => ({
-              maybeSingle: () =>
-                Promise.resolve({ data: existingCompany, error: null }),
+            eq: () => ({
+              or: () => ({
+                maybeSingle: () =>
+                  Promise.resolve({ data: existingCompany, error: null }),
+              }),
             }),
           }),
         })
@@ -532,6 +565,7 @@ describe("addNoteToContact", () => {
     const baseParams = {
       sales,
       salesEmail: "sales@company.com",
+      tenantIds: [3],
       email: "alice@acme.com",
       domain: "acme.com",
       firstName: "Alice",
@@ -544,9 +578,7 @@ describe("addNoteToContact", () => {
 
     const contactFound = (contact: unknown) => ({
       select: () => ({
-        contains: () => ({
-          maybeSingle: () => Promise.resolve({ data: contact, error: null }),
-        }),
+        contains: () => contactLookup([{ ...contact, tenant_id: 3 }], null),
       }),
     });
 
@@ -625,10 +657,7 @@ describe("addNoteToContact", () => {
 
       mockFrom.mockReturnValueOnce({
         select: () => ({
-          contains: () => ({
-            maybeSingle: () =>
-              Promise.resolve({ data: null, error: { message: "DB error" } }),
-          }),
+          contains: () => contactLookup(null, { message: "DB error" }),
         }),
       });
 

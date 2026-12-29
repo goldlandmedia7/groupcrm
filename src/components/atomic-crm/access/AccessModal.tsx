@@ -29,7 +29,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[100dvh] w-full max-w-2xl overflow-auto overscroll-contain rounded-t-xl border bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:max-h-[92dvh] sm:rounded-xl sm:p-6"
+        className="max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-2xl overflow-auto overscroll-contain rounded-t-xl border bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:max-h-[92dvh] sm:rounded-xl sm:p-6"
       >
         <header className="mb-4 flex items-start justify-between gap-2">
           <h2 className="pt-2 text-lg font-semibold">{title}</h2>

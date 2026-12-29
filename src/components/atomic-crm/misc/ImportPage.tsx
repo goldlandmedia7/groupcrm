@@ -22,6 +22,8 @@ import {
   type ImportFromJsonState,
   useImportFromJson,
 } from "./useImportFromJson";
+import { RecordTenantInput } from "../tenants/RecordTenantInput";
+import { useRecordTenant } from "../tenants/useRecordTenant";
 import sampleFile from "./import-sample.json?url";
 
 export const ImportPage = () => {
@@ -123,20 +125,24 @@ const ImportFromJsonForm = ({
 }: {
   importFile: ImportFromJsonFunction;
   translate: (key: string, options?: any) => string;
-}) => (
-  <Form
-    onSubmit={(values: any) => {
-      importFile(values.file.rawFile);
-    }}
-  >
-    <FileInput className="mt-4" source="file" validate={required()}>
-      <FileField source="src" title="title" />
-    </FileInput>
-    <div className="flex justify-end mt-4">
-      <Button type="submit">{translate("crm.import.action.import")}</Button>
-    </div>
-  </Form>
-);
+}) => {
+  const { tenantId } = useRecordTenant("contacts");
+  return (
+    <Form
+      onSubmit={(values: any) => {
+        importFile(values.file.rawFile, tenantId ?? values.tenant_id);
+      }}
+    >
+      <RecordTenantInput resource="contacts" />
+      <FileInput className="mt-4" source="file" validate={required()}>
+        <FileField source="src" title="title" />
+      </FileInput>
+      <div className="flex justify-end mt-4">
+        <Button type="submit">{translate("crm.import.action.import")}</Button>
+      </div>
+    </Form>
+  );
+};
 
 const ImportFromJsonStatus = ({
   importState,

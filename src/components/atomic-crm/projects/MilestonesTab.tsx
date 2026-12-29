@@ -87,7 +87,7 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
         <div className="lg:col-span-2 space-y-4">
           <Card className="border-border/60 shadow-sm">
             <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle className="text-base font-bold flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-primary" />
@@ -127,7 +127,7 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                     <div className="flex items-start gap-3 min-w-0">
                       <button
                         type="button"
-                        className="mt-0.5 shrink-0 focus:outline-none"
+                        className="mt-0.5 shrink-0 focus:outline-none max-md:-m-2 max-md:p-2"
                         title={
                           isCompleted ? "Mark incomplete" : "Mark completed"
                         }
@@ -142,12 +142,12 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                       </button>
 
                       <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-muted-foreground">
+                        <div className="flex items-center gap-2 max-md:flex-wrap max-md:gap-y-0">
+                          <span className="shrink-0 text-xs font-bold text-muted-foreground">
                             Step {idx + 1}
                           </span>
                           <span
-                            className={`text-sm font-semibold truncate ${
+                            className={`text-sm font-semibold md:truncate ${
                               isCompleted
                                 ? "line-through text-muted-foreground"
                                 : isCurrent
@@ -187,7 +187,7 @@ export const MilestonesTab = ({ project, onRefresh }: MilestonesTabProps) => {
                           milestone.due_date || project.target_completion_date,
                         ) || "Not set"}
                       </span>
-                      <span className="text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+                      <span className="hidden text-[10px] text-muted-foreground md:inline opacity-0 group-hover:opacity-100 transition-opacity">
                         Click to {isCompleted ? "reopen" : "complete"}
                       </span>
                     </div>

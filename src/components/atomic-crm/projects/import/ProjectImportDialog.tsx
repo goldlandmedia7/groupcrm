@@ -144,7 +144,7 @@ export const ProjectImportDialog = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${fieldId}-title`}
-        className="w-full max-w-2xl max-h-[100dvh] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-t-xl sm:rounded-xl border border-border bg-card text-card-foreground shadow-xl"
+        className="w-full max-w-2xl max-h-[calc(100dvh-env(safe-area-inset-top))] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-t-xl sm:rounded-xl border border-border bg-card text-card-foreground shadow-xl"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">

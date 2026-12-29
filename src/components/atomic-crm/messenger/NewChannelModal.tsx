@@ -97,7 +97,7 @@ export const NewChannelModal = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center bg-background/80 backdrop-blur-sm p-2 pad-safe sm:p-4 overflow-y-auto animate-in fade-in duration-150"
     >
       {discardPrompt}
       <div

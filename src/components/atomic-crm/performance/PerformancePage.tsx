@@ -303,7 +303,7 @@ export const PerformancePage = () => {
                 </div>
               </div>
 
-              <div className="text-right shrink-0 border-l border-border/60 pl-6 space-y-1">
+              <div className="shrink-0 space-y-1 border-border/60 md:border-l md:pl-6 md:text-right">
                 <span className="text-xs text-muted-foreground block font-medium">
                   Balanced Contribution Score
                 </span>
@@ -319,7 +319,7 @@ export const PerformancePage = () => {
         </Card>
       ) : (
         <Card className="border-border bg-card">
-          <CardContent className="p-6 flex items-center gap-3 text-sm text-muted-foreground">
+          <CardContent className="p-6 flex-row items-center gap-3 text-sm text-muted-foreground">
             <Trophy className="h-5 w-5 text-muted-foreground shrink-0" />
             <span>
               No live activity recorded yet. Contribution scores will update in

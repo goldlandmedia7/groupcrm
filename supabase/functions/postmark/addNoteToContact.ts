@@ -5,11 +5,13 @@ import { MAIL_PROVIDERS } from "./mailProvider.const.ts";
 export const getOrCreateCompanyFromDomain = async ({
   domain,
   salesId,
+  tenantId,
   companyName,
   website,
 }: {
   domain: string;
   salesId: number;
+  tenantId: number;
   companyName: string;
   website: string;
 }) => {
@@ -21,8 +23,9 @@ export const getOrCreateCompanyFromDomain = async ({
   // Check if the company already exists
   const { data: existingCompany, error: fetchCompanyError } =
     await supabaseAdmin
-      .from("companies")
+      .from("organizations")
       .select("*")
+      .eq("tenant_id", tenantId)
       .or(`website.eq.${website},name.eq.${companyName},name.eq.${domain}`)
       .maybeSingle();
   if (fetchCompanyError) {
@@ -36,8 +39,13 @@ export const getOrCreateCompanyFromDomain = async ({
   }
 
   const { data: newCompanies, error: createCompanyError } = await supabaseAdmin
-    .from("companies")
-    .insert({ name: companyName, sales_id: salesId, website })
+    .from("organizations")
+    .insert({
+      name: companyName,
+      sales_id: salesId,
+      tenant_id: tenantId,
+      website,
+    })
     .select();
   if (createCompanyError) {
     throw new Error(
@@ -52,6 +60,7 @@ export const getOrCreateContactFromEmailInfo = async ({
   firstName,
   lastName,
   salesId,
+  tenantIds,
   domain,
   companyName,
   website,
@@ -60,30 +69,42 @@ export const getOrCreateContactFromEmailInfo = async ({
   firstName: string;
   lastName: string;
   salesId: number;
+  /** Operating companies the sender works in, their main one first. */
+  tenantIds: number[];
   domain: string;
   companyName: string;
   website: string;
 }) => {
-  // Check if the contact already exists
-  const { data: existingContact, error: fetchContactError } =
-    await supabaseAdmin
-      .from("contacts")
-      .select("*")
-      .contains("email_jsonb", JSON.stringify([{ email }]))
-      .maybeSingle();
+  // Look only in the sender's own companies, their main one first: another
+  // company may hold a contact with the same email.
+  const { data: matches, error: fetchContactError } = await supabaseAdmin
+    .from("contacts")
+    .select("*")
+    .contains("email_jsonb", JSON.stringify([{ email }]))
+    .in("tenant_id", tenantIds)
+    .order("id");
   if (fetchContactError) {
     throw new Error(
       `Could not fetch contact from database, email: ${email}, error: ${fetchContactError.message}`,
     );
   }
 
+  const existingContact = tenantIds
+    .map((tenantId) =>
+      matches?.find(
+        (contact: { tenant_id: number }) => contact.tenant_id === tenantId,
+      ),
+    )
+    .find(Boolean);
   if (existingContact) {
     return existingContact;
   }
 
+  const [tenantId] = tenantIds;
   const company = await getOrCreateCompanyFromDomain({
     domain,
     salesId,
+    tenantId,
     companyName,
     website,
   });
@@ -97,6 +118,7 @@ export const getOrCreateContactFromEmailInfo = async ({
       email_jsonb: [{ email, type: "Work" }],
       company_id: company ? company.id : null,
       sales_id: salesId,
+      tenant_id: tenantId,
       first_seen: new Date(),
       last_seen: new Date(),
       tags: [],
@@ -153,6 +175,7 @@ export const findActiveSaleByEmail = async (salesEmail: string) => {
 export const addNoteToContact = async ({
   sales,
   salesEmail,
+  tenantIds,
   email,
   domain,
   firstName,
@@ -164,6 +187,7 @@ export const addNoteToContact = async ({
 }: {
   sales: { id: number };
   salesEmail: string;
+  tenantIds: number[];
   email: string;
   domain: string;
   firstName: string;
@@ -178,6 +202,7 @@ export const addNoteToContact = async ({
     firstName,
     lastName,
     salesId: sales.id,
+    tenantIds,
     domain,
     companyName,
     website,

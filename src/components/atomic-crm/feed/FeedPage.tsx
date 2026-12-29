@@ -240,9 +240,11 @@ export const FeedPage = () => {
           <div className="w-9 h-9 rounded-full bg-primary/15 text-primary flex items-center justify-center font-bold text-xs shrink-0">
             NV
           </div>
-          <div className="min-w-0 flex-1 bg-muted/40 border border-border rounded-xl px-4 py-2.5 text-xs text-muted-foreground line-clamp-2 sm:line-clamp-none">
-            What's new across our sites & studios? Share an announcement or
-            award an appreciation badge...
+          <div className="min-w-0 flex-1 bg-muted/40 border border-border rounded-xl px-4 py-2.5 text-xs text-muted-foreground">
+            <span className="line-clamp-2 sm:line-clamp-none">
+              What's new across our sites & studios? Share an announcement or
+              award an appreciation badge...
+            </span>
           </div>
           <Button
             type="button"

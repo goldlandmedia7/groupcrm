@@ -1,9 +1,12 @@
 import { CreateBase, Form, useGetIdentity, type MutationMode } from "ra-core";
 import { UserPlus } from "lucide-react";
 
+import type { Contact } from "../types";
 import { SectionCard } from "../misc/SectionCard";
 
 import { ContactInputs } from "./ContactInputs";
+import { RecordTenantInput } from "../tenants/RecordTenantInput";
+import { useRecordTenant } from "../tenants/useRecordTenant";
 import { FormToolbar } from "../layout/FormToolbar";
 import {
   cleanupContactForCreate,
@@ -17,11 +20,17 @@ export const ContactCreate = ({
   mutationMode?: MutationMode;
 }) => {
   const { identity } = useGetIdentity();
+  const { tenantId } = useRecordTenant("contacts");
 
   return (
     <CreateBase
       redirect="show"
-      transform={cleanupContactForCreate}
+      transform={(data: Contact) =>
+        cleanupContactForCreate({
+          ...data,
+          tenant_id: tenantId ?? data.tenant_id,
+        })
+      }
       mutationMode={mutationMode}
     >
       <div className="mt-2 flex lg:mr-72">
@@ -38,6 +47,7 @@ export const ContactCreate = ({
               title="New contact"
               description="Add a person you work with."
             >
+              <RecordTenantInput resource="contacts" />
               <ContactInputs />
               <FormToolbar />
             </SectionCard>

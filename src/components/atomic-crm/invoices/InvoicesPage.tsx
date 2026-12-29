@@ -216,33 +216,33 @@ export const InvoicesPage = () => {
       {isPending ? (
         <StatCardsSkeleton />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 max-md:gap-2">
           <Card className="bg-card/40 border-border/80 shadow-sm">
-            <CardContent className="p-5 flex items-center justify-between">
+            <CardContent className="p-5 max-md:px-3 max-md:py-0 flex-row items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Total Net Invoiced
                 </p>
-                <p className="text-2xl font-bold tracking-tight tabular-nums text-foreground mt-1">
+                <p className="text-base md:text-2xl font-bold tracking-tight tabular-nums text-foreground mt-1">
                   {formatAED(metrics.totalBilled)}
                 </p>
                 <span className="text-[10px] text-muted-foreground">
                   {invoices.length} Invoices Issued
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-primary/10 text-primary border border-primary/20">
+              <div className="hidden md:block p-3 rounded-2xl bg-primary/10 text-primary border border-primary/20">
                 <Receipt className="w-5 h-5" />
               </div>
             </CardContent>
           </Card>
 
           <Card className="bg-card/40 border-border/80 shadow-sm">
-            <CardContent className="p-5 flex items-center justify-between">
+            <CardContent className="p-5 max-md:px-3 max-md:py-0 flex-row items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Collections Received
                 </p>
-                <p className="text-2xl font-bold tracking-tight tabular-nums text-emerald-400 mt-1">
+                <p className="text-base md:text-2xl font-bold tracking-tight tabular-nums text-emerald-400 mt-1">
                   {formatAED(metrics.totalCollected)}
                 </p>
                 <span className="text-[10px] text-emerald-500/80">
@@ -254,45 +254,45 @@ export const InvoicesPage = () => {
                   % Collection Rate
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <div className="hidden md:block p-3 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 <DollarSign className="w-5 h-5" />
               </div>
             </CardContent>
           </Card>
 
           <Card className="bg-card/40 border-border/80 shadow-sm">
-            <CardContent className="p-5 flex items-center justify-between">
+            <CardContent className="p-5 max-md:px-3 max-md:py-0 flex-row items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   UAE DLP Retention Held
                 </p>
-                <p className="text-2xl font-bold tracking-tight tabular-nums text-blue-400 mt-1">
+                <p className="text-base md:text-2xl font-bold tracking-tight tabular-nums text-blue-400 mt-1">
                   {formatAED(metrics.totalRetention)}
                 </p>
                 <span className="text-[10px] text-blue-400/80">
                   10% Standard Escrow
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+              <div className="hidden md:block p-3 rounded-2xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
                 <Lock className="w-5 h-5" />
               </div>
             </CardContent>
           </Card>
 
           <Card className="bg-card/40 border-border/80 shadow-sm">
-            <CardContent className="p-5 flex items-center justify-between">
+            <CardContent className="p-5 max-md:px-3 max-md:py-0 flex-row items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Pending / Overdue
                 </p>
-                <p className="text-2xl font-bold tracking-tight tabular-nums text-amber-400 mt-1">
+                <p className="text-base md:text-2xl font-bold tracking-tight tabular-nums text-amber-400 mt-1">
                   {formatAED(metrics.overdueReceivables)}
                 </p>
                 <span className="text-[10px] text-amber-400/80">
                   Requires Follow-up
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              <div className="hidden md:block p-3 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
                 <AlertTriangle className="w-5 h-5" />
               </div>
             </CardContent>
@@ -304,11 +304,11 @@ export const InvoicesPage = () => {
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-card/60 p-4 rounded-2xl border border-border">
         <div className="flex flex-wrap items-center gap-2">
           {/* Entity Filters */}
-          <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-border/60 text-xs font-medium">
+          <div className="flex max-w-full items-center overflow-x-auto no-scrollbar bg-muted/60 p-1 rounded-xl border border-border/60 text-xs font-medium">
             <button
               type="button"
               onClick={() => setEntityFilter("all")}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 max-md:min-h-9 rounded-lg transition-all ${
                 entityFilter === "all"
                   ? "bg-background text-foreground shadow"
                   : "text-muted-foreground hover:text-foreground"
@@ -319,7 +319,7 @@ export const InvoicesPage = () => {
             <button
               type="button"
               onClick={() => setEntityFilter(1)}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 max-md:min-h-9 rounded-lg transition-all ${
                 entityFilter === 1
                   ? "bg-background text-foreground shadow"
                   : "text-muted-foreground hover:text-foreground"
@@ -330,7 +330,7 @@ export const InvoicesPage = () => {
             <button
               type="button"
               onClick={() => setEntityFilter(2)}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 max-md:min-h-9 rounded-lg transition-all ${
                 entityFilter === 2
                   ? "bg-background text-foreground shadow"
                   : "text-muted-foreground hover:text-foreground"
@@ -341,7 +341,7 @@ export const InvoicesPage = () => {
             <button
               type="button"
               onClick={() => setEntityFilter(3)}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 max-md:min-h-9 rounded-lg transition-all ${
                 entityFilter === 3
                   ? "bg-background text-foreground shadow"
                   : "text-muted-foreground hover:text-foreground"
@@ -359,7 +359,7 @@ export const InvoicesPage = () => {
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg capitalize transition-all ${
+                  className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 max-md:min-h-9 rounded-lg capitalize transition-all ${
                     statusFilter === st
                       ? "bg-background text-foreground shadow"
                       : "text-muted-foreground hover:text-foreground"
@@ -373,7 +373,7 @@ export const InvoicesPage = () => {
         </div>
 
         {/* Search Input */}
-        <div className="relative min-w-[260px]">
+        <div className="relative md:min-w-[260px]">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"

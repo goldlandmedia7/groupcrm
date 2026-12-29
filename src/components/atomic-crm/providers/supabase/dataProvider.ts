@@ -24,7 +24,8 @@ import { markSystemInitialized } from "../commons/authSession";
 import type { CrmDataProvider } from "../types";
 import { getIsInitialized } from "./authProvider";
 import { searchDealCategories } from "./searchDealCategories";
-import { uploadAll, uploadIfNew } from "./storage";
+import { uploadIfNew, withUploadedNoteFiles } from "./storage";
+import { loadMyPermissions, tenantsWithPermission } from "./permissions";
 import { getSupabaseClient } from "./supabase";
 
 /**
@@ -135,6 +136,15 @@ const getDataProviderWithCustomMethods = (): CrmDataProvider => {
     getMany: (resource, params) => base.getMany(writeTable(resource), params),
     getManyReference: (resource, params) =>
       base.getManyReference(writeTable(resource), params),
+    getCreatableTenantIds: async (resource) => {
+      const { data } = await getSupabaseClient().auth.getSession();
+      const userId = data.session?.user.id;
+      if (!userId) return [];
+      return tenantsWithPermission(
+        await loadMyPermissions(userId),
+        `${resource}.create`,
+      );
+    },
     create: async (resource, params) =>
       afterMutation(resource, await base.create(writeTable(resource), params)),
     update: async (resource, params) =>
@@ -323,13 +333,6 @@ const processConfigLogo = async (logo: unknown): Promise<string> => {
   return uploaded?.src ?? "";
 };
 
-const withUploadedAttachments = async <T extends { attachments?: RAFile[] }>(
-  data: T,
-): Promise<T> =>
-  data.attachments
-    ? { ...data, attachments: await uploadAll(data.attachments) }
-    : data;
-
 const lifecycleCallbacks: ResourceCallbacks[] = [
   {
     resource: "configuration",
@@ -351,11 +354,11 @@ const lifecycleCallbacks: ResourceCallbacks[] = [
   },
   {
     resource: "contact_notes",
-    beforeSave: (data: ContactNote) => withUploadedAttachments(data),
+    beforeSave: (data: ContactNote) => withUploadedNoteFiles(data),
   },
   {
     resource: "deal_notes",
-    beforeSave: (data: DealNote) => withUploadedAttachments(data),
+    beforeSave: (data: DealNote) => withUploadedNoteFiles(data),
   },
   {
     resource: "sales",

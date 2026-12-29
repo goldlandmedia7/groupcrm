@@ -9,6 +9,9 @@ import type {
   SignUpData,
 } from "../types";
 
+/** Records that belong to one operating company, chosen when they are created. */
+export type TenantOwnedResource = "contacts" | "companies" | "deals";
+
 /**
  * Custom methods the CRM screens call on top of the ra-core DataProvider.
  *
@@ -37,6 +40,8 @@ export type CrmDataProvider = DataProvider & {
     sourceId: Identifier,
     targetId: Identifier,
   ) => Promise<unknown>;
+  /** Operating companies where the signed-in person may add such a record. */
+  getCreatableTenantIds: (resource: TenantOwnedResource) => Promise<number[]>;
   getConfiguration: () => Promise<ConfigurationContextValue>;
   updateConfiguration: (
     config: ConfigurationContextValue,

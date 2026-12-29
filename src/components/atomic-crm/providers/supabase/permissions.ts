@@ -58,6 +58,18 @@ export function hasPermission(
   return permissions.byTenant.get(tenantId)?.has(permissionKey) ?? false;
 }
 
+/** The tenants where the user holds a permission, in id order. */
+export function tenantsWithPermission(
+  permissions: PermissionSet,
+  permissionKey: string,
+): number[] {
+  return [...permissions.byTenant]
+    .flatMap(([tenantId, keys]) =>
+      tenantId !== null && keys.has(permissionKey) ? [tenantId] : [],
+    )
+    .sort((a, b) => a - b);
+}
+
 interface MembershipLike {
   tenant_id?: number | string | null;
   status?: string;

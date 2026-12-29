@@ -96,6 +96,7 @@ export type Sale = {
 } & Pick<RaRecord, "id">;
 
 export type Company = {
+  tenant_id?: number;
   name: string;
   logo: RAFile;
   sector: string;
@@ -962,6 +963,8 @@ export interface RAFile {
   src: string;
   title: string;
   path?: string;
+  /** Set for private files, which open through a short-lived link. */
+  bucket?: string;
   rawFile: File;
   type?: string;
 }

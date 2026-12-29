@@ -6,7 +6,12 @@ import { useTenantContext } from "@/hooks/useTenant";
 /** Collapses bursts of change events (a role save touches many rows). */
 const REFRESH_DELAY_MS = 250;
 
-const AUTH_QUERIES = ["canAccess", "getIdentity", "getPermissions"] as const;
+const AUTH_QUERIES = [
+  "canAccess",
+  "getIdentity",
+  "getPermissions",
+  "creatableTenants",
+] as const;
 
 /**
  * Re-evaluates every access check (menus, buttons, guarded routes) when the

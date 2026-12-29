@@ -11,6 +11,8 @@ export const fetchRecordsWithCache = async function <T>(
   names: string[],
   getCreateData: (name: string) => Partial<T>,
   dataProvider: DataProvider,
+  /** Restricts which existing records may be reused. */
+  extraFilter: Record<string, unknown> = {},
 ) {
   const trimmedNames = [...new Set(names.map((name) => name.trim()))];
   const uncachedRecordNames = trimmedNames.filter((name) => !cache.has(name));
@@ -21,6 +23,7 @@ export const fetchRecordsWithCache = async function <T>(
   for (let page = 1; uncachedRecordNames.length > 0; page++) {
     const response = await dataProvider.getList(resource, {
       filter: {
+        ...extraFilter,
         "name@in": `(${uncachedRecordNames
           .map((name) => `"${name}"`)
           .join(",")})`,

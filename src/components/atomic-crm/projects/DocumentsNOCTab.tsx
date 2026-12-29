@@ -199,11 +199,11 @@ export const DocumentsNOCTab = ({
       {/* Control & Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-muted/40 rounded-xl border border-border text-xs">
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar p-1 bg-muted/40 rounded-xl border border-border text-xs">
             <button
               type="button"
               onClick={() => setStatusFilter("all")}
-              className={`px-3 py-1 font-semibold rounded-lg capitalize transition-colors ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1 max-md:min-h-9 font-semibold rounded-lg capitalize transition-colors ${
                 statusFilter === "all"
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -214,7 +214,7 @@ export const DocumentsNOCTab = ({
             <button
               type="button"
               onClick={() => setStatusFilter("approved")}
-              className={`px-3 py-1 font-semibold rounded-lg capitalize transition-colors ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1 max-md:min-h-9 font-semibold rounded-lg capitalize transition-colors ${
                 statusFilter === "approved"
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -225,7 +225,7 @@ export const DocumentsNOCTab = ({
             <button
               type="button"
               onClick={() => setStatusFilter("under_review")}
-              className={`px-3 py-1 font-semibold rounded-lg capitalize transition-colors ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1 max-md:min-h-9 font-semibold rounded-lg capitalize transition-colors ${
                 statusFilter === "under_review"
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -305,12 +305,12 @@ export const DocumentsNOCTab = ({
                     </Badge>
                   </div>
 
-                  <p className="text-xs text-muted-foreground flex items-center gap-2">
+                  <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2">
                     <strong className="text-foreground/90 font-medium">
                       {doc.authority}
                     </strong>
                     <span>·</span>
-                    <span className="tabular-nums tracking-wide text-primary font-semibold">
+                    <span className="min-w-0 break-all tabular-nums tracking-wide text-primary font-semibold">
                       {doc.reference_no}
                     </span>
                   </p>

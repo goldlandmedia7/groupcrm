@@ -391,7 +391,7 @@ Each entry names the decision, why, and how to reverse it.
    and Casavera have no master terms until an administrator publishes some.
 7. Quotations stay in AED. Other currencies are not offered yet, because the
    quotation totals, invoices and WhatsApp messages all assume AED.
-## Overdue reminders (feat/overdue-reminders, migration 20261223160000)
+## Overdue reminders (feat/overdue-reminders, migration 20261223170000)
 
 1. Once a day at 08:00 Dubai time (pg_cron, `0 4 * * *` UTC) each person gets at
    most one in-app notification per company for each kind of late work, also sent
@@ -567,6 +567,55 @@ Supabase project.
 2. A file is removed with its message, by its sender, unless another message uses it.
 3. Files sent earlier stay in the public `attachments` bucket and keep opening. QA had
    none; production must be counted, and moved if any, before the live release.
-4. Notes, avatars and logos still use the public `attachments` bucket. People can now
+4. Avatars and logos still use the public `attachments` bucket. People can now
    delete only their own files there.
 5. Deploy order: apply the migration before the website.
+
+## Private note files (migration 20261230140000)
+
+1. New files on contact and deal notes, including inbound email, go to the private
+   `note-files` bucket. A file opens only for people who can read a note that uses it.
+2. A note can only gain files its author uploaded, so knowing a file's path is not a way in.
+3. `delete_note_attachments` removes a file once no note in any company uses it. It
+   referred to tables that no longer exist, so it is fixed and must be deployed too.
+4. Files saved earlier stay public until moved. QA had none; count production first.
+5. Deploy order: migration, then the `delete_note_attachments` and `postmark` functions,
+   then the website.
+
+## Notes take their record's company (migration 20261230160000)
+
+1. A note always belongs to the company of its contact or deal; the database sets it and
+   ignores any company the caller sends. Notes follow a record that changes company.
+2. The migration corrects notes already saved under the wrong company. QA had no notes;
+   on production, count the notes that will change before applying it.
+3. Contacts, client organisations and deals had the same gap: see migration 20261230180000.
+
+## New records go to the right company (migration 20261230180000)
+
+1. A new contact, client organisation or deal goes to the only company where the person may
+   add it, otherwise to the company selected in the header. With "Group" selected the form
+   and the imports ask. The choices come from the person's create permissions.
+2. The database no longer assumes company 1. If the company is missing it uses the person's
+   only company, or refuses with a clear message.
+3. A client organisation added from inside a contact or deal form goes where that record
+   goes. A CSV import only reuses client organisations of the company imported into.
+4. Inbound email files a new contact under the sender's main company, and only matches
+   contacts in the sender's companies. With no company, or several and no main one, the
+   email is refused.
+5. Existing records were not moved.
+6. Deploy the migration, the `postmark` function and the website together: the older
+   website does not send the company, so people in several companies cannot add records
+   with it once the migration is applied.
+7. Tasks had the same gap: see migration 20261230200000.
+
+## Tasks take their record's company (migration 20261230200000)
+
+1. A task belongs to the company of its contact, else its deal, else its project; the
+   database sets it and ignores any other company the caller sends.
+2. A task about none of these keeps the company it is given. If it is missing, the rule for
+   new records applies: the person's only company, or a clear refusal.
+3. Tasks, their history and their checklist follow a record that changes company. The
+   person assigned is not changed, and may lose sight of the task if they do not work there.
+4. The migration corrects tasks already saved under the wrong company. QA had none; on
+   production, count the tasks that will change before applying it.
+5. It needs migration 20261230180000 first. The older website keeps working with it.

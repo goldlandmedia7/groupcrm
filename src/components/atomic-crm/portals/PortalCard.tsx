@@ -120,7 +120,7 @@ export const PortalCard = ({
                   {hotlineHref ? (
                     <a
                       href={hotlineHref}
-                      className="text-foreground underline-offset-2 hover:underline"
+                      className="text-foreground underline-offset-2 hover:underline max-md:inline-block max-md:py-1.5"
                     >
                       {portal.contact_hotline}
                     </a>
@@ -161,7 +161,7 @@ export const PortalCard = ({
         )}
       </div>
 
-      <div className="flex items-center gap-2 border-t px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
         {hasChecklist && (
           <button
             type="button"

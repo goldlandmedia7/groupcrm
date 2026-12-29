@@ -443,6 +443,11 @@ export const englishCrmMessages = {
       },
       upcoming_tasks: "Upcoming Tasks",
     },
+    record_tenant: {
+      label: "Operating company",
+      choose_first: "Choose the operating company first",
+      placeholder: "Choose a company",
+    },
     data_import: {
       button: "Import CSV",
       complete:

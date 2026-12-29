@@ -160,6 +160,8 @@ export const StoryWrapper = ({
   const dataProvider = useMemo(
     () => ({
       ...createDataProvider({ db: createCrmDb(cloneDeep(data)), silent }),
+      // One operating company, so forms do not ask for it unless a test says so.
+      getCreatableTenantIds: async () => [1],
       ...dataProviderOverrides,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

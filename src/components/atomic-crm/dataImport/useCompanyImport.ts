@@ -17,7 +17,7 @@ export function useCompanyImport(): ProcessImportBatch {
   const dataProvider = useDataProvider();
 
   return useCallback(
-    (batch) =>
+    (batch, tenantId) =>
       createEachRow(
         batch.map((row) =>
           dataProvider.create("companies", {
@@ -36,6 +36,7 @@ export function useCompanyImport(): ProcessImportBatch {
               description: toText(row.description),
               revenue: toText(row.revenue),
               tax_identifier: toText(row.tax_identifier),
+              tenant_id: tenantId,
               sales_id: identity?.id,
               created_at: new Date().toISOString(),
             },

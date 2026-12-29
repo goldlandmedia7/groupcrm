@@ -13,7 +13,7 @@ export const TopToolbar = (inProps: TopToolbarProps) => {
       className={cn(
         // Wraps onto a second row on narrow screens instead of pushing
         // actions off the edge.
-        "flex flex-auto flex-wrap justify-end items-end gap-2 whitespace-nowrap",
+        "flex flex-auto flex-wrap justify-end items-end gap-2 whitespace-nowrap max-md:justify-start",
         className,
       )}
       {...props}

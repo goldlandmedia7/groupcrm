@@ -7,7 +7,13 @@ const UPLOADED_FILE_NAME = /^0\.[0-9]+(\.[^./]*)?$/;
 type NoteAttachment = {
   path?: string | null;
   src?: string | null;
+  bucket?: string | null;
 };
+
+export const NOTE_FILES_BUCKET = "note-files";
+
+// Private note files are named `<folder>/<uuid>.<extension>`.
+const PRIVATE_FILE_NAME = /^\w+\/[0-9a-f-]{36}(\.[^./]*)?$/;
 
 export type WebhookPayload = {
   old_record?: { attachments?: NoteAttachment[] | null } | null;
@@ -17,6 +23,23 @@ export type WebhookPayload = {
 // files we may delete. The payload is not trusted, so only names that look like
 // files uploaded by the app are returned, at most MAX_CANDIDATES_PER_CALL.
 export const getCandidateNames = (payload: WebhookPayload): string[] => {
+  return collectNames(payload, getFileName);
+};
+
+/** Same as getCandidateNames, for the files in the private bucket. */
+export const getPrivateCandidateNames = (payload: WebhookPayload): string[] =>
+  collectNames(payload, (attachment) =>
+    attachment?.bucket === NOTE_FILES_BUCKET &&
+    typeof attachment.path === "string" &&
+    PRIVATE_FILE_NAME.test(attachment.path)
+      ? attachment.path
+      : null,
+  );
+
+const collectNames = (
+  payload: WebhookPayload,
+  getName: (attachment?: NoteAttachment | null) => string | null,
+): string[] => {
   const attachments = payload?.old_record?.attachments;
   if (!Array.isArray(attachments)) {
     return [];
@@ -24,9 +47,7 @@ export const getCandidateNames = (payload: WebhookPayload): string[] => {
 
   const names = Array.from(
     new Set(
-      attachments
-        .map(getFileName)
-        .filter((name): name is string => name != null),
+      attachments.map(getName).filter((name): name is string => name != null),
     ),
   );
 
@@ -45,6 +66,9 @@ export const getCandidateNames = (payload: WebhookPayload): string[] => {
 // look like a file uploaded by the app (e.g. `dir/0.1.pdf` or `../logo.png`),
 // so the caller cannot point at other files of the bucket.
 const getFileName = (attachment?: NoteAttachment | null) => {
+  if (attachment?.bucket === NOTE_FILES_BUCKET) {
+    return null;
+  }
   const name =
     typeof attachment?.path === "string" && attachment.path !== ""
       ? attachment.path

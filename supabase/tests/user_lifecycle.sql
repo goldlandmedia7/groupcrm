@@ -132,7 +132,7 @@ do $$
 declare counts jsonb; preview jsonb; cid bigint; tid bigint;
 begin
   update public.tenant_memberships set status = 'active', effective_to = null where user_id = pg_temp.uid('T');
-  insert into public.contacts (first_name, last_name, sales_id) values ('Lc', 'Contact', pg_temp.sid('L')) returning id into cid;
+  insert into public.contacts (first_name, last_name, sales_id, tenant_id) values ('Lc', 'Contact', pg_temp.sid('L'), 1) returning id into cid;
   insert into _vars values ('contact', cid);
   insert into public.leads (tenant_id, title, owner_id) values (1, 'Villa fit-out lead', pg_temp.sid('L'));
   insert into public.task_recurrences (tenant_id, title, assignee_user_id, weekdays, created_by)
@@ -182,16 +182,16 @@ end $$;
 do $$
 declare rid bigint; r text;
 begin
-  perform pg_temp.rec('H lacks audit.list (precondition)', 'false', pg_temp.can('H', 'audit.list', 1));
-  perform pg_temp.rec('A holds audit.list (precondition)', 'true', pg_temp.can('A', 'audit.list', 1));
+  perform pg_temp.rec('H lacks invoices.list (precondition)', 'false', pg_temp.can('H', 'invoices.list', 1));
+  perform pg_temp.rec('A holds invoices.list (precondition)', 'true', pg_temp.can('A', 'invoices.list', 1));
   perform pg_temp.act('H');
-  rid := public.crm_request_access(1, 'audit.list', 'Need to check who changed the quotation', now() + interval '10 days');
-  perform pg_temp.rec('duplicate pending request refused', 'blocked', split_part(pg_temp.try('select public.crm_request_access(1, ''audit.list'', ''Again please, same thing'')'), ':', 1));
-  perform pg_temp.rec('request in another company refused', 'blocked', split_part(pg_temp.try('select public.crm_request_access(2, ''audit.list'', ''Need access in company two'')'), ':', 1));
+  rid := public.crm_request_access(1, 'invoices.list', 'Need to check an unpaid invoice', now() + interval '10 days');
+  perform pg_temp.rec('duplicate pending request refused', 'blocked', split_part(pg_temp.try('select public.crm_request_access(1, ''invoices.list'', ''Again please, same thing'')'), ':', 1));
+  perform pg_temp.rec('request in another company refused', 'blocked', split_part(pg_temp.try('select public.crm_request_access(2, ''invoices.list'', ''Need access in company two'')'), ':', 1));
   perform pg_temp.rec('request for access already held refused', 'blocked', split_part(pg_temp.try('select public.crm_request_access(1, ''contacts.list'', ''Need to see contacts'')'), ':', 1));
-  perform pg_temp.rec('short reason refused', 'blocked', split_part(pg_temp.try('select public.crm_request_access(1, ''roles.list'', ''pls'')'), ':', 1));
+  perform pg_temp.rec('short reason refused', 'blocked', split_part(pg_temp.try('select public.crm_request_access(1, ''portals.list'', ''pls'')'), ':', 1));
   perform pg_temp.rec('direct insert refused', 'blocked', split_part(pg_temp.try(format(
-    'insert into public.access_requests (tenant_id, requester_user_id, permission_key, reason) values (1, %L, ''roles.list'', ''Direct insert attempt'')', pg_temp.uid('H'))), ':', 1));
+    'insert into public.access_requests (tenant_id, requester_user_id, permission_key, reason) values (1, %L, ''portals.list'', ''Direct insert attempt'')', pg_temp.uid('H'))), ':', 1));
   perform pg_temp.rec('requester sees own request', '1', (select count(*) from public.access_requests where id = rid)::text);
   perform pg_temp.done();
   insert into _vars values ('req', rid);
@@ -218,12 +218,12 @@ begin
     'select public.crm_decide_access_request(%L, %s, false, ''changed mind'', null)', pg_temp.uid('A'), rid)), ':', 1));
   perform pg_temp.done();
   perform pg_temp.rec('request approved', 'approved', (select status from public.access_requests where id = rid));
-  perform pg_temp.rec('approved access works', 'true', pg_temp.can('H', 'audit.list', 1));
-  perform pg_temp.rec('grant is time-limited', 'true', ((select expires_at from public.user_permission_overrides where user_id = pg_temp.uid('H') and permission_key = 'audit.list') is not null)::text);
+  perform pg_temp.rec('approved access works', 'true', pg_temp.can('H', 'invoices.list', 1));
+  perform pg_temp.rec('grant is time-limited', 'true', ((select expires_at from public.user_permission_overrides where user_id = pg_temp.uid('H') and permission_key = 'invoices.list') is not null)::text);
   perform pg_temp.rec('requester told of approval', 'true', ((select count(*) from public.user_notifications where user_id = pg_temp.uid('H') and notification_type = 'access_request') >= 1)::text);
 
   perform pg_temp.act('H');
-  rid := public.crm_request_access(1, 'roles.list', 'Need to see the role list');
+  rid := public.crm_request_access(1, 'portals.list', 'Need to see the portals');
   perform pg_temp.rec('requester can cancel', 'ok', pg_temp.try(format('select public.crm_cancel_access_request(%s)', rid)));
   perform pg_temp.done();
   perform pg_temp.act('A');
