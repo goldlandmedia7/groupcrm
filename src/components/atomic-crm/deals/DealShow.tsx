@@ -70,8 +70,8 @@ const DealShowContent = () => {
       <div className="space-y-2">
         {record.archived_at ? <ArchivedTitle /> : null}
         <div className="flex-1">
-          <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:justify-between sm:items-start sm:mb-8">
-            <div className="flex min-w-0 items-center gap-4 pr-10 sm:pr-0">
+          <div className="flex flex-col gap-3 mb-6 lg:flex-row lg:justify-between lg:items-start lg:mb-8">
+            <div className="flex min-w-0 items-center gap-4 pr-10 lg:pr-0">
               <ReferenceField
                 source="company_id"
                 reference="companies"
@@ -84,7 +84,7 @@ const DealShowContent = () => {
               </h2>
             </div>
             <div
-              className={`flex flex-wrap gap-2 ${record.archived_at ? "" : "sm:pr-12"}`}
+              className={`flex flex-wrap gap-2 ${record.archived_at ? "" : "lg:pr-12"}`}
             >
               {record.archived_at ? (
                 <>
@@ -105,7 +105,7 @@ const DealShowContent = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 my-4 sm:m-4 sm:flex sm:gap-8">
+          <div className="grid grid-cols-2 gap-4 my-4 sm:m-4 sm:flex sm:flex-wrap sm:gap-x-8">
             <div className="flex flex-col sm:mr-10">
               <span className="text-xs text-muted-foreground tracking-wide">
                 {translate("resources.deals.fields.expected_closing_date")}
