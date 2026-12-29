@@ -4,11 +4,25 @@ import "./index.css";
 import App from "./App.tsx";
 import { ThemeProvider } from "./lib/theme-provider";
 
-// Automatically reload once when a lazy-loaded chunk 404s after a new deployment
+// Development only: remove service workers left by a production preview, which
+// would serve stale files. Never in production: removing the worker also deletes
+// the device's push subscription, so alerts for a closed app silently stop.
+if (import.meta.env.DEV && "serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) =>
+      Promise.all(registrations.map((r) => r.unregister())),
+    )
+    .catch(() => undefined);
+}
+
+// Automatically reload when a lazy-loaded chunk 404s after a new deployment
 window.addEventListener("vite:preloadError", (event) => {
   const key = "vite-preload-reloaded";
-  if (!sessionStorage.getItem(key)) {
-    sessionStorage.setItem(key, "1");
+  // An installed app can stay open across several deployments, so allow one
+  // reload a minute rather than one per session; never a reload loop.
+  if (Date.now() - Number(sessionStorage.getItem(key)) > 60_000) {
+    sessionStorage.setItem(key, String(Date.now()));
     event.preventDefault();
     window.location.reload();
   }

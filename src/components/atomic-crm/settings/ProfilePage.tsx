@@ -434,5 +434,3 @@ const CopyPaste = ({ value }: { value: string }) => {
     </TooltipProvider>
   );
 };
-
-ProfilePage.path = "/profile";

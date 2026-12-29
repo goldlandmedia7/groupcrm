@@ -457,7 +457,7 @@ export const InvoicesPage = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {inv.balance_due > 0 && (
                     <Button
                       type="button"

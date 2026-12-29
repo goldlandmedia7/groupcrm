@@ -1,11 +1,8 @@
-import { CompanyList } from "./CompanyList";
-import { CompanyCreate } from "./CompanyCreate";
-import { CompanyShow } from "./CompanyShow";
-import { CompanyEdit } from "./CompanyEdit";
+import { lazyNamed } from "../misc/lazyNamed";
 
 export default {
-  list: CompanyList,
-  create: CompanyCreate,
-  edit: CompanyEdit,
-  show: CompanyShow,
+  list: lazyNamed(() => import("./CompanyList"), "CompanyList"),
+  create: lazyNamed(() => import("./CompanyCreate"), "CompanyCreate"),
+  edit: lazyNamed(() => import("./CompanyEdit"), "CompanyEdit"),
+  show: lazyNamed(() => import("./CompanyShow"), "CompanyShow"),
 };

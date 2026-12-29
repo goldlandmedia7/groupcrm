@@ -50,6 +50,8 @@ export function Markdown({ children, className }: MarkdownProps) {
   return (
     <div
       className={cn(
+        // Long links and codes wrap instead of being cut off on a phone
+        "wrap-anywhere",
         // Paragraphs
         "[&_p]:leading-5 [&_p]:my-4 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
         // Headings

@@ -3,7 +3,8 @@ import { useNotify } from "ra-core";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { CALL_DIALOG_CLASS } from "../meetings/callDialog";
-import { MeetingPanel } from "../meetings/MeetingPanel";
+import { LazyMeetingPanel } from "../meetings/LazyMeetingPanel";
+import { preloadMeetingPanel } from "../meetings/loadMeetingPanel";
 import { useWorkContext } from "../work/useWorkData";
 import type { Meeting } from "../types";
 import {
@@ -137,6 +138,12 @@ export function LiveCallCenter({ userId }: { userId: string }) {
       .then((call) => call && showIncoming(call))
       .catch(() => undefined);
   }, [userId, showIncoming]);
+
+  // Fetch the call screen while it rings, so answering opens it at once.
+  const isRinging = !!incoming || !!outgoing;
+  useEffect(() => {
+    if (isRinging) preloadMeetingPanel();
+  }, [isRinging]);
 
   // Ring while a call is waiting for me; give up after the ring time.
   useEffect(() => {
@@ -276,7 +283,7 @@ export function LiveCallCenter({ userId }: { userId: string }) {
           }}
         >
           <DialogContent className={CALL_DIALOG_CLASS}>
-            <MeetingPanel
+            <LazyMeetingPanel
               meeting={active.meeting}
               mode={active.mode}
               canModerate={active.isHost}

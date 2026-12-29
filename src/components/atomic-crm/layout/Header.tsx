@@ -15,8 +15,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { CompanySwitcher } from "./CompanySwitcher";
 import { WorktimeTrackerWidget } from "./WorktimeTrackerWidget";
 
-import { ImportPage } from "../misc/ImportPage";
-import { ChangelogPage } from "../misc/ChangelogPage";
+import { CHANGELOG_PATH, IMPORT_PATH } from "../misc/pagePaths";
 import { GlobalSearchButton } from "../search/GlobalSearchButton";
 import { NotificationBell } from "../work/NotificationBell";
 import { CallButton } from "../calls/CallButton";
@@ -145,7 +144,7 @@ const ImportFromJsonMenuItem = () => {
   return (
     <DropdownMenuItem
       onClick={userMenuContext.onClose}
-      render={<Link to={ImportPage.path} className="flex items-center gap-2" />}
+      render={<Link to={IMPORT_PATH} className="flex items-center gap-2" />}
     >
       <Import />
       {translate("crm.header.import_data")}
@@ -162,9 +161,7 @@ const ChangelogMenuItem = () => {
   return (
     <DropdownMenuItem
       onClick={userMenuContext.onClose}
-      render={
-        <Link to={ChangelogPage.path} className="flex items-center gap-2" />
-      }
+      render={<Link to={CHANGELOG_PATH} className="flex items-center gap-2" />}
     >
       <FileText />
       {translate("crm.changelog.title")}

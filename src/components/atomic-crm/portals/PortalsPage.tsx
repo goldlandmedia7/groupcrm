@@ -129,7 +129,7 @@ export const PortalsPage = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+        <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2 sm:flex sm:items-center">
           <a
             href={ZOHO_MAIL_URL}
             target="_blank"

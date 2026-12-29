@@ -31,11 +31,18 @@ jobs:
             if (a !== b) { console.error('playwright ' + a + ' != @playwright/test ' + b + '; pin both to the same version'); process.exit(1); }
             console.log('playwright ' + a);
           "
-      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npx playwright install --with-deps chromium webkit --only-shell
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:unit:functions
+      # The app refuses to start without a backend address; these placeholders
+      # let the phone check open the built login page. Nothing is contacted.
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://placeholder.supabase.co
+          VITE_SB_PUBLISHABLE_KEY: placeholder
+      # The built app on Android (Chrome engine) and iPhone (Safari engine).
+      - run: npm run test:phone
       - name: Start local Supabase and apply migrations
         run: |
           node scripts/ensure-signing-key.mjs
