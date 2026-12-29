@@ -1,4 +1,4 @@
--- Overdue reminders (migration 20261223160000_overdue_reminders): one daily
+-- Overdue reminders (migration 20261223170000_overdue_reminders): one daily
 -- digest per person, company and kind (overdue tasks, missed lead follow-ups,
 -- overdue invoices), only for active people who may still see that module,
 -- never twice a day, and only the scheduler may send it. Throwaway users,

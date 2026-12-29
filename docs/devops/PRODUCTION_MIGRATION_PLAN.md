@@ -54,15 +54,10 @@ Keep the `Rows by company` numbers: section 7 compares against them.
 ## 3. Before the rehearsal
 
 - [ ] Merge `feat/mobile-chat` into `develop`.
-- [ ] **Rename one migration.** `20261223160000_direct_messages.sql` and
-      `20261223160000_overdue_reminders.sql` share a version number, which must be
-      unique in the ledger, so `supabase db push` cannot record both. Give
-      `overdue_reminders` the unused number `20261223170000`. Its content does not
-      change, and neither is in the QA ledger.
-- [ ] Apply `20261229150000_tags_and_favicon_write_rules.sql` on QA. It is in
-      `develop` but has not been applied anywhere.
-- [ ] Update `supabase/tests/user_lifecycle.sql`: it stops at "Choose access from the
-      list" because `20261221180000` changed what can be requested.
+- [x] Two migrations shared version `20261223160000`, which must be unique in the
+      ledger. `overdue_reminders` is now `20261223170000`, with its content unchanged.
+- [x] `20261229150000_tags_and_favicon_write_rules.sql` applied on QA (2026-12-29).
+- [x] `supabase/tests/user_lifecycle.sql` updated to the current access list.
 - [ ] CI green on `develop`, including `supabase test db`. That proves all the
       migrations apply in order to an empty database.
 - [ ] Test the new website on QA with one real user from each company, and one person

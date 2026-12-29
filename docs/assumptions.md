@@ -391,7 +391,7 @@ Each entry names the decision, why, and how to reverse it.
    and Casavera have no master terms until an administrator publishes some.
 7. Quotations stay in AED. Other currencies are not offered yet, because the
    quotation totals, invoices and WhatsApp messages all assume AED.
-## Overdue reminders (feat/overdue-reminders, migration 20261223160000)
+## Overdue reminders (feat/overdue-reminders, migration 20261223170000)
 
 1. Once a day at 08:00 Dubai time (pg_cron, `0 4 * * *` UTC) each person gets at
    most one in-app notification per company for each kind of late work, also sent
