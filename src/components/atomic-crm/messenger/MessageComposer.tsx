@@ -276,7 +276,7 @@ export const MessageComposer = ({
               void attachFile(file);
             }
           }}
-          className="max-h-[200px] min-h-10 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-foreground placeholder:text-muted-foreground/70 focus:outline-none md:min-h-9 md:py-2"
+          className="placeholder:overflow-hidden placeholder:whitespace-nowrap max-h-[200px] min-h-10 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-foreground placeholder:text-muted-foreground/70 focus:outline-none md:min-h-9 md:py-2"
         />
 
         <Button

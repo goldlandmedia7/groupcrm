@@ -40,7 +40,7 @@ export const InvoiceViewModal = ({
   return (
     <div
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center-safe justify-center p-2 sm:p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center p-2 pad-safe sm:p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
     >
       <div className="relative w-full max-w-3xl bg-card text-card-foreground border border-border rounded-2xl shadow-2xl overflow-hidden my-2 sm:my-8 animate-in zoom-in-95 duration-150">
         {/* Top Control Bar (Hidden during print) */}

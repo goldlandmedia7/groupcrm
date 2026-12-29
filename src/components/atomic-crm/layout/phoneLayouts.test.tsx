@@ -53,6 +53,20 @@ describe("phone layouts with real-size content", () => {
     }
   });
 
+  it("fits large invoice totals side by side", async () => {
+    const screen = await render(
+      <StoryWrapper data={{ invoices: [invoice] }}>
+        <InvoicesPage />
+      </StoryWrapper>,
+    );
+
+    const label = screen.getByText("Total Net Invoiced");
+    await expect.element(label).toBeVisible();
+    const card = label.element().closest<HTMLElement>("[data-slot=card]")!;
+    expect(card.getBoundingClientRect().width).toBeLessThan(PHONE_WIDTH / 2);
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  });
+
   it("shows eight-digit totals in full", async () => {
     const quotes = [
       { id: 1, status: "draft", total_amount: 24287813 },

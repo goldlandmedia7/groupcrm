@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 
 import { StoryWrapper } from "@/test/StoryWrapper";
 
+import { ModalShell } from "../misc/ModalShell";
 import MobileHeader from "./MobileHeader";
 import { MobileShell } from "./MobileLayout";
 
@@ -43,6 +44,25 @@ describe("MobileShell", () => {
     await expect
       .element(page.getByRole("button", { name: "Go back" }))
       .not.toBeInTheDocument();
+  });
+
+  it("opens a pop-up above the bottom menu, so its buttons can be tapped", async () => {
+    renderOnPhone(["/"], {
+      children: (
+        <ModalShell id="test-form" title="New project" onClose={() => {}}>
+          <div style={{ height: 1200 }}>Long form</div>
+        </ModalShell>
+      ),
+    });
+
+    await expect.element(page.getByText("Long form")).toBeVisible();
+    const menu = page.getByRole("navigation").element();
+    const { left, top, width, height } = menu.getBoundingClientRect();
+    const covering = document.elementFromPoint(
+      left + width / 2,
+      top + height / 2,
+    );
+    expect(menu.contains(covering)).toBe(false);
   });
 
   it("offers a back button on a detail page", async () => {

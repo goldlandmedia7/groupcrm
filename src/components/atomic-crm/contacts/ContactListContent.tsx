@@ -256,7 +256,7 @@ const ContactItemContentMobile = ({ contact }: { contact: Contact }) => {
       className="flex flex-row gap-4 items-center py-2 hover:bg-muted transition-colors"
     >
       <Avatar />
-      <div className="flex flex-col grow justify-between">
+      <div className="flex min-w-0 grow flex-col justify-between">
         <div className="flex-1 min-w-0">
           <div className="flex justify-between">
             <div className="font-medium">

@@ -104,7 +104,7 @@ export const CalendarPage = () => {
     <div className="w-full space-y-4 pb-12">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-2">
-          <h1 className="min-w-40 text-xl font-bold tracking-tight md:text-2xl">
+          <h1 className="max-md:flex-1 md:min-w-40 text-xl font-bold tracking-tight md:text-2xl">
             {format(month, "MMMM yyyy")}
           </h1>
           <Button
@@ -161,7 +161,7 @@ export const CalendarPage = () => {
             aria-pressed={kinds.has(kind)}
             onClick={() => toggleKind(kind)}
             className={cn(
-              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors max-md:min-h-9",
               kinds.has(kind)
                 ? "border-border bg-background"
                 : "border-dashed text-muted-foreground opacity-60",
@@ -221,7 +221,7 @@ function Segmented<T extends string>({
           aria-pressed={value === option}
           onClick={() => onChange(option)}
           className={cn(
-            "rounded-md px-2.5 py-1 font-medium transition-colors",
+            "rounded-md px-2.5 py-1 font-medium transition-colors max-md:min-h-9 max-md:px-3",
             value === option
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",

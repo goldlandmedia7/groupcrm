@@ -54,7 +54,11 @@ export const MobileLayout = ({ children }: { children: ReactNode }) => {
           <CallCenter />
           <PullToRefresh />
           <MobileShell>{children}</MobileShell>
-          <Notification mobileOffset={{ bottom: "72px" }} />
+          <Notification
+            mobileOffset={{
+              bottom: "calc(72px + env(safe-area-inset-bottom))",
+            }}
+          />
         </DataImportProvider>
       </PasswordChangeGate>
     </MfaGate>

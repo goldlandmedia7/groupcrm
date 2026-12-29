@@ -201,7 +201,7 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
                     {member.phone && (
                       <a
                         href={`tel:${member.phone}`}
-                        className="inline-flex items-center justify-center p-1.5 rounded-lg bg-muted hover:bg-muted/80 text-foreground transition-colors"
+                        className="inline-flex items-center justify-center p-1.5 max-md:p-2.5 rounded-lg bg-muted hover:bg-muted/80 text-foreground transition-colors"
                         title="Call"
                       >
                         <Phone className="w-3.5 h-3.5" />
@@ -213,7 +213,7 @@ export const TeamTab = ({ project, onRefresh }: TeamTabProps) => {
                         href={`mailto:${member.email}?subject=${encodeURIComponent(
                           `Project ${project.reference_no} Coordination`,
                         )}`}
-                        className="inline-flex items-center justify-center p-1.5 rounded-lg bg-muted hover:bg-muted/80 text-foreground transition-colors"
+                        className="inline-flex items-center justify-center p-1.5 max-md:p-2.5 rounded-lg bg-muted hover:bg-muted/80 text-foreground transition-colors"
                         title="Send Email"
                       >
                         <Mail className="w-3.5 h-3.5" />

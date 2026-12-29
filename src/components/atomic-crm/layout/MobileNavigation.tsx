@@ -47,7 +47,7 @@ export const MobileNavigation = () => {
   return (
     <nav
       aria-label={translate("crm.navigation.label")}
-      className="fixed inset-x-0 bottom-0 z-50 box-border min-h-14 border-t border-border/50 bg-secondary pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 box-border min-h-14 border-t border-border/50 bg-secondary pb-[env(safe-area-inset-bottom)]"
       style={{
         paddingBottom:
           isPwa && isWebiOS

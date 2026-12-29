@@ -149,7 +149,7 @@ export const ConversationList = ({
                 aria-pressed={isActive}
                 onClick={() => onCompanyFilterChange(option.value)}
                 className={cn(
-                  "shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  "shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors max-md:min-h-9 max-md:px-3",
                   isActive
                     ? "border-primary/40 bg-primary/15 text-foreground"
                     : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",

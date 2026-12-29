@@ -1,4 +1,5 @@
 import { Download, Share, SquarePlus, X } from "lucide-react";
+import { useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useInstallPrompt } from "./useInstallPrompt";
 
@@ -9,7 +10,9 @@ import { useInstallPrompt } from "./useInstallPrompt";
  */
 export function InstallAppPrompt() {
   const { mode, install, dismiss } = useInstallPrompt();
-  if (!mode) return null;
+  const { pathname } = useLocation();
+  // In a chat the card would cover the box people type in.
+  if (!mode || pathname.startsWith("/messages")) return null;
 
   return (
     <aside
@@ -46,7 +49,7 @@ export function InstallAppPrompt() {
           type="button"
           onClick={dismiss}
           aria-label="Not now"
-          className="-me-1 -mt-1 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="-me-2 -mt-2 flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="size-4" />
         </button>

@@ -35,7 +35,7 @@ export const MeetingParticipantsCard = ({
 }: MeetingParticipantsCardProps) => (
   <Card className="lg:col-span-2">
     <CardHeader>
-      <CardTitle className="text-base flex items-center justify-between gap-2">
+      <CardTitle className="text-base flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <Users className="h-4 w-4 text-primary" />
           Attendees & Guests

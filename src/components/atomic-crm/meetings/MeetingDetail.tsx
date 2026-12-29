@@ -226,7 +226,7 @@ export const MeetingDetail = () => {
       <div className="flex items-center justify-between">
         <Link
           to="/meetings"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+          className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Meetings

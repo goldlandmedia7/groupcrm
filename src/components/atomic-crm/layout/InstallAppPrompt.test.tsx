@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page } from "vitest/browser";
+import { MemoryRouter } from "react-router";
 import { InstallAppPrompt } from "./InstallAppPrompt";
 import { OfflineBanner } from "./OfflineBanner";
 
@@ -16,6 +17,13 @@ const offerInstall = (outcome: "accepted" | "dismissed" = "accepted") => {
   return { event, prompt };
 };
 
+const renderPrompt = (path = "/") =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <InstallAppPrompt />
+    </MemoryRouter>,
+  );
+
 const setUserAgent = (value: string) =>
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(value);
 
@@ -28,7 +36,7 @@ describe("InstallAppPrompt", () => {
   });
 
   it("stays hidden until the browser offers installing", async () => {
-    const screen = await render(<InstallAppPrompt />);
+    const screen = await renderPrompt();
 
     await expect
       .element(screen.getByText("Install Connect"))
@@ -36,7 +44,7 @@ describe("InstallAppPrompt", () => {
   });
 
   it("opens the browser's install dialog from its own button", async () => {
-    const screen = await render(<InstallAppPrompt />);
+    const screen = await renderPrompt();
     const { event, prompt } = offerInstall("accepted");
 
     expect(event.defaultPrevented).toBe(true);
@@ -52,7 +60,7 @@ describe("InstallAppPrompt", () => {
     setUserAgent(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1",
     );
-    const screen = await render(<InstallAppPrompt />);
+    const screen = await renderPrompt();
 
     await expect.element(screen.getByText("Add to Home Screen")).toBeVisible();
     await expect
@@ -60,8 +68,17 @@ describe("InstallAppPrompt", () => {
       .not.toBeInTheDocument();
   });
 
+  it("never covers the box people type in while they chat", async () => {
+    const screen = await renderPrompt("/messages?c=1");
+    offerInstall();
+
+    await expect
+      .element(screen.getByText("Install Connect"))
+      .not.toBeInTheDocument();
+  });
+
   it("stays away for a month after Not now", async () => {
-    const first = await render(<InstallAppPrompt />);
+    const first = await renderPrompt();
     offerInstall();
     await first.getByRole("button", { name: "Not now" }).first().click();
     await expect
@@ -69,7 +86,7 @@ describe("InstallAppPrompt", () => {
       .not.toBeInTheDocument();
     first.unmount();
 
-    const again = await render(<InstallAppPrompt />);
+    const again = await renderPrompt();
     offerInstall();
     await expect
       .element(again.getByText("Install Connect"))

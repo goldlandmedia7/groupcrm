@@ -178,7 +178,18 @@ input[type="time"] {
   right: 0.75rem;
 }
 
+/* Padding for full-screen overlays: at least the usual 0.5rem, more where the
+   phone has a notch, status bar or home bar. */
+@utility pad-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
 @layer base {
+  /* Icons keep their size when the text beside them wraps. */
+  .lucide {
+    flex-shrink: 0;
+  }
   * {
     @apply border-border outline-ring/50;
   }

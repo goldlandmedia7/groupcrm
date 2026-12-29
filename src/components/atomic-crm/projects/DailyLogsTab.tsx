@@ -84,7 +84,7 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
       {/* Top Controls & KPI Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="border-border/60 bg-muted/20">
-          <CardContent className="p-4 flex items-center justify-between">
+          <CardContent className="p-4 max-md:py-0 flex-row items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                 <HardHat className="w-4 h-4 text-primary" /> Active Manpower on
@@ -104,7 +104,7 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
         </Card>
 
         <Card className="border-border/60 bg-muted/20">
-          <CardContent className="p-4 flex items-center justify-between">
+          <CardContent className="p-4 max-md:py-0 flex-row items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-emerald-500" /> Site Entries
@@ -124,7 +124,7 @@ export const DailyLogsTab = ({ project, onRefresh }: DailyLogsTabProps) => {
         </Card>
 
         <Card className="border-border/60 bg-muted/20">
-          <CardContent className="p-4 flex items-center justify-between">
+          <CardContent className="p-4 max-md:py-0 flex-row items-center justify-between">
             <div className="space-y-1">
               <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-amber-500" /> Active Site

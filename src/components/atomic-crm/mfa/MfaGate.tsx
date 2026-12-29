@@ -127,7 +127,7 @@ function MfaScreen({
 }) {
   const logout = useLogout();
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-4">
       <AppLogo size="lg" stacked imageClassName="h-16 w-auto" />
       <Card className="w-full max-w-sm">
         <CardContent className="space-y-4">
