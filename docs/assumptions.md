@@ -535,6 +535,17 @@ Chosen defaults while the client confirms the details:
 2. A file is removed with its message, by its sender, unless another message uses it.
 3. Files sent earlier stay in the public `attachments` bucket and keep opening. QA had
    none; production must be counted, and moved if any, before the live release.
-4. Notes, avatars and logos still use the public `attachments` bucket. People can now
+4. Avatars and logos still use the public `attachments` bucket. People can now
    delete only their own files there.
 5. Deploy order: apply the migration before the website.
+
+## Private note files (migration 20261230140000)
+
+1. New files on contact and deal notes, including inbound email, go to the private
+   `note-files` bucket. A file opens only for people who can read a note that uses it.
+2. A note can only gain files its author uploaded, so knowing a file's path is not a way in.
+3. `delete_note_attachments` removes a file once no note in any company uses it. It
+   referred to tables that no longer exist, so it is fixed and must be deployed too.
+4. Files saved earlier stay public until moved. QA had none; count production first.
+5. Deploy order: migration, then the `delete_note_attachments` and `postmark` functions,
+   then the website.

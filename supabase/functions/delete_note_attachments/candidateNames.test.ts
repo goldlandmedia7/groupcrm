@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { getCandidateNames, type WebhookPayload } from "./candidateNames";
+import {
+  getCandidateNames,
+  getPrivateCandidateNames,
+  type WebhookPayload,
+} from "./candidateNames";
 
 const BUCKET_URL =
   "http://127.0.0.1:54321/storage/v1/object/public/attachments";
@@ -86,5 +90,27 @@ describe("getCandidateNames", () => {
     expect(names).toHaveLength(100);
     expect(names[0]).toBe("0.1.pdf");
     expect(names[99]).toBe("0.100.pdf");
+  });
+});
+
+describe("getPrivateCandidateNames", () => {
+  const UUID = "6f0c1c0e-6f3a-4a53-9b1e-0f6f6f1f2a11";
+  const payload = payloadWith([
+    { bucket: "note-files", path: `2/${UUID}.pdf` },
+    { bucket: "note-files", path: `inbound/${UUID}` },
+    { bucket: "note-files", path: "2/../3/secret.pdf" },
+    { bucket: "chat-files", path: `2/${UUID}.pdf` },
+    { path: "0.5.pdf" },
+  ]);
+
+  it("returns only private note files", () => {
+    expect(getPrivateCandidateNames(payload)).toEqual([
+      `2/${UUID}.pdf`,
+      `inbound/${UUID}`,
+    ]);
+  });
+
+  it("keeps private files out of the public clean-up", () => {
+    expect(getCandidateNames(payload)).toEqual(["0.5.pdf"]);
   });
 });

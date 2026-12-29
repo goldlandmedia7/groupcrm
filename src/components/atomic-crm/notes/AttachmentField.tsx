@@ -2,6 +2,9 @@ import { useFieldValue, useRecordContext, useTranslate } from "ra-core";
 import type { FileFieldProps } from "@/components/admin";
 import { cn } from "@/lib/utils";
 
+import type { AttachmentNote } from "../types";
+import { useNoteFileUrl } from "./useNoteFileUrl";
+
 /**
  * Displays a preview for a single attachment record.
  *
@@ -33,6 +36,7 @@ export const AttachmentField = (props: FileFieldProps) => {
       source: title,
     })?.toString() ?? title;
   const translate = useTranslate();
+  const fileUrl = useNoteFileUrl(record as Partial<AttachmentNote> | undefined);
 
   if (sourceValue == null) {
     if (!empty) {
@@ -47,7 +51,7 @@ export const AttachmentField = (props: FileFieldProps) => {
   }
 
   const type = record?.type ?? record?.rawFile?.type;
-  const srcValue = sourceValue.toString();
+  const srcValue = record?.bucket ? fileUrl : sourceValue.toString();
 
   return (
     <div className={cn("inline-block", className)} {...rest}>

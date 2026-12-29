@@ -24,7 +24,7 @@ import { markSystemInitialized } from "../commons/authSession";
 import type { CrmDataProvider } from "../types";
 import { getIsInitialized } from "./authProvider";
 import { searchDealCategories } from "./searchDealCategories";
-import { uploadAll, uploadIfNew } from "./storage";
+import { uploadIfNew, withUploadedNoteFiles } from "./storage";
 import { getSupabaseClient } from "./supabase";
 
 /**
@@ -323,13 +323,6 @@ const processConfigLogo = async (logo: unknown): Promise<string> => {
   return uploaded?.src ?? "";
 };
 
-const withUploadedAttachments = async <T extends { attachments?: RAFile[] }>(
-  data: T,
-): Promise<T> =>
-  data.attachments
-    ? { ...data, attachments: await uploadAll(data.attachments) }
-    : data;
-
 const lifecycleCallbacks: ResourceCallbacks[] = [
   {
     resource: "configuration",
@@ -351,11 +344,11 @@ const lifecycleCallbacks: ResourceCallbacks[] = [
   },
   {
     resource: "contact_notes",
-    beforeSave: (data: ContactNote) => withUploadedAttachments(data),
+    beforeSave: (data: ContactNote) => withUploadedNoteFiles(data),
   },
   {
     resource: "deal_notes",
-    beforeSave: (data: DealNote) => withUploadedAttachments(data),
+    beforeSave: (data: DealNote) => withUploadedNoteFiles(data),
   },
   {
     resource: "sales",

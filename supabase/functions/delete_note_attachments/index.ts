@@ -3,7 +3,12 @@ import { sql } from "https://esm.sh/kysely@0.27.2";
 import { UserMiddleware } from "../_shared/authentication.ts";
 import { db } from "../_shared/db.ts";
 import { supabaseAdmin } from "../_shared/supabaseAdmin.ts";
-import { getCandidateNames, type WebhookPayload } from "./candidateNames.ts";
+import {
+  getCandidateNames,
+  getPrivateCandidateNames,
+  NOTE_FILES_BUCKET,
+  type WebhookPayload,
+} from "./candidateNames.ts";
 
 const ATTACHMENTS_BUCKET =
   Deno.env.get("VITE_ATTACHMENTS_BUCKET") || "attachments";
@@ -13,10 +18,9 @@ const ATTACHMENTS_BUCKET =
 //
 // Any logged-in user can call this endpoint with a made-up payload, so the
 // payload is not trusted: its attachments are only files we *may* delete.
-// Each of them is deleted only if no row of the database still uses it.
-// At worst, a caller can delete files that nothing uses anymore.
-// Tenant isolation: only files belonging to the caller's active tenant may be deleted.
-const deleteNoteAttachments = async (req: Request, user: { id: string }) => {
+// Each of them is deleted only if no row of the database still uses it, in any
+// company. At worst, a caller can delete files that nothing uses anymore.
+const deleteNoteAttachments = async (req: Request) => {
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method Not Allowed" }, 405);
   }
@@ -28,54 +32,39 @@ const deleteNoteAttachments = async (req: Request, user: { id: string }) => {
     return jsonResponse({ error: "Invalid JSON payload" }, 400);
   }
 
-  const candidates = getCandidateNames(payload);
-  if (candidates.length === 0) {
-    return jsonResponse({ status: "skipped", reason: "no_candidate_files" });
-  }
+  const publicNames = getCandidateNames(payload);
+  const privateNames = getPrivateCandidateNames(payload);
 
-  // Determine the caller's tenant from their sales record
-  const { data: sales, error: salesError } = await supabaseAdmin
-    .from("sales")
-    .select("tenant_id")
-    .eq("user_id", user.id)
-    .single();
-
-  if (salesError || !sales?.tenant_id) {
-    return jsonResponse({ error: "Failed to determine tenant" }, 500);
-  }
-  const tenantId = sales.tenant_id;
-
-  let paths: string[];
   try {
-    paths = await getUnreferencedNames(candidates, tenantId);
+    const deleted =
+      (await removeFiles(
+        ATTACHMENTS_BUCKET,
+        publicNames.length ? await getUnreferencedNames(publicNames) : [],
+      )) +
+      (await removeFiles(
+        NOTE_FILES_BUCKET,
+        privateNames.length
+          ? await getUnreferencedPrivateNames(privateNames)
+          : [],
+      ));
+    return jsonResponse({ status: "ok", deleted });
   } catch (error) {
-    console.error("Failed to check note attachment references", { error });
-    return jsonResponse(
-      { error: "Failed to check note attachment references" },
-      500,
-    );
-  }
-
-  if (paths.length === 0) {
-    return jsonResponse({ status: "skipped", reason: "still_referenced" });
-  }
-
-  const { data, error } = await supabaseAdmin.storage
-    .from(ATTACHMENTS_BUCKET)
-    .remove(paths);
-
-  if (error) {
-    console.error("Failed to delete note attachments", { paths, error });
+    console.error("Failed to delete note attachments", { error });
     return jsonResponse({ error: "Failed to delete note attachments" }, 500);
   }
+};
 
-  return jsonResponse({ status: "ok", deleted: data.length });
+const removeFiles = async (bucket: string, paths: string[]) => {
+  if (paths.length === 0) return 0;
+  const { data, error } = await supabaseAdmin.storage
+    .from(bucket)
+    .remove(paths);
+  if (error) throw error;
+  return data.length;
 };
 
 Deno.serve(async (req: Request) =>
-  UserMiddleware(req, async (req: Request, user: { id: string }) =>
-    deleteNoteAttachments(req, user),
-  ),
+  UserMiddleware(req, async (req: Request) => deleteNoteAttachments(req)),
 );
 
 // Returns the files that no row uses anymore, among the given ones.
@@ -87,15 +76,7 @@ Deno.serve(async (req: Request) =>
 //
 // This runs after the note change is saved, so the edited note is checked with
 // its new attachments: a file the note still has is kept.
-//
-// Tenant isolation: only the caller's active tenant's files are checked in the
-// reference lookup. Files used by other tenants' notes are still considered
-// "available for deletion" since the stem match is substring-based and
-// cross-tenant collisions are possible per the original design.
-const getUnreferencedNames = async (
-  names: string[],
-  tenantId: string,
-): Promise<string[]> => {
+const getUnreferencedNames = async (names: string[]): Promise<string[]> => {
   const { rows } = await sql<{ name: string }>`
     with candidates as (
       select name, substring(name from '^0\\.[0-9]+') as stem
@@ -104,19 +85,14 @@ const getUnreferencedNames = async (
     refs as (
       select attachments::text as text
       from public.contact_notes
-      where tenant_id = ${tenantId}
       union all
       select attachments::text from public.deal_notes
-      where tenant_id = ${tenantId}
       union all
-      select logo::text from public.companies
-      where tenant_id = ${tenantId}
+      select logo::text from public.organizations
       union all
       select avatar::text from public.contacts
-      where tenant_id = ${tenantId}
       union all
       select avatar::text from public.sales
-      where tenant_id = ${tenantId}
       union all
       select config::text from public.configuration
     )
@@ -124,6 +100,26 @@ const getUnreferencedNames = async (
     from candidates c
     where not exists (
       select 1 from refs where strpos(refs.text, c.stem) > 0
+    )
+  `.execute(db);
+
+  return rows.map((row) => row.name);
+};
+
+// Returns the private files that no note uses anymore, among the given ones.
+const getUnreferencedPrivateNames = async (
+  names: string[],
+): Promise<string[]> => {
+  const { rows } = await sql<{ name: string }>`
+    select c.name
+    from jsonb_array_elements_text(${JSON.stringify(names)}::jsonb) as c(name)
+    where not exists (
+      select 1 from public.contact_notes n
+      where public.crm_note_file_paths(n.attachments) @> array[c.name]
+    )
+    and not exists (
+      select 1 from public.deal_notes n
+      where public.crm_note_file_paths(n.attachments) @> array[c.name]
     )
   `.execute(db);
 
