@@ -40,7 +40,8 @@ export default defineConfig({
     tailwindcss(),
     visualizer({
       open: process.env.NODE_ENV !== "CI",
-      filename: "./dist/stats.html",
+      // Outside dist, so the report is never published with the site.
+      filename: "./bundle-stats.html",
     }),
     createHtmlPlugin({
       minify: true,

@@ -37,6 +37,8 @@ jobs:
       - run: npm run test:unit:functions
       - run: npm run build
       - name: Start local Supabase and apply migrations
-        run: npx supabase start
+        run: |
+          node scripts/ensure-signing-key.mjs
+          npx supabase start
       - name: Run database security tests
         run: npx supabase test db

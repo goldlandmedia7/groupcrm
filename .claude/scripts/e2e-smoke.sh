@@ -83,6 +83,7 @@ perl -pe "s/^(project_id\s*=\s*).*/\$1\"$project\"/;
 for d in migrations schemas functions templates; do
   [ -d "$SRC/supabase/$d" ] && cp -r "$SRC/supabase/$d" "$workdir/supabase/$d"
 done
+node "$SRC/scripts/ensure-signing-key.mjs"
 for f in seed.sql signing_keys.json; do
   [ -f "$SRC/supabase/$f" ] && cp "$SRC/supabase/$f" "$workdir/supabase/$f"
 done
