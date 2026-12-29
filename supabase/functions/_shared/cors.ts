@@ -16,10 +16,18 @@ const ALLOWED_ORIGINS = [
   "https://abbadi.ae",
 ];
 
+/**
+ * The address pages have inside our Android and iPhone apps. Kept out of
+ * ALLOWED_ORIGINS, which also decides where emailed setup links open: these
+ * addresses exist only on the phone. Access is still decided by the user's token.
+ */
+const APP_ORIGINS = ["https://localhost", "capacitor://localhost"];
+
 export function getCorsHeaders(req?: Request) {
   const origin = req?.headers.get("origin") ?? "";
   const isAllowed =
     ALLOWED_ORIGINS.includes(origin) ||
+    APP_ORIGINS.includes(origin) ||
     origin.endsWith(".groupcrm.ae") ||
     origin.endsWith(".goldlandcontracting.ae") ||
     origin.endsWith(".vercel.app");

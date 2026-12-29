@@ -1,3 +1,4 @@
+import { isNativeApp } from "@/lib/appPlatform";
 import { useCallback, useEffect, useState } from "react";
 
 /** Chrome and Edge's install event (not in the TypeScript DOM types). */
@@ -40,7 +41,9 @@ export function useInstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(
     null,
   );
-  const [isHidden, setIsHidden] = useState(() => isStandalone() || isSnoozed());
+  const [isHidden, setIsHidden] = useState(
+    () => isNativeApp() || isStandalone() || isSnoozed(),
+  );
 
   useEffect(() => {
     const onPrompt = (event: Event) => {

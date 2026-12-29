@@ -32,6 +32,7 @@ supabase/.temp
 .supabase-e2e/
 
 dist/
+dist-app/
 /lib/
 .env
 .env.*

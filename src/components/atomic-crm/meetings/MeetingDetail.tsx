@@ -1,3 +1,4 @@
+import { publicSiteUrl } from "@/lib/appPlatform";
 import { useState } from "react";
 import { useParams, Link } from "react-router";
 import {
@@ -174,7 +175,7 @@ export const MeetingDetail = () => {
 
   const comp = getCompanyLabel(meeting.tenant_id);
 
-  const guestUrl = `${window.location.origin}/#/m/${meeting.join_code}`;
+  const guestUrl = `${publicSiteUrl()}/#/m/${meeting.join_code}`;
 
   const copyGuestLink = () => {
     navigator.clipboard.writeText(guestUrl);

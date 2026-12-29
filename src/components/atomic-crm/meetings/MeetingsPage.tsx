@@ -1,3 +1,4 @@
+import { publicSiteUrl } from "@/lib/appPlatform";
 import { useEffect, useState } from "react";
 import { meetingSchema } from "./meetingSchema";
 import {
@@ -196,14 +197,14 @@ export const MeetingsPage = () => {
 
   const copyGuestLink = (e: React.MouseEvent, joinCode: string) => {
     e.stopPropagation();
-    const guestUrl = `${window.location.origin}/#/m/${joinCode}`;
+    const guestUrl = `${publicSiteUrl()}/#/m/${joinCode}`;
     navigator.clipboard.writeText(guestUrl);
     notify("Guest link copied to clipboard", { type: "success" });
   };
 
   const shareOnWhatsApp = (e: React.MouseEvent, m: Meeting) => {
     e.stopPropagation();
-    const guestUrl = `${window.location.origin}/#/m/${m.join_code}`;
+    const guestUrl = `${publicSiteUrl()}/#/m/${m.join_code}`;
     const text = encodeURIComponent(
       `Hello, please join our meeting "${m.title}" using this secure link: ${guestUrl} (Passcode: ${m.join_code})`,
     );

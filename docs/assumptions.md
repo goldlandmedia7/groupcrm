@@ -498,3 +498,14 @@ Chosen defaults while the client confirms the details:
 5. `npm run test:phone` opens the production build as an Android phone and as an iPhone
    (Playwright WebKit, close to Safari but not a real device) and fails above 780 KB of
    compressed startup JavaScript. CI runs it on every pull request.
+## Phone app (feat/android-app)
+
+1. The store app is the same web build inside a Capacitor shell, for staff only. The
+   app id `ae.goldlandcontracting.connect` becomes permanent once published.
+2. `npm run app:build:qa` builds it against QA, without the service worker. There is no
+   production app build until its site address is set on purpose.
+3. Links sent from the app (guest meetings, password resets) use the website address.
+   The app's own addresses may call the edge functions but never appear in emailed
+   links; those fall back to the project's Site URL.
+4. Calls must ring when the app is closed. The one maintained Capacitor plugin for this
+   is MPL-2.0, outside the project's licence rule, so that part will be our own code.
