@@ -480,6 +480,21 @@ Chosen defaults while the client confirms the details:
    download. Only PDFs, images and text open in the browser; other types download.
 8. Uploads, deletions, restores, folder deletions and downloads are written to the
    audit log. A folder can only be deleted when it is empty.
+
+## Tag and favicon list rules (migration 20261229150000)
+
+1. Tags are shared by all companies and used only on contacts. Adding or changing one
+   needs `contacts.create` or `contacts.edit` in at least one of the person's companies.
+2. Deleting a tag affects every company, so it needs group-wide `contacts.manage`
+   (administrators have it). The app has no delete button for tags today.
+3. The favicon exclusion list is read-only for signed-in people.
+
+## Local signing key
+
+`supabase/signing_keys.json` is created on each computer by
+`scripts/ensure-signing-key.mjs` (run by `make start-supabase` and CI) and is not in
+git. The key that was in git must be treated as public: never import it into a hosted
+Supabase project.
 ## Phone rotation and push reliability (fix/mobile-rotation-push)
 
 1. A touch device whose screen's short side is under 768px always gets the phone
