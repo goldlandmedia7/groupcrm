@@ -619,3 +619,17 @@ Supabase project.
 4. The migration corrects tasks already saved under the wrong company. QA had none; on
    production, count the tasks that will change before applying it.
 5. It needs migration 20261230180000 first. The older website keeps working with it.
+
+## Micro-interactions (feat/micro-interactions)
+
+1. Small feedback only, in `src/micro-interactions.css`, on controls where it explains a
+   change or confirms an action. No animation library was added: CSS and Base UI cover it.
+   Movement is skipped when the person asks for reduced motion.
+2. Permanently deleting a quotation or invoice needs a hold of about one second, by
+   pointer, Enter or Space. A screen reader's click acts at once, as it cannot hold. The
+   database still decides who may delete.
+3. The Upload button fills with the measured share of the files sent; other buttons show no
+   progress, because theirs cannot be measured.
+4. The search boxes widen only where the toolbar was measured to have room: Projects from
+   1440 px, Quotations from 1600 px.
+5. No magnetic buttons: in a work tool, buttons should stay where they are.

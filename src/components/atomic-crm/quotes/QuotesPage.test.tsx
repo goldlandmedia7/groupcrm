@@ -168,7 +168,9 @@ describe("QuotesPage", () => {
 
     await openMenu(screen, "QT-2026-0011");
     await page.getByRole("menuitem", { name: "Delete" }).click();
-    await screen.getByRole("button", { name: "Delete quotation" }).click();
+    await screen
+      .getByRole("button", { name: "Hold to delete quotation" })
+      .click({ delay: 1200 });
 
     await expect
       .element(rowFor(screen, "QT-2026-0011"))

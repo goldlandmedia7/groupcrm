@@ -166,7 +166,7 @@ export const ProjectList = () => {
               placeholder="Search name, reference, authority"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-9 w-full sm:w-72 rounded-md border border-input bg-background ps-8 pe-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-9 w-full sm:w-72 min-[1440px]:focus:w-88 ui-search-expand rounded-md border border-input bg-background ps-8 pe-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
 
@@ -338,11 +338,13 @@ export const ProjectList = () => {
           )}
         </Card>
       ) : (
-        <ProjectTable
-          projects={filteredProjects}
-          showCompany={showCompany}
-          onOpen={(project) => redirect(`/projects/${project.id}/show`)}
-        />
+        <div className="ui-handoff">
+          <ProjectTable
+            projects={filteredProjects}
+            showCompany={showCompany}
+            onOpen={(project) => redirect(`/projects/${project.id}/show`)}
+          />
+        </div>
       )}
 
       <AddProjectModal

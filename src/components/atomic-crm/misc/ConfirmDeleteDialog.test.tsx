@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 
+/** Longer than the hold the button asks for. */
+const HOLD = { delay: 1200 };
+
 const APPROVED =
   "An approved quotation cannot be deleted. Mark it as rejected first if it was approved by mistake.";
 
@@ -13,7 +16,7 @@ const renderDialog = (onDelete: () => Promise<void>) => {
       id="test-delete"
       title="Delete quotation?"
       description={<p>QT-2026-0001 will be deleted for everyone.</p>}
-      deleteLabel="Delete quotation"
+      deleteLabel="Hold to delete quotation"
       keepLabel="Keep quotation"
       onDelete={onDelete}
       onClose={onClose}
@@ -36,8 +39,8 @@ describe("ConfirmDeleteDialog", () => {
     await (
       await screen
     )
-      .getByRole("button", { name: "Delete quotation" })
-      .click();
+      .getByRole("button", { name: "Hold to delete quotation" })
+      .click(HOLD);
 
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onDelete).toHaveBeenCalledTimes(1);
@@ -51,14 +54,16 @@ describe("ConfirmDeleteDialog", () => {
     } = renderDialog(() => Promise.reject(new Error(APPROVED)));
     const screen = await pending;
 
-    await screen.getByRole("button", { name: "Delete quotation" }).click();
+    await screen
+      .getByRole("button", { name: "Hold to delete quotation" })
+      .click(HOLD);
 
     await expect.element(screen.getByRole("alert")).toBeVisible();
     expect(screen.getByRole("alert").element().textContent).toContain(
       "approved quotation cannot be deleted",
     );
     expect(
-      screen.getByRole("button", { name: "Delete quotation" }).query(),
+      screen.getByRole("button", { name: "Hold to delete quotation" }).query(),
     ).toBeNull();
     await screen.getByRole("button", { name: "Mark as rejected" }).click();
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -73,7 +78,9 @@ describe("ConfirmDeleteDialog", () => {
     );
     const screen = await pending;
 
-    await screen.getByRole("button", { name: "Delete quotation" }).click();
+    await screen
+      .getByRole("button", { name: "Hold to delete quotation" })
+      .click(HOLD);
 
     await expect.element(screen.getByText(/has 1 invoice\(s\)/)).toBeVisible();
     expect(

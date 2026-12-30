@@ -222,7 +222,7 @@ export const QuotesPage = () => {
               placeholder="Search number, client or enquiry"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 w-full sm:w-64 rounded-md border border-input bg-background ps-8 pe-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-9 w-full sm:w-64 min-[1600px]:focus:w-80 ui-search-expand rounded-md border border-input bg-background ps-8 pe-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
           <select
@@ -333,15 +333,17 @@ export const QuotesPage = () => {
           )}
         </Card>
       ) : (
-        <QuoteList
-          quotes={visibleQuotes}
-          leadNames={leadNames}
-          showCompany={companyFilter === "all" && companiesInList.size > 1}
-          onOpen={setViewingQuote}
-          onStatusChange={handleStatusChange}
-          onEdit={startEdit}
-          onDelete={startDelete}
-        />
+        <div className="ui-handoff">
+          <QuoteList
+            quotes={visibleQuotes}
+            leadNames={leadNames}
+            showCompany={companyFilter === "all" && companiesInList.size > 1}
+            onOpen={setViewingQuote}
+            onStatusChange={handleStatusChange}
+            onEdit={startEdit}
+            onDelete={startDelete}
+          />
+        </div>
       )}
 
       <CreateQuoteModal
@@ -375,7 +377,7 @@ export const QuotesPage = () => {
               cannot be undone. The change is kept in the audit log.
             </p>
           }
-          deleteLabel="Delete quotation"
+          deleteLabel="Hold to delete quotation"
           keepLabel="Keep quotation"
           onDelete={() => handleDeleteQuote(deletingQuote)}
           onClose={() => setDeletingQuote(null)}

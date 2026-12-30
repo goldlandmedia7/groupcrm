@@ -387,7 +387,7 @@ export const InvoicesPage = () => {
 
       {/* Invoice List */}
       {isPending && <CardListSkeleton label="Loading invoices" count={4} />}
-      <div className="space-y-3">
+      <div className={`space-y-3 ${isPending ? "" : "ui-handoff"}`}>
         {filteredInvoices.map((inv) => (
           <Card
             key={inv.id}
@@ -562,7 +562,7 @@ export const InvoicesPage = () => {
               cannot be undone. The change is kept in the audit log.
             </p>
           }
-          deleteLabel="Delete invoice"
+          deleteLabel="Hold to delete invoice"
           keepLabel="Keep invoice"
           onDelete={() => handleDeleteInvoice(deletingInvoice)}
           onClose={() => setDeletingInvoice(null)}

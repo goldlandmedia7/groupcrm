@@ -202,6 +202,33 @@ describe("FileBrowser", () => {
     expect(api.uploadFile.mock.calls[0][1]).toBe(1);
   });
 
+  it("shows the real upload progress on the Upload button", async () => {
+    let report: (share: number) => void = () => undefined;
+    let finish: () => void = () => undefined;
+    api.uploadFile.mockImplementation(
+      (_scope, _folderId, _file, onProgress: (share: number) => void) => {
+        report = onProgress;
+        return new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    renderBrowser();
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await expect.element(button("Upload")).toBeVisible();
+
+    await page
+      .getByLabelText("Choose files to upload")
+      .upload(new File(["plan"], "GA plan.pdf"));
+    await expect.element(button("Upload 0%")).toBeVisible();
+    report(0.45);
+    await expect.element(button("Upload 45%")).toBeVisible();
+
+    finish();
+    await expect.element(button("Upload")).toBeVisible();
+  });
+
   it("moves a file to the trash and restores it", async () => {
     renderBrowser();
     await page

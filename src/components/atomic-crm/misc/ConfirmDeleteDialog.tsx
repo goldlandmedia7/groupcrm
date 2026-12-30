@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { HoldToConfirmButton } from "./HoldToConfirmButton";
 import { ModalShell } from "./ModalShell";
 import { SaveError } from "./validation/FormField";
 import { errorMessage } from "./validation/formErrors";
@@ -91,15 +92,12 @@ export function ConfirmDeleteDialog({
               {fallback.label}
             </Button>
           ) : (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
+            <HoldToConfirmButton
               disabled={busy}
-              onClick={() => void run(onDelete, "Could not delete it.")}
+              onConfirm={() => void run(onDelete, "Could not delete it.")}
             >
               {busy ? "Deleting…" : deleteLabel}
-            </Button>
+            </HoldToConfirmButton>
           )}
         </div>
       </div>
