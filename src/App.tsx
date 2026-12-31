@@ -1,3 +1,4 @@
+import { UpdatePrompt } from "@/components/atomic-crm/layout/UpdatePrompt";
 import { CRM } from "@/components/atomic-crm/root/CRM";
 import {
   getAuthProvider as getSupabaseAuthProvider,
@@ -44,10 +45,13 @@ const App = () => {
   // Always use the Supabase backend (real or local). Demo mode is served by its
   // own entry (demo/main.tsx), so it never reaches this component.
   return (
-    <CRM
-      dataProvider={getSupabaseDataProvider()}
-      authProvider={getSupabaseAuthProvider()}
-    />
+    <>
+      <CRM
+        dataProvider={getSupabaseDataProvider()}
+        authProvider={getSupabaseAuthProvider()}
+      />
+      <UpdatePrompt />
+    </>
   );
 };
 

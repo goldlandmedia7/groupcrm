@@ -44,6 +44,17 @@ export async function getPushState(): Promise<PushState> {
   return (await currentSubscription()) ? "on" : "off";
 }
 
+const OPTED_OUT_KEY = "connect.alerts.turnedOff";
+
+/** Whether the person turned alerts off on this device themselves. */
+export const isPushOptedOut = (): boolean =>
+  localStorage.getItem(OPTED_OUT_KEY) === "1";
+
+export function setPushOptedOut(isOptedOut: boolean): void {
+  if (isOptedOut) localStorage.setItem(OPTED_OUT_KEY, "1");
+  else localStorage.removeItem(OPTED_OUT_KEY);
+}
+
 /** The base64url key from push-config, as the bytes pushManager wants. */
 export function decodeServerKey(key: string): Uint8Array<ArrayBuffer> {
   const base64 = key.replace(/-/g, "+").replace(/_/g, "/");
@@ -83,6 +94,11 @@ export async function enablePush(): Promise<void> {
         : "Notifications were not allowed.",
     );
   }
+  await subscribeDevice();
+}
+
+/** Subscribes this device, or renews it, and stores it for the person. */
+async function subscribeDevice(): Promise<void> {
   const { publicKey } = await invokeEdgeFunction<{ publicKey: string }>(
     "push-config",
     {},
@@ -117,12 +133,19 @@ export async function disablePush(): Promise<void> {
 }
 
 /**
- * Re-saves this device for whoever is signed in now, so a shared browser
- * sends alerts to the right person. Never asks for permission.
+ * Keeps alerts working on a device that allowed them, for whoever is signed in
+ * now: subscribes it if it is not (allowing notifications alone does not), and
+ * renews a subscription the server can no longer use. Never asks for
+ * permission, and respects a person who turned alerts off.
  */
 export async function refreshPushSubscription(): Promise<void> {
   if (!isSupabaseBackendAvailable() || !hasPushApi()) return;
-  if (Notification.permission !== "granted") return;
-  const subscription = await currentSubscription();
-  if (subscription) await save(subscription);
+  if (Notification.permission !== "granted" || isPushOptedOut()) return;
+  await subscribeDevice();
+}
+
+/** Sends the signed-in person a real alert, to check this device shows it. */
+export async function sendTestAlert(): Promise<void> {
+  const { error } = await getSupabaseClient().rpc("crm_send_test_alert");
+  if (error) throw new Error(error.message || "Could not send a test alert.");
 }

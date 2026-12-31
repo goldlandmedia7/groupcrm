@@ -8,14 +8,13 @@ import {
   buildPushPayload,
   isExpiredSubscription,
   secretsMatch,
+  ttlSecondsFor,
   type NotificationRow,
 } from "../_shared/pushPayload.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A device that keeps failing is dropped after this many attempts. */
 const MAX_FAILURES = 10;
-/** Alerts older than a day are not worth showing. */
-const TTL_SECONDS = 24 * 60 * 60;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -42,6 +41,7 @@ async function deliver(
   subscription: SubscriptionRow,
   message: string,
   urgency: webpush.Urgency,
+  ttl: number,
 ): Promise<"sent" | "removed" | "failed"> {
   // A new application server per message gives each one fresh encryption keys.
   const server = await webpush.ApplicationServer.new({
@@ -54,7 +54,7 @@ async function deliver(
         endpoint: subscription.endpoint,
         keys: { p256dh: subscription.p256dh, auth: subscription.auth_secret },
       })
-      .pushTextMessage(message, { ttl: TTL_SECONDS, urgency });
+      .pushTextMessage(message, { ttl, urgency });
     await supabaseAdmin
       .from("push_subscriptions")
       .update({ last_success_at: new Date().toISOString(), failure_count: 0 })
@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
   const { data: row, error } = await supabaseAdmin
     .from("user_notifications")
     .select(
-      "id, user_id, notification_type, title, body, conversation_id, payload, read_at",
+      "id, user_id, notification_type, title, body, conversation_id, payload, read_at, created_at",
     )
     .eq("id", notificationId)
     .maybeSingle();
@@ -121,6 +121,9 @@ Deno.serve(async (req: Request) => {
   }
   // Already read (e.g. on another open device) or gone: nothing to show.
   if (!row || row.read_at) return json(200, { sent: 0 });
+  const now = Date.now();
+  const ttl = ttlSecondsFor(row as NotificationRow, now);
+  if (ttl <= 0) return json(200, { sent: 0 });
 
   const { data: subscriptions, error: subscriptionError } = await supabaseAdmin
     .from("push_subscriptions")
@@ -134,15 +137,15 @@ Deno.serve(async (req: Request) => {
     return json(500, { message: "Could not load devices" });
   }
 
-  const message = JSON.stringify(buildPushPayload(row as NotificationRow));
-  const urgency =
-    row.notification_type === "call_incoming" ||
-    row.notification_type === "message"
-      ? webpush.Urgency.High
-      : webpush.Urgency.Normal;
+  const message = JSON.stringify(buildPushPayload(row as NotificationRow, now));
+  const urgency = ["call_incoming", "message", "test_alert"].includes(
+    row.notification_type,
+  )
+    ? webpush.Urgency.High
+    : webpush.Urgency.Normal;
   const outcomes = await Promise.all(
     (subscriptions ?? []).map((subscription) =>
-      deliver(subscription as SubscriptionRow, message, urgency),
+      deliver(subscription as SubscriptionRow, message, urgency, ttl),
     ),
   );
   return json(200, {

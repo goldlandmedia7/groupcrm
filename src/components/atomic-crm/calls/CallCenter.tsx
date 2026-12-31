@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotify } from "ra-core";
+import { closeCallNotification } from "@/lib/systemNotification";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { CALL_DIALOG_CLASS } from "../meetings/callDialog";
@@ -132,11 +133,22 @@ export function LiveCallCenter({ userId }: { userId: string }) {
     [userId, showIncoming, settleOutgoing, notify],
   );
 
-  // A call that started ringing before this page loaded.
+  // A call that started ringing before this page loaded, or while the browser
+  // had put this tab to sleep (the alert was then tapped to come back).
   useEffect(() => {
-    findRingingCallFor(userId)
-      .then((call) => call && showIncoming(call))
-      .catch(() => undefined);
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      findRingingCallFor(userId)
+        .then((call) => call && showIncoming(call))
+        .catch(() => undefined);
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
   }, [userId, showIncoming]);
 
   // Fetch the call screen while it rings, so answering opens it at once.
@@ -160,6 +172,7 @@ export function LiveCallCenter({ userId }: { userId: string }) {
     return () => {
       stop();
       window.clearTimeout(timer);
+      void closeCallNotification(incoming.call.id);
     };
   }, [incoming]);
 

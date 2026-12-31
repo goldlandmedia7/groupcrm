@@ -1,7 +1,7 @@
 # Production release plan (develop -> production)
 
 Status: **plan only. Nothing here has been run against production.**
-Written 2026-12-29. Replaces the version on `docs/production-migration-plan`.
+Written 2026-12-29, facts checked again 2026-12-31. Replaces the version on `docs/production-migration-plan`.
 
 - Production project: `wzeepawnofhelprgptnk`. QA project: `nkwewheqnlvaacqhazmo`.
 - **[approval]** marks a step that needs its own go-ahead from the owner.
@@ -11,9 +11,9 @@ Written 2026-12-29. Replaces the version on `docs/production-migration-plan`.
 
 `main` was last updated on 2026-12-15 (PR #80).
 
-| Area | Change once `feat/mobile-chat` is merged into `develop` |
+| Area | Change once the project VAT commit is merged into `develop` |
 |---|---|
-| Database | 50 migrations of 99, from `20261215000000` to `20261230200000` |
+| Database | 52 migrations of 101, from `20261215000000` to `20261231100000` |
 | New functions | `file-download`, `meeting-invite`, `meeting-livekit-webhook`, `meeting-member-request`, `meeting-sweep`, `push-config`, `push-send` |
 | Changed functions | `delete_note_attachments`, `meeting-guest-admit`, `meeting-guest-request`, `meeting-guest-token`, `meeting-moderate`, `meeting-token`, `postmark`, `user-access`, `users` |
 | Shared code | `_shared` changed, so every other function live in production is redeployed too |
@@ -53,7 +53,12 @@ Keep the `Rows by company` numbers: section 7 compares against them.
 
 ## 3. Before the rehearsal
 
-- [ ] Merge `feat/mobile-chat` into `develop`.
+- [x] Merge `feat/mobile-chat` into `develop` (PR #184).
+- [x] Merge the proforma and tax invoices into `develop` (PR #185).
+- [ ] Apply `20261231100000_project_payments_with_vat.sql` on QA, then merge the project
+      VAT commit into `develop`. `20261230220000` is already on QA.
+- [ ] Merge the `package-lock.json` fix. Without it CI stops at `npm ci`, so no test or
+      migration check has run on `develop` since at least 2026-12-22.
 - [x] Two migrations shared version `20261223160000`, which must be unique in the
       ledger. `overdue_reminders` is now `20261223170000`, with its content unchanged.
 - [x] `20261229150000_tags_and_favicon_write_rules.sql` applied on QA (2026-12-29).

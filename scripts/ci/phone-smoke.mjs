@@ -25,6 +25,9 @@ const CONTENT_TYPES = {
   ".woff2": "font/woff2",
 };
 
+/** Added to sw.js to stand for a new release. */
+let releaseMark = "";
+
 const server = http.createServer((request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
   const file = path.join(
@@ -39,7 +42,11 @@ const server = http.createServer((request, response) => {
     "content-type":
       CONTENT_TYPES[path.extname(file)] ?? "application/octet-stream",
   });
-  response.end(fs.readFileSync(file));
+  response.end(
+    pathname === "/sw.js"
+      ? fs.readFileSync(file, "utf8") + releaseMark
+      : fs.readFileSync(file),
+  );
 });
 await new Promise((resolve) => server.listen(0, resolve));
 const origin = `http://localhost:${server.address().port}/`;
@@ -150,6 +157,48 @@ const checkServiceWorker = async (browser, device) => {
   await context.close();
 };
 
+/** A release waits for a tap on Update, and keeps the push registration. */
+const checkUpdate = async (browser, device) => {
+  const context = await openPhone(browser, device);
+  const page = await context.newPage();
+  await page.goto(origin);
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.navigationPreload.setHeaderValue("same-registration");
+  });
+  await page.reload();
+  const button = page.getByRole("button", { name: "Update", exact: true });
+  await page.locator("input").first().waitFor();
+  check(
+    "Update: not offered without a new version",
+    !(await button.isVisible()),
+  );
+
+  releaseMark = "\n// next release";
+  await page.evaluate(async () => {
+    window.beforeUpdate = true;
+    const registration = await navigator.serviceWorker.ready;
+    await registration.update();
+  });
+  await button.waitFor({ timeout: 30_000 });
+  check(
+    "Update: the page is not reloaded by itself",
+    await page.evaluate(() => window.beforeUpdate === true),
+  );
+  await button.click();
+  await page.waitForFunction(() => window.beforeUpdate === undefined);
+  await page.locator("input").first().waitFor();
+  const { isWaiting, mark } = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    const state = await registration.navigationPreload.getState();
+    return { isWaiting: !!registration.waiting, mark: state.headerValue };
+  });
+  check("Update: the new version is running", !isWaiting);
+  check("Update: the push registration survives", mark === "same-registration");
+  releaseMark = "";
+  await context.close();
+};
+
 const android = devices["Pixel 5"];
 const iphone = devices["iPhone 13"];
 const [chrome, safari] = await Promise.all([
@@ -159,6 +208,7 @@ const [chrome, safari] = await Promise.all([
 try {
   await checkLoginPage("Android", chrome, android);
   await checkServiceWorker(chrome, android);
+  await checkUpdate(chrome, android);
   await checkLoginPage("iPhone", safari, iphone);
 } finally {
   await Promise.all([chrome.close(), safari.close()]);

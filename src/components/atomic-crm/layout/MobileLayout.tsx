@@ -15,6 +15,7 @@ import { InstallAppPrompt } from "./InstallAppPrompt";
 import { OfflineBanner } from "./OfflineBanner";
 import { PullToRefresh } from "./PullToRefresh";
 import { CallCenter } from "../calls/CallCenter";
+import { AlertsPrompt } from "../work/AlertsPrompt";
 import { MobileTopBar } from "./MobileHeader";
 import { MOBILE_MAIN_CLASS } from "./MobileContent";
 import { MobileShellContext } from "./MobileShellContext";
@@ -33,6 +34,7 @@ export const MobileShell = ({ children }: { children: ReactNode }) => {
       <MobileTopBar slotRef={setHeaderSlot} />
       <OfflineBanner className="fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] z-30" />
       <main className={MOBILE_MAIN_CLASS} id="main-content">
+        <AlertsPrompt className="mb-3 rounded-lg border" />
         <ErrorBoundary FallbackComponent={Error}>
           <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
         </ErrorBoundary>

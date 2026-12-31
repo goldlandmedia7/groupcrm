@@ -1,10 +1,8 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellOff, BellRing } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { BellOff, BellRing, Send } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { disablePush, enablePush, getPushState } from "./pushSubscription";
-
-const queryKey = ["push-state"];
+import { sendTestAlert } from "./pushSubscription";
+import { usePushToggle } from "./usePushToggle";
 
 const HINTS: Partial<Record<string, string>> = {
   "needs-install":
@@ -14,21 +12,12 @@ const HINTS: Partial<Record<string, string>> = {
 };
 
 /**
- * Bell menu row that turns alerts on this device on or off, so they arrive
- * even when Connect is closed.
+ * Bell menu rows that turn alerts on this device on or off, so they arrive
+ * even when Connect is closed, and send a test alert.
  */
 export function PushNotificationsItem() {
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-  const { data: state } = useQuery({ queryKey, queryFn: getPushState });
-
-  const toggle = useMutation({
-    mutationFn: () => (state === "on" ? disablePush() : enablePush()),
-    onMutate: () => setError(null),
-    onError: (e) =>
-      setError(e instanceof Error ? e.message : "Something went wrong."),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
-  });
+  const { state, isPending, error, toggle } = usePushToggle();
+  const test = useMutation({ mutationFn: sendTestAlert });
 
   if (!state || state === "unsupported") return null;
 
@@ -39,12 +28,24 @@ export function PushNotificationsItem() {
 
   const isOn = state === "on";
   const Icon = isOn ? BellOff : BellRing;
+  const message = error ?? test.error?.message;
   return (
     <>
+      {isOn && (
+        <DropdownMenuItem
+          closeOnClick={false}
+          disabled={test.isPending}
+          onClick={() => test.mutate()}
+          className="gap-2 text-sm"
+        >
+          <Send className="size-4" />
+          Send a test alert
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         closeOnClick={false}
-        disabled={toggle.isPending}
-        onClick={() => toggle.mutate()}
+        disabled={isPending}
+        onClick={toggle}
         className="gap-2 text-sm"
       >
         <Icon className="size-4" />
@@ -52,10 +53,17 @@ export function PushNotificationsItem() {
           ? "Turn off alerts on this device"
           : "Get alerts when Connect is closed"}
       </DropdownMenuItem>
-      {error && (
+      {message ? (
         <p role="alert" className="px-2 pb-2 text-xs text-destructive">
-          {error}
+          {message}
         </p>
+      ) : (
+        test.isSuccess && (
+          <p role="status" className="px-2 pb-2 text-xs text-muted-foreground">
+            Sent. If nothing appears within a minute, allow notifications for
+            this browser in your computer or phone settings.
+          </p>
+        )
       )}
     </>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { showSystemNotification } from "@/lib/systemNotification";
+import { unlockAlertSound } from "@/lib/alertSound";
 import { useNavigate } from "react-router";
 import { useCanAccess } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,8 @@ import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { getSupabaseClient } from "../providers/supabase/supabase";
 import { PushNotificationsItem } from "./PushNotificationsItem";
 import { refreshPushSubscription } from "./pushSubscription";
+import { raiseAlert, type AlertRow } from "./raiseAlert";
+import { pushStateQueryKey } from "./usePushToggle";
 import { useWorkContext } from "./useWorkData";
 import { listWorkNotifications, markNotificationsRead } from "./workApi";
 import type { WorkNotification } from "./workTypes";
@@ -39,7 +41,7 @@ const DIGEST_PATHS = new Set(["/my-day", "/deals", "/invoices"]);
 const targetOf = (item: WorkNotification, canManageUsers: boolean): string =>
   item.payload?.path && DIGEST_PATHS.has(item.payload.path)
     ? item.payload.path
-    : item.payload?.meeting_id
+    : item.payload?.meeting_id && !item.payload.call_id
       ? `/meetings/${item.payload.meeting_id}/show`
       : item.payload?.request_id
         ? canManageUsers
@@ -47,17 +49,19 @@ const targetOf = (item: WorkNotification, canManageUsers: boolean): string =>
           : "/request-access"
         : item.payload?.call_id
           ? "/messages"
-          : item.payload?.deal_id
-            ? `/deals/${item.payload.deal_id}/show`
-            : item.payload?.lead_id
-              ? `/leads/${item.payload.lead_id}/show`
-              : item.payload?.task_id
-                ? `/my-day?task=${item.payload.task_id}`
-                : item.payload?.report_id
-                  ? "/my-day?tab=reports"
-                  : item.payload?.shift_id
-                    ? "/my-day?tab=shifts"
-                    : "/my-day";
+          : item.payload?.project_id
+            ? `/projects/${item.payload.project_id}/show`
+            : item.payload?.deal_id
+              ? `/deals/${item.payload.deal_id}/show`
+              : item.payload?.lead_id
+                ? `/leads/${item.payload.lead_id}/show`
+                : item.payload?.task_id
+                  ? `/my-day?task=${item.payload.task_id}`
+                  : item.payload?.report_id
+                    ? "/my-day?tab=reports"
+                    : item.payload?.shift_id
+                      ? "/my-day?tab=shifts"
+                      : "/my-day";
 
 /** Task and report alerts for the signed-in person, updated live. */
 export function NotificationBell() {
@@ -77,8 +81,13 @@ function LiveNotificationBell({ userId }: { userId: string }) {
 
   // Keep this device's alerts going to whoever is signed in now.
   useEffect(() => {
-    void refreshPushSubscription().catch(() => undefined);
-  }, [userId]);
+    void refreshPushSubscription()
+      .catch(() => undefined)
+      .then(() =>
+        queryClient.invalidateQueries({ queryKey: pushStateQueryKey }),
+      );
+  }, [userId, queryClient]);
+  useEffect(() => unlockAlertSound(), []);
   const { data: items = [] } = useQuery({
     queryKey,
     queryFn: () => listWorkNotifications(userId),
@@ -103,26 +112,21 @@ function LiveNotificationBell({ userId }: { userId: string }) {
           filter: `user_id=eq.${userId}`,
         },
         (change) => {
-          const row = (change.new ?? {}) as Partial<WorkNotification>;
-          if (
+          const row = (change.new ?? {}) as Partial<AlertRow>;
+          const isChat =
             row.notification_type === "message" ||
-            row.notification_type === "conversation_added"
-          ) {
-            return;
+            row.notification_type === "conversation_added";
+          // Chat alerts are counted in the messenger, not listed here.
+          if (!isChat) {
+            void queryClient.invalidateQueries({ queryKey: keyRef.current });
           }
-          void queryClient.invalidateQueries({ queryKey: keyRef.current });
-          if (
-            change.eventType === "INSERT" &&
-            document.visibilityState === "hidden" &&
-            "Notification" in window &&
-            Notification.permission === "granted" &&
-            row.title
-          ) {
-            void showSystemNotification(row.title, {
-              body: row.body ?? undefined,
-              route: targetOf(row as WorkNotification, false),
-              tag: row.id ? `alert-${row.id}` : undefined,
-            });
+          if (change.eventType === "INSERT" && row.id && row.title) {
+            void raiseAlert(
+              row as AlertRow,
+              isChat
+                ? `/messages?c=${row.conversation_id}`
+                : targetOf(row as WorkNotification, false),
+            );
           }
         },
       )
@@ -152,18 +156,7 @@ function LiveNotificationBell({ userId }: { userId: string }) {
   };
 
   return (
-    <DropdownMenu
-      onOpenChange={(isOpen) => {
-        // Ask once, at a moment the person chose to look at alerts.
-        if (
-          isOpen &&
-          "Notification" in window &&
-          Notification.permission === "default"
-        ) {
-          void Notification.requestPermission();
-        }
-      }}
-    >
+    <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <Button

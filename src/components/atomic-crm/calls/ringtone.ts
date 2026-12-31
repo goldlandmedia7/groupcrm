@@ -1,36 +1,45 @@
-const BEEP_HZ = 480;
-const BEEP_SECONDS = 0.8;
-const BEEP_EVERY_MS = 2000;
-const VOLUME = 0.05;
+import { getAudioContext } from "@/lib/alertSound";
+import { RING_SECONDS } from "./callsApi";
+
+const TONES_HZ = [440, 480];
+const VOLUME = 0.2;
+/** Two short rings, then a pause, like a desk phone. */
+const RINGS_AT = [0, 0.6];
+const RING_LENGTH = 0.4;
+const CYCLE_SECONDS = 2.5;
 
 /**
- * A soft repeating ring made with the Web Audio API (no sound file). Browsers
+ * Rings until stopped, or for as long as a call can ring. The whole ring is
+ * scheduled at once on the audio clock: browsers slow down timers in a tab
+ * that is in the background, but not audio that is already planned. Browsers
  * may refuse to play before the person has interacted with the page; then it
  * stays silent and the visual card still shows. Returns a stop function.
  */
 export function startRingtone(): () => void {
+  const ctx = getAudioContext();
+  if (!ctx) return () => undefined;
   try {
-    const AudioCtx = window.AudioContext;
-    if (!AudioCtx) return () => undefined;
-    const ctx = new AudioCtx();
-    let stopped = false;
-    const beep = () => {
-      if (stopped || ctx.state === "closed") return;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(ctx.destination);
+    const start = ctx.currentTime;
+    for (let at = start; at < start + RING_SECONDS; at += CYCLE_SECONDS) {
+      for (const offset of RINGS_AT) {
+        gain.gain.setValueAtTime(VOLUME, at + offset);
+        gain.gain.setValueAtTime(0, at + offset + RING_LENGTH);
+      }
+    }
+    const oscillators = TONES_HZ.map((hz) => {
       const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.frequency.value = BEEP_HZ;
-      gain.gain.value = VOLUME;
+      oscillator.frequency.value = hz;
       oscillator.connect(gain);
-      gain.connect(ctx.destination);
-      oscillator.start();
-      oscillator.stop(ctx.currentTime + BEEP_SECONDS);
-    };
-    beep();
-    const timer = window.setInterval(beep, BEEP_EVERY_MS);
+      oscillator.start(start);
+      oscillator.stop(start + RING_SECONDS);
+      return oscillator;
+    });
     return () => {
-      stopped = true;
-      window.clearInterval(timer);
-      void ctx.close().catch(() => undefined);
+      oscillators.forEach((oscillator) => oscillator.disconnect());
+      gain.disconnect();
     };
   } catch {
     return () => undefined;
