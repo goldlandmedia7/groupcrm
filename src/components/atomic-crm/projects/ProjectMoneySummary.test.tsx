@@ -14,6 +14,7 @@ const payments = (overrides: Partial<ProjectPayments> = {}) =>
     advance_paid: 20000,
     invoices_paid: 9000,
     paid: 29000,
+    paid_with_vat: 29500,
     balance: 71000,
     payment_due: 10500,
     next_due_date: "2099-01-15",
@@ -39,6 +40,23 @@ describe("ProjectMoneySummary", () => {
     }
   });
 
+  it("shows the contract, paid and balance with 5% VAT", async () => {
+    const screen = await render(
+      <ProjectMoneySummary project={project} payments={payments()} />,
+    );
+
+    for (const text of [
+      "+ 5% VAT AED 5,000",
+      "AED 105,000 with VAT",
+      "AED 29,500 with VAT",
+      "AED 75,500 with VAT",
+    ]) {
+      await expect
+        .element(screen.getByText(text, { exact: true }))
+        .toBeVisible();
+    }
+  });
+
   it("says when the payment due is late", async () => {
     const screen = await render(
       <ProjectMoneySummary
@@ -51,7 +69,9 @@ describe("ProjectMoneySummary", () => {
 
   it("shows only the contract amount to people who may not see invoices", async () => {
     const screen = await render(<ProjectMoneySummary project={project} />);
-    await expect.element(screen.getByText("AED 100,000")).toBeVisible();
+    await expect
+      .element(screen.getByText("AED 100,000", { exact: true }))
+      .toBeVisible();
     expect(screen.getByText("Paid").query()).toBeNull();
     expect(screen.getByText("Balance").query()).toBeNull();
   });

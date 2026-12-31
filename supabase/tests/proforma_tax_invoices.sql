@@ -1,5 +1,6 @@
 -- Behaviour checks for proforma and tax invoices, the client's TRN and the
--- project payment totals (migration 20261230220000).
+-- project payment totals (migrations 20261230220000 and
+-- 20261231100000).
 -- Creates throwaway users and rolls everything back.
 -- pgTAP output; runs under `supabase test db`.
 BEGIN;
@@ -97,6 +98,7 @@ select pg_temp.rec('a part payment is recorded', 'ok', pg_temp.try(format(
   'select public.crm_record_invoice_payment(%s, 1900, %L, %L, current_date)', pg_temp.rid('I'), 'cash', 'TEST-1')));
 select pg_temp.rec('a part-paid invoice stays a proforma', 'proforma', pg_temp.inv('document_type'));
 select pg_temp.rec('paid leaves out the VAT of the payment', '21800.00', pg_temp.money('paid'));
+select pg_temp.rec('paid with VAT is the money received', '21900.00', pg_temp.money('paid_with_vat'));
 select pg_temp.rec('payment due goes down by the payment', '7600.00', pg_temp.money('payment_due'));
 select pg_temp.rec('the rest is recorded', 'ok', pg_temp.try(format(
   'select public.crm_record_invoice_payment(%s, 7600, %L, %L, current_date)', pg_temp.rid('I'), 'cash', 'TEST-2')));
@@ -105,6 +107,7 @@ select pg_temp.rec('with a tax invoice number', 'true', (pg_temp.inv('invoice_nu
 select pg_temp.rec('that keeps its proforma number', 'true', (pg_temp.inv('proforma_number') ~ '^GL-PI-')::text);
 select pg_temp.rec('dated today in Dubai', (now() at time zone 'Asia/Dubai')::date::text, pg_temp.inv('tax_invoice_date'));
 select pg_temp.rec('nothing is due any more', '0.00', pg_temp.money('payment_due'));
+select pg_temp.rec('paid with VAT counts the whole invoice', '29500.00', pg_temp.money('paid_with_vat'));
 select pg_temp.rec('retention stays in the balance', '71000.00', pg_temp.money('balance'));
 create temp table _tax on commit drop as select pg_temp.inv('invoice_number') as number;
 select pg_temp.rec('a tax invoice can still be edited', 'ok', pg_temp.try(format(

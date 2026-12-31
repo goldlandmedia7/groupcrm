@@ -63,6 +63,7 @@ describe("ProjectList", () => {
                 advance_paid: 20000,
                 invoices_paid: 0,
                 paid: 20000,
+                paid_with_vat: 20000,
                 balance: 80000,
                 payment_due: 10500,
                 next_due_date: "2099-01-15",
@@ -76,7 +77,12 @@ describe("ProjectList", () => {
     );
 
     const row = screen.getByRole("row").filter({ hasText: "Marina office" });
-    for (const text of ["Paid 20,000", "Balance 80,000", "Due 10,500"]) {
+    for (const text of [
+      "With VAT 105,000",
+      "Paid 20,000",
+      "Balance 80,000",
+      "Due 10,500",
+    ]) {
       await expect.element(row.getByText(text)).toBeVisible();
     }
   });
