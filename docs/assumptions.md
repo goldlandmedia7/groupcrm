@@ -716,5 +716,6 @@ Supabase project.
 5. If Connect was not tapped since it was opened, browsers keep it silent. The system
    notification is shown instead, when the person allowed notifications.
 6. An iPhone on silent stays silent for calls, as with other apps.
-7. While Connect is closed, a call is a notification with the device's own sound, not a
-   continuous ring. That needs a native app.
+7. While Connect is closed, a call is a notification that sounds again every 5 seconds until
+   it is tapped, dismissed or over. iPhones sound once. A true phone-style ring screen needs a
+   native app. A call answered on another device keeps sounding here until its ring time ends.

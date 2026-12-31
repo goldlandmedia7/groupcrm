@@ -176,6 +176,45 @@ describe("sw-notifications", () => {
     expect(worker.titles()).toEqual([]);
   });
 
+  it("sounds a call again and again while it rings", async () => {
+    const worker = startWorker();
+    const done = worker.push(call);
+    await vi.advanceTimersByTimeAsync(46_000);
+    await done;
+    expect(worker.shown.length).toBeGreaterThan(5);
+    expect(worker.shown.slice(1).every((n) => n.renotify)).toBe(true);
+    expect(worker.titles()).toEqual([]);
+  });
+
+  it("stops sounding once the person dismisses the call", async () => {
+    const worker = startWorker();
+    const done = worker.push(call);
+    await vi.advanceTimersByTimeAsync(6_000);
+    const soFar = worker.shown.length;
+    worker.shown[soFar - 1].close();
+    await vi.advanceTimersByTimeAsync(40_000);
+    await done;
+    expect(worker.shown).toHaveLength(soFar);
+  });
+
+  it("leaves the sound to the page once the person opens Connect", async () => {
+    const worker = startWorker();
+    const done = worker.push(call);
+    await vi.advanceTimersByTimeAsync(1_000);
+    worker.windows.push(client(true));
+    await vi.advanceTimersByTimeAsync(45_000);
+    await done;
+    expect(worker.shown).toHaveLength(1);
+  });
+
+  it("shows a call only once on iPhone", async () => {
+    const worker = startWorker(IPHONE);
+    const done = worker.push(call);
+    await vi.advanceTimersByTimeAsync(46_000);
+    await done;
+    expect(worker.shown).toHaveLength(1);
+  });
+
   it("leaves the missed call that replaced the ringing one", async () => {
     const worker = startWorker();
     const done = worker.push(call);
