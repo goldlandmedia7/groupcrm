@@ -52,8 +52,11 @@ export default defineConfig({
       },
     }),
     VitePWA({
-      registerType: "autoUpdate",
+      // A new version waits until the person taps Update (UpdatePrompt.tsx).
+      registerType: "prompt",
       workbox: {
+        // Lets a tapped notification move an open page to the right screen.
+        clientsClaim: true,
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MiB
         // Opens the right page when a notification is tapped.
