@@ -1,6 +1,12 @@
 /* eslint-disable react-refresh/only-export-components */
 import { memoryStore, type AuthProvider } from "ra-core";
-import { useEffect, useMemo, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { MemoryRouter } from "react-router";
 import cloneDeep from "lodash/cloneDeep";
 import { toast } from "sonner";
@@ -152,6 +158,11 @@ export const StoryWrapper = ({
   // Wraps every page, e.g. the real mobile shell; defaults to a bare frame.
   layout?: ComponentType<{ children: ReactNode }>;
 }) => {
+  // The phone layout restores its query cache, including who is signed in, from
+  // localStorage in an effect that runs before any effect here. Drop it during
+  // the first render, or a story / test starts as the previous one's person.
+  // Only the cache: a test may have chosen a company before rendering.
+  useState(() => localStorage.removeItem("REACT_QUERY_OFFLINE_CACHE"));
   const authProvider = useMemo(
     () => ({ ...createTestAuthProvider(), ...authProviderOverrides }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -170,7 +181,7 @@ export const StoryWrapper = ({
   const store = useMemo(() => memoryStore(), []);
 
   useEffect(() => {
-    // Clear localStorage on mount to prevent data pollution from previous story / test, since we persist react-query cache in localStorage.
+    // Clear localStorage on mount to prevent data pollution from previous story / test.
     localStorage.clear();
     // Sonner replays still-active toasts to every new <Toaster>, so dismiss ours on
     // unmount or they reappear in the next story / test.

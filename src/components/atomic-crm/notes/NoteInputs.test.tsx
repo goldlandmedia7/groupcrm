@@ -96,17 +96,22 @@ describe("NoteInputs", () => {
   });
 
   it("should have the current date as default value for the date input", async () => {
+    const localMinute = () => {
+      const now = new Date();
+      const offset = now.getTimezoneOffset();
+      const localDate = new Date(now.getTime() - offset * 60 * 1000);
+      return localDate.toISOString().slice(0, 16);
+    };
+    const before = localMinute();
     const screen = await render(<Default />);
 
     await screen.getByRole("button", { name: "Show options" }).click();
 
-    const dateInput = screen.getByLabelText("Date");
-    const currentDate = new Date();
-    const offset = currentDate.getTimezoneOffset();
-    const localDate = new Date(currentDate.getTime() - offset * 60 * 1000);
-    const expectedValue = localDate.toISOString().slice(0, 16);
-
-    await expect(dateInput).toHaveValue(expectedValue);
+    // The minute may change while the form opens.
+    const { value } = screen
+      .getByLabelText("Date")
+      .element() as HTMLInputElement;
+    expect(value >= before && value <= localMinute()).toBe(true);
   });
 
   it("should use the note date instead of the current date when it is set", async () => {
