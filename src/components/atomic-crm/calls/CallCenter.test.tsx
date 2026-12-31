@@ -19,7 +19,16 @@ vi.mock("./callsApi", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...api,
 }));
-vi.mock("./ringtone", () => ({ startRingtone: () => () => undefined }));
+// What is audible right now.
+const sounds = vi.hoisted(() => new Set<string>());
+const play = vi.hoisted(() => (name: string) => () => {
+  sounds.add(name);
+  return () => void sounds.delete(name);
+});
+vi.mock("./ringtone", () => ({
+  startRingtone: play("ringtone"),
+  startRingback: play("ringback"),
+}));
 vi.mock("../meetings/MeetingPanel", () => ({
   MeetingPanel: ({
     meeting,
@@ -57,6 +66,7 @@ const call = (overrides: Partial<DirectCall>): DirectCall => ({
 
 // The realtime listener the call center registered.
 let pushCall: (row: DirectCall) => void = () => undefined;
+let reconnect: () => void = () => undefined;
 
 // Renders, then waits until the call center listens for calls and requests.
 const renderCenter = async () => {
@@ -72,12 +82,19 @@ describe("CallCenter", () => {
   beforeEach(() => {
     Object.values(api).forEach((mock) => mock.mockReset());
     api.subscribeToMyCalls.mockImplementation(
-      (_userId: string, onChange: (row: DirectCall) => void) => {
+      (
+        _userId: string,
+        onChange: (row: DirectCall) => void,
+        onConnected: () => void,
+      ) => {
         pushCall = onChange;
+        reconnect = onConnected;
         return () => undefined;
       },
     );
+    sounds.clear();
     api.findRingingCallFor.mockResolvedValue(null);
+    api.getDirectCall.mockImplementation(async (id: number) => call({ id }));
     api.getPersonName.mockResolvedValue("Omar Khan");
     api.getCallMeeting.mockResolvedValue({ id: 77, title: "Omar → Me" });
     api.endDirectCall.mockResolvedValue("ended");
@@ -115,6 +132,76 @@ describe("CallCenter", () => {
       .toBeVisible();
   });
 
+  it("rings for a call the live connection missed while it was down", async () => {
+    await renderCenter();
+    await expect.poll(() => api.findRingingCallFor.mock.calls.length).toBe(1);
+
+    api.findRingingCallFor.mockResolvedValue(call({}));
+    reconnect();
+
+    await expect.element(page.getByRole("alertdialog")).toBeVisible();
+    await expect.poll(() => [...sounds]).toEqual(["ringtone"]);
+  });
+
+  it("rings at the push for a call when the live connection is dead", async () => {
+    await renderCenter();
+    await expect.poll(() => api.findRingingCallFor.mock.calls.length).toBe(1);
+
+    api.findRingingCallFor.mockResolvedValue(call({}));
+    navigator.serviceWorker.dispatchEvent(
+      new MessageEvent("message", { data: { type: "groupcrm:incoming-call" } }),
+    );
+
+    await expect.element(page.getByRole("alertdialog")).toBeVisible();
+  });
+
+  it("rings even when the caller's name cannot be loaded", async () => {
+    api.getPersonName.mockRejectedValue(new Error("offline"));
+    await renderCenter();
+
+    pushCall(call({}));
+
+    await expect
+      .element(
+        page.getByRole("alertdialog", {
+          name: "Incoming call from A colleague",
+        }),
+      )
+      .toBeVisible();
+    await expect.poll(() => [...sounds]).toEqual(["ringtone"]);
+  });
+
+  it("keeps ringing when this device's clock is wrong", async () => {
+    await renderCenter();
+
+    pushCall(
+      call({ created_at: new Date(Date.now() - 600_000).toISOString() }),
+    );
+
+    // The database is asked, and says that the call still rings.
+    await expect.poll(() => api.getDirectCall.mock.calls.length).toBe(1);
+    await expect.element(page.getByRole("alertdialog")).toBeVisible();
+    await expect.poll(() => [...sounds]).toEqual(["ringtone"]);
+  });
+
+  it("does not ring again when an old answer arrives after Decline", async () => {
+    api.answerDirectCall.mockResolvedValue("declined");
+    await renderCenter();
+    pushCall(call({}));
+    await page.getByRole("button", { name: "Decline" }).click();
+    await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+
+    pushCall(call({}));
+    pushCall(call({ id: 6, caller_id: "c3" }));
+
+    await expect.element(page.getByRole("alertdialog")).toBeVisible();
+    await page.getByRole("button", { name: "Decline" }).click();
+    expect(api.answerDirectCall.mock.calls).toEqual([
+      [5, false],
+      [6, false],
+    ]);
+  });
+
   it("stops ringing on Decline", async () => {
     api.answerDirectCall.mockResolvedValue("declined");
     await renderCenter();
@@ -138,6 +225,7 @@ describe("CallCenter", () => {
 
   it("stops ringing after the ring time and marks the call missed", async () => {
     await renderCenter();
+    api.getDirectCall.mockResolvedValue(call({ status: "missed" }));
 
     pushCall(call({ created_at: new Date(Date.now() - 44_800).toISOString() }));
 
@@ -186,6 +274,7 @@ describe("CallCenter", () => {
 
     requestCall({ calleeId: OMAR, calleeName: "Omar Khan", mode: "video" });
     await expect.element(page.getByText("Video call · ringing")).toBeVisible();
+    await expect.poll(() => [...sounds]).toEqual(["ringback"]);
     pushCall(
       call({ id: 9, caller_id: ME, callee_id: OMAR, status: "declined" }),
     );
@@ -193,6 +282,7 @@ describe("CallCenter", () => {
     await expect
       .element(page.getByText("Omar Khan declined the call."))
       .toBeVisible();
+    await expect.poll(() => [...sounds]).toEqual([]);
   });
 
   it("shows why a call could not start", async () => {

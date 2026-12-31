@@ -24,6 +24,7 @@ interface Client {
   focused: boolean;
   focus: ReturnType<typeof vi.fn>;
   navigate: ReturnType<typeof vi.fn>;
+  postMessage: ReturnType<typeof vi.fn>;
 }
 
 /** Runs the real worker file against a stand-in for the browser. */
@@ -89,6 +90,7 @@ const client = (focused: boolean): Client => {
     focused,
     focus: vi.fn(async () => self),
     navigate: vi.fn(),
+    postMessage: vi.fn(),
   };
   return self;
 };
@@ -134,6 +136,19 @@ describe("sw-notifications", () => {
     expect(worker.shown).toHaveLength(0);
     await worker.push({ ...message, kind: "test" });
     expect(worker.shown).toHaveLength(1);
+  });
+
+  it("tells an open page to ring for a call, even when it shows nothing", async () => {
+    const worker = startWorker();
+    const open = client(true);
+    worker.windows.push(open);
+    await worker.push(message);
+    expect(open.postMessage).not.toHaveBeenCalled();
+    await worker.push(call);
+    expect(open.postMessage).toHaveBeenCalledWith({
+      type: "groupcrm:incoming-call",
+    });
+    expect(worker.shown).toHaveLength(0);
   });
 
   it("always shows something on iPhone, or Apple ends the subscription", async () => {

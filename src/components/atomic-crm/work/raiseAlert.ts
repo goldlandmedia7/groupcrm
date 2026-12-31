@@ -20,7 +20,7 @@ export function alertTag(row: AlertRow): string {
  * Whether the person is looking at Connect right now. A page can be visible
  * behind another program's window, so "not hidden" is not enough.
  */
-const isInUse = () =>
+export const isInUse = () =>
   document.visibilityState === "visible" && document.hasFocus();
 
 /**
@@ -28,7 +28,7 @@ const isInUse = () =>
  * are using it, a system notification when they are in another tab or program.
  */
 export async function raiseAlert(row: AlertRow, route: string): Promise<void> {
-  // The call card rings by itself (calls/CallCenter.tsx).
+  // The call card rings by itself (calls/useIncomingCall.ts).
   const isCall = row.notification_type === "call_incoming";
   const isShown =
     !isInUse() &&

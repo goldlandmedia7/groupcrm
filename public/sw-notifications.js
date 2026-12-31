@@ -27,6 +27,12 @@ async function showPushed(data) {
     type: "window",
     includeUncontrolled: true,
   });
+  // An open page may have lost its live connection: tell it to ring.
+  if (isCall) {
+    windows.forEach((client) =>
+      client.postMessage({ type: "groupcrm:incoming-call" }),
+    );
+  }
   // The person is looking at Connect: the page itself rings or chimes.
   if (
     data.kind !== "test" &&

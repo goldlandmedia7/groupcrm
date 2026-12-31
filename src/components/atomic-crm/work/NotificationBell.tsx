@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { unlockAlertSound } from "@/lib/alertSound";
 import { useNavigate } from "react-router";
 import { useCanAccess } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -87,7 +86,6 @@ function LiveNotificationBell({ userId }: { userId: string }) {
         queryClient.invalidateQueries({ queryKey: pushStateQueryKey }),
       );
   }, [userId, queryClient]);
-  useEffect(() => unlockAlertSound(), []);
   const { data: items = [] } = useQuery({
     queryKey,
     queryFn: () => listWorkNotifications(userId),

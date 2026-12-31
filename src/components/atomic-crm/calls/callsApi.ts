@@ -108,17 +108,22 @@ export async function getDirectCall(
 export async function findRingingCallFor(
   userId: string,
 ): Promise<DirectCall | null> {
-  const since = new Date(Date.now() - RING_SECONDS * 1000).toISOString();
   const { data, error } = await getSupabaseClient()
     .from("direct_calls")
     .select(CALL_COLUMNS)
     .eq("callee_id", userId)
     .eq("status", "ringing")
-    .gt("created_at", since)
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) fail(error, "Could not check for calls");
-  return ((data ?? [])[0] as DirectCall | undefined) ?? null;
+  const call = (data ?? [])[0] as DirectCall | undefined;
+  if (!call) return null;
+  const ageMs = Date.now() - new Date(call.created_at).getTime();
+  if (ageMs < RING_SECONDS * 1000) return call;
+  // Too old by this device's clock, which may be wrong: the database decides.
+  await expireDirectCalls();
+  const current = await getDirectCall(call.id);
+  return current?.status === "ringing" ? current : null;
 }
 
 export async function getCallMeeting(meetingId: number): Promise<Meeting> {
@@ -142,11 +147,14 @@ export async function getPersonName(userId: string): Promise<string> {
 
 /**
  * Live changes to calls I make or receive. Row security limits the stream to
- * the two people on each call. Returns the unsubscribe function.
+ * the two people on each call. Changes made while the connection was down are
+ * not replayed: `onConnected` runs each time it is (re)made, to catch up.
+ * Returns the unsubscribe function.
  */
 export function subscribeToMyCalls(
   userId: string,
   onChange: (call: DirectCall) => void,
+  onConnected: () => void,
 ): () => void {
   const supabase = getSupabaseClient();
   const channel = supabase
@@ -171,7 +179,9 @@ export function subscribeToMyCalls(
       },
       (change) => onChange(change.new as DirectCall),
     )
-    .subscribe();
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") onConnected();
+    });
   return () => {
     void supabase.removeChannel(channel);
   };

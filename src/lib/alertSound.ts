@@ -1,6 +1,6 @@
 // Sounds made with the Web Audio API (no sound files). Browsers keep audio
 // silent until the person has clicked or typed on the page, so one shared
-// context is opened at the first click and reused for every later sound.
+// context is opened at the first click or tap and reused for every later sound.
 
 let shared: AudioContext | null = null;
 
@@ -15,17 +15,23 @@ export function getAudioContext(): AudioContext | null {
   }
 }
 
-/** Opens audio at the person's first click or key press. Returns a cleanup. */
+/** Whether a sound played now would be heard. */
+export const isSoundAllowed = (): boolean => shared?.state === "running";
+
+/**
+ * Opens audio when the person uses the page. Touch screens count the end of a
+ * tap, not its start, and iPhones close audio again when the app was in the
+ * background, so this keeps listening. Returns a cleanup.
+ */
 export function unlockAlertSound(): () => void {
-  const events = ["pointerdown", "keydown"] as const;
-  const stop = () =>
-    events.forEach((name) => window.removeEventListener(name, unlock));
+  const events = ["pointerdown", "touchend", "click", "keydown"] as const;
   const unlock = () => {
-    getAudioContext();
-    stop();
+    if (!isSoundAllowed()) getAudioContext();
   };
-  events.forEach((name) => window.addEventListener(name, unlock));
-  return stop;
+  // Capture: a menu or dialog that stops the event must not keep us silent.
+  events.forEach((name) => window.addEventListener(name, unlock, true));
+  return () =>
+    events.forEach((name) => window.removeEventListener(name, unlock, true));
 }
 
 const CHIME_VOLUME = 0.2;

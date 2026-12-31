@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotify } from "ra-core";
-import { closeCallNotification } from "@/lib/systemNotification";
+import { unlockAlertSound } from "@/lib/alertSound";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { isSupabaseBackendAvailable } from "../meetings/livekitService";
 import { CALL_DIALOG_CLASS } from "../meetings/callDialog";
@@ -14,10 +14,8 @@ import {
   answerDirectCall,
   endDirectCall,
   expireDirectCalls,
-  findRingingCallFor,
   getCallMeeting,
   getDirectCall,
-  getPersonName,
   startDirectCall,
   subscribeToMyCalls,
   type CallMode,
@@ -26,15 +24,12 @@ import {
 } from "./callsApi";
 import { IncomingCallCard } from "./IncomingCallCard";
 import { OutgoingCallDialog, type OutgoingStatus } from "./OutgoingCallDialog";
-import { startRingtone } from "./ringtone";
+import { startRingback } from "./ringtone";
+import { useIncomingCall } from "./useIncomingCall";
 
 /** How often the caller re-reads a ringing call (backs up realtime). */
 const POLL_MS = 3000;
 
-interface Incoming {
-  call: DirectCall;
-  callerName: string;
-}
 interface Outgoing {
   callId: number | null;
   calleeName: string;
@@ -62,22 +57,17 @@ export function CallCenter() {
 
 export function LiveCallCenter({ userId }: { userId: string }) {
   const notify = useNotify();
-  const [incoming, setIncoming] = useState<Incoming | null>(null);
   const [outgoing, setOutgoing] = useState<Outgoing | null>(null);
   const [active, setActive] = useState<Active | null>(null);
   const [isAnswering, setIsAnswering] = useState(false);
+  const { incoming, ring, look, dismiss } = useIncomingCall(userId, !!active);
 
   // Callbacks from realtime read the latest state through refs.
-  const state = useRef({ incoming, outgoing, active });
-  state.current = { incoming, outgoing, active };
+  const state = useRef({ outgoing, active });
+  state.current = { outgoing, active };
 
-  const showIncoming = useCallback(async (call: DirectCall) => {
-    if (state.current.active || state.current.incoming?.call.id === call.id) {
-      return;
-    }
-    const callerName = await getPersonName(call.caller_id);
-    setIncoming({ call, callerName });
-  }, []);
+  // Browsers allow sound only after the person has used the page.
+  useEffect(() => unlockAlertSound(), []);
 
   const join = useCallback(
     async (call: DirectCall, isHost: boolean) => {
@@ -112,44 +102,30 @@ export function LiveCallCenter({ userId }: { userId: string }) {
   // Live updates for calls I make or receive.
   useEffect(
     () =>
-      subscribeToMyCalls(userId, (call) => {
-        if (call.callee_id === userId) {
-          if (call.status === "ringing") {
-            void showIncoming(call);
-          } else if (state.current.incoming?.call.id === call.id) {
-            setIncoming(null);
+      subscribeToMyCalls(
+        userId,
+        (call) => {
+          if (call.callee_id === userId) {
+            if (call.status === "ringing") {
+              ring(call);
+            } else {
+              dismiss(call.id);
+            }
           }
-        }
-        if (call.caller_id === userId) settleOutgoing(call);
-        // The other person hung up: close my side of the call too.
-        if (
-          state.current.active?.callId === call.id &&
-          call.status !== "accepted"
-        ) {
-          setActive(null);
-          notify("The call has ended", { type: "info" });
-        }
-      }),
-    [userId, showIncoming, settleOutgoing, notify],
+          if (call.caller_id === userId) settleOutgoing(call);
+          // The other person hung up: close my side of the call too.
+          if (
+            state.current.active?.callId === call.id &&
+            call.status !== "accepted"
+          ) {
+            setActive(null);
+            notify("The call has ended", { type: "info" });
+          }
+        },
+        look,
+      ),
+    [userId, ring, dismiss, look, settleOutgoing, notify],
   );
-
-  // A call that started ringing before this page loaded, or while the browser
-  // had put this tab to sleep (the alert was then tapped to come back).
-  useEffect(() => {
-    const check = () => {
-      if (document.visibilityState !== "visible") return;
-      findRingingCallFor(userId)
-        .then((call) => call && showIncoming(call))
-        .catch(() => undefined);
-    };
-    check();
-    document.addEventListener("visibilitychange", check);
-    window.addEventListener("focus", check);
-    return () => {
-      document.removeEventListener("visibilitychange", check);
-      window.removeEventListener("focus", check);
-    };
-  }, [userId, showIncoming]);
 
   // Fetch the call screen while it rings, so answering opens it at once.
   const isRinging = !!incoming || !!outgoing;
@@ -157,24 +133,10 @@ export function LiveCallCenter({ userId }: { userId: string }) {
     if (isRinging) preloadMeetingPanel();
   }, [isRinging]);
 
-  // Ring while a call is waiting for me; give up after the ring time.
-  useEffect(() => {
-    if (!incoming) return;
-    const stop = startRingtone();
-    const ageMs = Date.now() - new Date(incoming.call.created_at).getTime();
-    const timer = window.setTimeout(
-      () => {
-        setIncoming(null);
-        void expireDirectCalls().catch(() => undefined);
-      },
-      Math.max(0, RING_SECONDS * 1000 - ageMs),
-    );
-    return () => {
-      stop();
-      window.clearTimeout(timer);
-      void closeCallNotification(incoming.call.id);
-    };
-  }, [incoming]);
+  // Let me hear that the other side is ringing.
+  const isCalling =
+    outgoing?.status === "starting" || outgoing?.status === "ringing";
+  useEffect(() => (isCalling ? startRingback() : undefined), [isCalling]);
 
   // While my call rings, re-read it regularly; after the ring time, close it.
   const outgoingId = outgoing?.status === "ringing" ? outgoing.callId : null;
@@ -239,14 +201,14 @@ export function LiveCallCenter({ userId }: { userId: string }) {
     setIsAnswering(true);
     try {
       const status = await answerDirectCall(incoming.call.id, accept);
-      setIncoming(null);
+      dismiss(incoming.call.id);
       if (status === "accepted") {
         await join(incoming.call, false);
       } else if (accept) {
         notify("This call has already ended", { type: "info" });
       }
     } catch (error) {
-      setIncoming(null);
+      // Still ringing: the person can try again.
       notify(errorText(error, "Could not answer the call"), { type: "error" });
     } finally {
       setIsAnswering(false);
