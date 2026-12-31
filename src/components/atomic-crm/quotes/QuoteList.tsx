@@ -26,7 +26,6 @@ interface QuoteListProps {
   onOpen: (quote: Quotation) => void;
   onStatusChange: (quote: Quotation, status: QuoteStatus) => void;
   onEdit?: (quote: Quotation) => void;
-  onDelete?: (quote: Quotation) => void;
 }
 
 const formatAmount = (value: number) =>
@@ -98,7 +97,6 @@ export const QuoteList = ({
   onOpen,
   onStatusChange,
   onEdit,
-  onDelete,
 }: QuoteListProps) => (
   <>
     <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
@@ -168,7 +166,6 @@ export const QuoteList = ({
                   onView={onOpen}
                   onStatusChange={onStatusChange}
                   onEdit={onEdit}
-                  onDelete={onDelete}
                 />
               </TableCell>
             </TableRow>
@@ -205,7 +202,6 @@ export const QuoteList = ({
                 onView={onOpen}
                 onStatusChange={onStatusChange}
                 onEdit={onEdit}
-                onDelete={onDelete}
               />
             </div>
           </div>

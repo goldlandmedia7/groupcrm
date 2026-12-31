@@ -49,6 +49,38 @@ describe("ProjectList", () => {
     await page.viewport(1280, 900);
   });
 
+  it("shows paid, balance and payment due under the contract amount", async () => {
+    const screen = await render(
+      <StoryWrapper
+        data={
+          {
+            projects: [{ ...importedProject, contract_value: 100000 }],
+            project_payments: [
+              {
+                id: 1,
+                tenant_id: 1,
+                contract_amount: 100000,
+                advance_paid: 20000,
+                invoices_paid: 0,
+                paid: 20000,
+                balance: 80000,
+                payment_due: 10500,
+                next_due_date: "2099-01-15",
+              },
+            ],
+          } as never
+        }
+      >
+        <ProjectList />
+      </StoryWrapper>,
+    );
+
+    const row = screen.getByRole("row").filter({ hasText: "Marina office" });
+    for (const text of ["Paid 20,000", "Balance 80,000", "Due 10,500"]) {
+      await expect.element(row.getByText(text)).toBeVisible();
+    }
+  });
+
   it("shows a plain header and imported projects without a due date or value", async () => {
     const screen = await renderList([importedProject]);
 

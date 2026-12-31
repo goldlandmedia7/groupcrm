@@ -3,6 +3,7 @@ import { useDelete, useNotify, useRedirect, useUpdate } from "ra-core";
 import { Button } from "@/components/ui/button";
 import { broadcastCrmMutation } from "@/hooks/useRealtimeSync";
 import type { Project } from "../types";
+import { HoldToConfirmButton } from "../misc/HoldToConfirmButton";
 import { ModalShell } from "../misc/ModalShell";
 import { SaveError } from "../misc/validation/FormField";
 import { errorMessage } from "../misc/validation/formErrors";
@@ -117,15 +118,12 @@ export function DeleteProjectDialog({
             </Button>
           )}
           {!blocked && (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
+            <HoldToConfirmButton
               disabled={busy}
-              onClick={() => void remove()}
+              onConfirm={() => void remove()}
             >
-              {busy ? "Deleting…" : "Delete project"}
-            </Button>
+              {busy ? "Deleting…" : "Hold to delete project"}
+            </HoldToConfirmButton>
           )}
         </div>
       </div>

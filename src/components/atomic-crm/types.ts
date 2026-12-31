@@ -306,6 +306,21 @@ export type Project = {
   updated_at: string;
 } & Pick<RaRecord, "id">;
 
+/** What a project was contracted for and has paid (view project_payments). */
+export type ProjectPayments = {
+  tenant_id: number;
+  /** Before VAT, like the contract */
+  contract_amount: number;
+  advance_paid: number;
+  /** Paid on invoices, without the VAT in each payment */
+  invoices_paid: number;
+  paid: number;
+  balance: number;
+  /** Still owed on invoices already sent, with VAT */
+  payment_due: number;
+  next_due_date: string | null;
+} & Pick<RaRecord, "id">;
+
 export interface MeetingParticipant {
   id: string;
   userId: Identifier;
@@ -853,6 +868,12 @@ export type Quotation = {
 
 export type Invoice = {
   invoice_number: string;
+  /** Set by the server: a proforma until it is paid in full. */
+  document_type?: "proforma" | "tax";
+  /** The number it had as a proforma; kept on the tax invoice. */
+  proforma_number?: string | null;
+  /** The day it became a tax invoice */
+  tax_invoice_date?: string | null;
   tenant_id: number;
   operating_company: "goldland" | "abbadi" | "casavera";
   company_name: string;
@@ -862,6 +883,8 @@ export type Invoice = {
   project_name?: string | null;
   client_name: string;
   client_company: string;
+  /** The client's own Tax Registration Number (15 digits) */
+  client_trn?: string | null;
   client_phone?: string;
   client_email?: string;
   issue_date: string;

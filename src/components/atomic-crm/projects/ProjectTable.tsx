@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { Project } from "../types";
+import type { Project, ProjectPayments } from "../types";
 import { ProjectAuthorityBadges } from "./ProjectAuthorityBadges";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
 import { findProjectStage } from "./projectStages";
@@ -20,6 +20,8 @@ import {
 
 interface ProjectTableProps {
   projects: Project[];
+  /** By project id; a project missing here has payments the person may not see. */
+  payments?: ReadonlyMap<string, ProjectPayments>;
   showCompany: boolean;
   onOpen: (project: Project) => void;
 }
@@ -97,6 +99,24 @@ const Milestones = ({ project }: { project: Project }) => {
   );
 };
 
+/** Paid, balance and payment due, under the contract amount. */
+const Payments = ({ payments }: { payments?: ProjectPayments }) => {
+  if (!payments) return null;
+  return (
+    <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+      <span className="block">Paid {formatAmount(payments.paid)}</span>
+      {payments.contract_amount > 0 && (
+        <span className="block">Balance {formatAmount(payments.balance)}</span>
+      )}
+      {payments.payment_due > 0 && (
+        <span className="block font-medium text-foreground">
+          Due {formatAmount(payments.payment_due)}
+        </span>
+      )}
+    </span>
+  );
+};
+
 const subtitle = (project: Project, showCompany: boolean) =>
   [project.reference_no, showCompany && projectCompanyName(project.tenant_id)]
     .filter(Boolean)
@@ -105,6 +125,7 @@ const subtitle = (project: Project, showCompany: boolean) =>
 /** Projects as a table on wide screens and as cards on phones. */
 export const ProjectTable = ({
   projects,
+  payments,
   showCompany,
   onOpen,
 }: ProjectTableProps) => (
@@ -120,7 +141,7 @@ export const ProjectTable = ({
             </TableHead>
             <TableHead className="w-32">Status</TableHead>
             <TableHead className="w-36">Due</TableHead>
-            <TableHead className="w-36 text-right">Value (AED)</TableHead>
+            <TableHead className="w-36 text-right">Contract (AED)</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -175,6 +196,7 @@ export const ProjectTable = ({
                     Not set
                   </span>
                 )}
+                <Payments payments={payments?.get(String(project.id))} />
               </TableCell>
             </TableRow>
           ))}
@@ -215,11 +237,14 @@ export const ProjectTable = ({
                 <DueDate project={project} />
               </p>
             </div>
-            {project.contract_value > 0 && (
-              <span className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
-                AED {formatAmount(project.contract_value)}
-              </span>
-            )}
+            <div className="shrink-0 text-right">
+              {project.contract_value > 0 && (
+                <span className="text-sm font-semibold text-foreground tabular-nums">
+                  AED {formatAmount(project.contract_value)}
+                </span>
+              )}
+              <Payments payments={payments?.get(String(project.id))} />
+            </div>
           </div>
         </li>
       ))}

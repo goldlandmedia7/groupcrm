@@ -625,7 +625,7 @@ Supabase project.
 1. Small feedback only, in `src/micro-interactions.css`, on controls where it explains a
    change or confirms an action. No animation library was added: CSS and Base UI cover it.
    Movement is skipped when the person asks for reduced motion.
-2. Permanently deleting a quotation or invoice needs a hold of about one second, by
+2. Permanently deleting a project needs a hold of about one second, by
    pointer, Enter or Space. A screen reader's click acts at once, as it cannot hold. The
    database still decides who may delete.
 3. The Upload button fills with the measured share of the files sent; other buttons show no
@@ -633,3 +633,27 @@ Supabase project.
 4. The search boxes widen only where the toolbar was measured to have room: Projects from
    1440 px, Quotations from 1600 px.
 5. No magnetic buttons: in a work tool, buttons should stay where they are.
+
+## Proforma and tax invoices, project payments, lead import (migration 20261230220000)
+
+1. Every new invoice is a PROFORMA INVOICE (`GL-PI-2026-001`). When it is paid in full the
+   database turns it into a TAX INVOICE with its own number (`GL-INV-2026-001`), dated that
+   day in Dubai. The proforma number stays on it as a reference. Nobody can switch it by hand.
+2. Invoices saved before this change were issued as tax invoices and stay tax invoices.
+3. A part-paid invoice stays a proforma. UAE VAT rules on when a tax invoice is due after an
+   advance or part payment should be confirmed with the accountant.
+4. The client's TRN is optional (15 digits), because not every client is VAT registered.
+5. Quotations and invoices have no Delete button any more (this replaces points 1, 4 and 5 of
+   "Editing and deleting quotations and invoices" on the screen). The database rules on who
+   may delete, and what, are unchanged.
+6. Projects show contract amount - paid = balance, before VAT: the VAT inside each invoice
+   payment is left out, and retention not yet billed stays in the balance. The advance counts
+   as entered. If the advance is also invoiced and that invoice is paid, it counts twice, so
+   the project page shows the advance and the invoice payments separately.
+7. "Payment due" is what is unpaid on invoices already sent, with VAT.
+8. The view `project_payments` lists only companies whose invoices the person may see; others
+   see the contract amount alone, never a false "paid 0".
+9. The leads import takes the contacts-style file (first_name, last_name, gender, title,
+   company, email_work, phone_work). Each row becomes a contact and a lead in the first stage.
+   The older columns (name, stage, amount, categories...) still work. Importing the same file
+   twice creates the records twice.

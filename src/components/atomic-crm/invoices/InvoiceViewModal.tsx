@@ -8,6 +8,7 @@ import { RecordHistoryToggle } from "../history/RecordHistory";
 import { printDocument } from "../documents/printing";
 import { letterheadFor } from "../documents/letterheads";
 import { InvoiceDocument } from "./InvoiceDocument";
+import { invoiceTitle } from "./invoiceType";
 import { invoiceNotificationMessage, whatsAppUrl } from "./invoiceWhatsApp";
 
 interface InvoiceViewModalProps {
@@ -47,7 +48,7 @@ export const InvoiceViewModal = ({
         <div className="flex items-center justify-between p-4 border-b border-border/80 bg-muted/40 print:hidden">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-muted-foreground uppercase">
-              Commercial Tax Invoice
+              {invoiceTitle(invoice)}
             </span>
             <InvoiceStatusBadge status={invoice.status} />
           </div>

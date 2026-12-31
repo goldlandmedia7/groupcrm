@@ -36,6 +36,8 @@ import { TeamTab } from "./TeamTab";
 import { DocumentsNOCTab } from "./DocumentsNOCTab";
 import { GanttTimelineTab } from "./GanttTimelineTab";
 import { ProjectAdvanceSummary } from "./ProjectAdvanceSummary";
+import { ProjectMoneySummary } from "./ProjectMoneySummary";
+import { useProjectPayments } from "./useProjectPayments";
 import {
   RecordDiscussionButton,
   RecordDiscussionPanel,
@@ -56,6 +58,7 @@ import { DetailSkeleton } from "../misc/Skeletons";
 export const ProjectShow = () => {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const payments = useProjectPayments(id);
 
   type TabType =
     | "milestones"
@@ -166,14 +169,6 @@ export const ProjectShow = () => {
     return <DetailSkeleton label="Loading project" className="w-full" />;
   }
 
-  const formatAED = (value: number) => {
-    return new Intl.NumberFormat("en-AE", {
-      style: "currency",
-      currency: "AED",
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
-
   const getCompanyLabel = (tenantId: number) => {
     switch (tenantId) {
       case 1:
@@ -277,15 +272,12 @@ export const ProjectShow = () => {
                 className="mt-2 max-w-3xl"
               />
             </div>
-            <div className="text-left md:text-right shrink-0 p-3 rounded-xl bg-muted/40 border border-border/60">
-              <span className={`${META_LABEL} block`}>
-                Contract Value (AED)
-              </span>
-              <span className="text-2xl font-extrabold tracking-tight tabular-nums text-foreground">
-                {formatAED(project.contract_value)}
-              </span>
-            </div>
           </div>
+
+          <ProjectMoneySummary
+            project={project}
+            payments={payments.get(String(project.id))}
+          />
 
           {/* 8-Stage Project Workflow Stepper & Progress */}
           {(() => {

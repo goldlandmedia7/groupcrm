@@ -7,6 +7,7 @@ import {
 } from "../documents/DocumentParts";
 import { formatAED } from "../documents/printing";
 import type { Letterhead } from "../documents/letterheads";
+import { invoiceTitle, isProforma } from "./invoiceType";
 
 interface InvoiceDocumentProps {
   invoice: Invoice;
@@ -33,7 +34,31 @@ const Row = ({
   </div>
 );
 
-/** The tax invoice as the client receives it. */
+/** Number, dates and TRN; a tax invoice names the proforma it came from. */
+const documentFacts = (invoice: Invoice): Array<[string, ReactNode]> => {
+  const trn: [string, ReactNode] = ["TRN", invoice.trn_number || "—"];
+  if (isProforma(invoice)) {
+    return [
+      ["Proforma no.", invoice.invoice_number],
+      ["Date", invoice.issue_date],
+      ["Due date", invoice.due_date],
+      trn,
+    ];
+  }
+  return [
+    ["Invoice no.", invoice.invoice_number],
+    ["Date", invoice.tax_invoice_date ?? invoice.issue_date],
+    invoice.proforma_number
+      ? ["Proforma ref", invoice.proforma_number]
+      : ["Due date", invoice.due_date],
+    ...(invoice.proforma_number && invoice.payment_date
+      ? [["Paid on", invoice.payment_date] as [string, ReactNode]]
+      : []),
+    trn,
+  ];
+};
+
+/** The proforma or tax invoice as the client receives it. */
 export const InvoiceDocument = ({
   invoice,
   letterhead,
@@ -45,15 +70,10 @@ export const InvoiceDocument = ({
   return (
     <div className="space-y-4 text-[11px] leading-relaxed">
       <DocumentTitle
-        title="Tax invoice"
+        title={invoiceTitle(invoice)}
         companyName={invoice.company_name}
         letterhead={letterhead}
-        facts={[
-          ["Invoice no.", invoice.invoice_number],
-          ["Date", invoice.issue_date],
-          ["Due date", invoice.due_date],
-          ["TRN", invoice.trn_number || "—"],
-        ]}
+        facts={documentFacts(invoice)}
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">
@@ -63,6 +83,7 @@ export const InvoiceDocument = ({
             invoice.client_company !== invoice.client_name && (
               <p>{invoice.client_company}</p>
             )}
+          {invoice.client_trn && <p>TRN: {invoice.client_trn}</p>}
           {invoice.client_phone && <p>Mobile: {invoice.client_phone}</p>}
           {invoice.client_email && <p>Email: {invoice.client_email}</p>}
         </PartyBlock>
@@ -144,6 +165,13 @@ export const InvoiceDocument = ({
           <p className="mb-0.5 font-bold">Notes</p>
           <p className="whitespace-pre-line text-slate-600">{invoice.notes}</p>
         </div>
+      )}
+
+      {isProforma(invoice) && (
+        <p className="text-slate-600">
+          This is a request for payment, not a tax invoice. A tax invoice is
+          issued once it is paid in full.
+        </p>
       )}
 
       <SignatureBlock

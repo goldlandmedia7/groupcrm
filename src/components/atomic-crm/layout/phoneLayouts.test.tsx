@@ -44,7 +44,7 @@ describe("phone layouts with real-size content", () => {
       </StoryWrapper>,
     );
 
-    for (const name of ["Pay", /^View/, /^Edit GL-INV/, /^Delete GL-INV/]) {
+    for (const name of ["Pay", /^View/, /^Edit GL-INV/]) {
       const action = screen.getByRole("button", { name });
       await expect.element(action).toBeVisible();
       expect(action.element().getBoundingClientRect().right).toBeLessThan(

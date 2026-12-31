@@ -11,10 +11,16 @@ import {
   toIsoDate,
   toText,
 } from "./parseCell";
+import {
+  leadContactFrom,
+  leadNameFrom,
+  type LeadContact,
+  type LeadContactOwner,
+} from "./leadContact";
 import type { ImportRow, ProcessImportBatch } from "./types";
 
 const MISSING_NAME =
-  'The "name" column is empty. Every lead needs a name: use the column headers of the CSV sample.';
+  'The name is empty. Every lead needs a "first_name" and "last_name", or a "name": use the column headers of the CSV sample.';
 
 /** One CSV row, with the values needed before its deal can be created. */
 type DealRow = {
@@ -24,9 +30,12 @@ type DealRow = {
 };
 
 /**
- * Creates a deal per CSV row. Unknown columns are ignored, missing ones are
- * left empty — except `name`, which the database requires. The `company` column
- * holds a company name: matching companies are reused, unknown ones are created.
+ * Creates a lead per CSV row, in the first stage unless the row names another.
+ * A row that names a person (first_name, last_name, email_work, phone_work)
+ * also creates that contact and links it to the lead. Unknown columns are
+ * ignored, missing ones are left empty — except the name, which the database
+ * requires. The `company` column holds a company name: matching companies are
+ * reused, unknown ones are created.
  */
 export function useDealImport(): ProcessImportBatch {
   const { dealCategories, dealStages } = useConfigurationContext();
@@ -57,21 +66,30 @@ export function useDealImport(): ProcessImportBatch {
 
       const now = new Date().toISOString();
       return createEachRow(
-        rows.map(({ row, companyName, stage }) => {
-          const name = toText(row.name);
+        rows.map(async ({ row, companyName, stage }) => {
+          const contact = leadContactFrom(row);
+          const name = leadNameFrom(row, contact);
           // Checked here so the person sees the CSV column to fill, not a
           // database constraint name.
           if (!name) {
-            return Promise.reject(new Error(MISSING_NAME));
+            throw new Error(MISSING_NAME);
           }
+          const companyId = companyName
+            ? companies.get(companyName)?.id
+            : undefined;
+          const contactId = contact
+            ? await createContact(dataProvider, contact, now, {
+                company_id: companyId,
+                tenant_id: tenantId,
+                sales_id: identity?.id,
+              })
+            : undefined;
           return dataProvider.create("deals", {
             data: {
               name,
-              company_id: companyName
-                ? companies.get(companyName)?.id
-                : undefined,
+              company_id: companyId,
               tenant_id: tenantId,
-              contact_ids: [],
+              contact_ids: contactId === undefined ? [] : [contactId],
               categories: toConfiguredValues(row.categories, dealCategories),
               stage,
               description: toText(row.description),
@@ -93,6 +111,18 @@ export function useDealImport(): ProcessImportBatch {
     [dataProvider, dealCategories, dealStages, getCompanies, identity?.id],
   );
 }
+
+const createContact = async (
+  dataProvider: DataProvider,
+  contact: LeadContact,
+  now: string,
+  owner: LeadContactOwner,
+) => {
+  const { data } = await dataProvider.create("contacts", {
+    data: { ...contact, ...owner, first_seen: now, last_seen: now, tags: [] },
+  });
+  return data.id;
+};
 
 /**
  * One distinct index per imported deal, appended below the deals already in its

@@ -10,6 +10,7 @@ import { PROJECT_STAGES, findProjectStage } from "./projectStages";
 import { AddProjectModal } from "./AddProjectModal";
 import { ProjectImportDialog } from "./import/ProjectImportDialog";
 import { ProjectTable } from "./ProjectTable";
+import { useProjectPayments } from "./useProjectPayments";
 import { ProjectsSummary } from "./ProjectsSummary";
 import { ProjectInsights } from "./ProjectInsights";
 import { ProjectStagePipeline } from "./ProjectStagePipeline";
@@ -56,6 +57,8 @@ export const ProjectList = () => {
   useRealtimeSync(() => {
     refetch();
   });
+
+  const payments = useProjectPayments();
 
   const defaultTenantId =
     activeTenantId === "abbadi" ? 2 : activeTenantId === "casavera" ? 3 : 1;
@@ -341,6 +344,7 @@ export const ProjectList = () => {
         <div className="ui-handoff">
           <ProjectTable
             projects={filteredProjects}
+            payments={payments}
             showCompany={showCompany}
             onOpen={(project) => redirect(`/projects/${project.id}/show`)}
           />

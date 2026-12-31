@@ -56,6 +56,25 @@ describe("WhatsApp invoice messages", () => {
     }
   });
 
+  it("names the document it is about", () => {
+    const proforma = invoice({ document_type: "proforma" });
+    expect(invoiceNotificationMessage(proforma)).toContain(
+      "*PROFORMA INVOICE*",
+    );
+    expect(invoiceNotificationMessage(proforma)).not.toMatch(/tax invoice/i);
+
+    const paid = invoice({
+      document_type: "tax",
+      status: "paid",
+      amount_paid: 1050,
+      balance_due: 0,
+    });
+    expect(invoiceNotificationMessage(paid)).toContain("*TAX INVOICE*");
+    expect(invoiceNotificationMessage(paid)).not.toContain(
+      "reply with payment",
+    );
+  });
+
   it("opens the chat picker instead of a number when no phone is saved", () => {
     expect(whatsAppUrl(undefined, "hi")).toBe("https://wa.me/?text=hi");
     expect(whatsAppUrl("  ", "hi")).toBe("https://wa.me/?text=hi");
