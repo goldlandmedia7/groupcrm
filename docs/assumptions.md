@@ -344,6 +344,33 @@ Each entry names the decision, why, and how to reverse it.
 7. Sending uses `jsr:@negrel/webpush@0.5.0` (MIT, pinned). Its author notes it has
    not had an independent cryptography review; it implements the standard
    RFC 8291 / RFC 8292 message encryption and VAPID signing.
+
+### Reliable alerts (feat/reliable-alerts, migration 20261231120000)
+
+1. While Connect is open, a new alert chimes if the person is using the page, and
+   shows a system notification if they are in another tab or program, also when the
+   page is still visible behind it. Chat messages are included. An alert that
+   arrives both live and as a push shows and sounds once.
+2. A bar on every page except Messages asks people to turn alerts on for this
+   device ("Not now" hides it for 7 days). A device that already allowed
+   notifications is subscribed at the next visit without asking again, unless the
+   person turned alerts off there.
+3. A call alert stays on screen and is delivered only while the call rings
+   (45 seconds). A missed call replaces it. Tapping it opens the answer card; a
+   person still has to press Accept. If the call is answered on another device, a
+   closed device may show it until the 45 seconds are over.
+4. The sound of an alert while Connect is closed is the device's own notification
+   sound; websites cannot choose another one or ring continuously.
+5. A browser that is fully closed on a computer gets alerts only if it may keep
+   running in the background; otherwise they arrive when it is next opened.
+6. New alerts: meeting invitation, project assigned (new engineer, or a person
+   added to `project_members`) and payment recorded (to the invoice's creator, if
+   they may still see invoices). Names typed in a project's Team tab are not linked
+   to a login, so they raise nothing. Nobody is told about their own action.
+7. "Send a test alert" in the bell menu goes the whole way a real alert goes.
+8. The Android app (APK) cannot receive Web Push. It needs Firebase Cloud
+   Messaging and a Firebase project owned by the company; not built yet.
+
 ## Change history (feat/record-history, migration 20261223100000)
 
 1. Who changed what is written by database triggers into `user_access_audit_events`
@@ -541,6 +568,21 @@ Supabase project.
    links; those fall back to the project's Site URL.
 4. Calls must ring when the app is closed. The one maintained Capacitor plugin for this
    is MPL-2.0, outside the project's licence rule, so that part will be our own code.
+
+5. The APK is a test build and is not handed out: it holds a fixed copy of the app
+   and gets no alerts while closed. People install Connect from the website instead.
+
+## App updates (feat/reliable-alerts)
+
+1. A new version downloads in the background and waits. A card on every page says it
+   is ready; it loads only when the person taps Update, so no form is lost. "Later"
+   hides it for an hour. Closing every Connect window also switches to it.
+2. Connect looks for a new version when it opens, when it comes back to the screen,
+   and every 15 minutes while it is on screen.
+3. Only the window where Update was tapped reloads; others ask separately. Guests in
+   a meeting are never asked.
+4. The release that introduces this reaches people who have Connect open only after
+   they close and reopen it once.
 
 ## Phone messaging and navigation (feat/mobile-chat)
 

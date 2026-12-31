@@ -16,6 +16,7 @@ import { AppSidebar } from "./AppSidebar";
 import { useSidebarPreference } from "./useSidebarPreference";
 import { GlobalShortcutsHandler } from "./GlobalShortcutsHandler";
 import { CallCenter } from "../calls/CallCenter";
+import { AlertsPrompt } from "../work/AlertsPrompt";
 
 export const Layout = ({ children }: { children: ReactNode }) => {
   useConfigurationLoader();
@@ -37,6 +38,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
             <div className="min-h-svh flex min-w-0 flex-1 flex-col overflow-x-hidden">
               <Header />
               <OfflineBanner />
+              <AlertsPrompt />
               <main
                 className="w-full flex-1 max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-4 overflow-x-hidden"
                 id="main-content"

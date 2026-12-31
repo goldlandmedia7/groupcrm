@@ -18,7 +18,12 @@ const push = vi.hoisted(() => ({
   enablePush: vi.fn(),
   disablePush: vi.fn(),
   refreshPushSubscription: vi.fn(),
+  isPushOptedOut: vi.fn(),
+  setPushOptedOut: vi.fn(),
+  sendTestAlert: vi.fn(),
 }));
+const raise = vi.hoisted(() => ({ raiseAlert: vi.fn() }));
+vi.mock("./raiseAlert", () => raise);
 vi.mock("./pushSubscription", () => push);
 vi.mock("../meetings/livekitService", () => ({
   isSupabaseBackendAvailable: () => true,
@@ -64,6 +69,7 @@ describe("NotificationBell", () => {
     Object.values(push).forEach((mock) => mock.mockReset());
     push.getPushState.mockResolvedValue("off");
     push.refreshPushSubscription.mockResolvedValue(undefined);
+    raise.raiseAlert.mockReset();
     api.markNotificationsRead.mockResolvedValue(undefined);
     api.listWorkNotifications.mockResolvedValue([
       {
@@ -347,6 +353,48 @@ describe("NotificationBell", () => {
       .toBeVisible();
     expect(push.enablePush).toHaveBeenCalledTimes(2);
     expect(push.refreshPushSubscription).toHaveBeenCalled();
+  });
+
+  it("sends a test alert once alerts are on, and explains a failure", async () => {
+    push.getPushState.mockResolvedValue("on");
+    push.sendTestAlert.mockRejectedValueOnce(new Error("Wait a few seconds."));
+    push.sendTestAlert.mockResolvedValueOnce(undefined);
+    const screen = await openBell();
+    const send = screen.getByRole("menuitem", { name: "Send a test alert" });
+
+    await send.click();
+    await expect.element(screen.getByText("Wait a few seconds.")).toBeVisible();
+    await send.click();
+    await expect.element(screen.getByText(/^Sent\./)).toBeVisible();
+  });
+
+  it.each([
+    [
+      "a chat message",
+      { notification_type: "message", conversation_id: 12, payload: {} },
+      "/messages?c=12",
+    ],
+    [
+      "a call, on the page where it can be answered",
+      {
+        notification_type: "call_incoming",
+        payload: { call_id: 5, meeting_id: 7 },
+      },
+      "/messages",
+    ],
+    [
+      "a project",
+      { notification_type: "project_assigned", payload: { project_id: 8 } },
+      "/projects/8/show",
+    ],
+  ])("raises a live alert for %s", async (_label, row, route) => {
+    await openBell();
+    const alert = { id: "n-1", title: "Something new", body: null, ...row };
+
+    live.onChange?.({ eventType: "INSERT", new: alert });
+    live.onChange?.({ eventType: "UPDATE", new: alert });
+
+    expect(raise.raiseAlert.mock.calls).toEqual([[alert, route]]);
   });
 
   it("tells iPhone users to add Connect to the Home Screen first", async () => {

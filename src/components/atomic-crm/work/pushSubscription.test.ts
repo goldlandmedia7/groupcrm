@@ -4,6 +4,8 @@ import {
   disablePush,
   enablePush,
   getPushState,
+  refreshPushSubscription,
+  setPushOptedOut,
 } from "./pushSubscription";
 
 const mockSupabase = vi.hoisted(() => {
@@ -160,6 +162,43 @@ describe("enablePush", () => {
     expect(current.unsubscribe).not.toHaveBeenCalled();
     expect(pushManager.subscribe).not.toHaveBeenCalled();
     expect(mockSupabase.rpc).toHaveBeenCalled();
+  });
+});
+
+describe("refreshPushSubscription", () => {
+  it("subscribes a device that allowed notifications but never subscribed", async () => {
+    allow("granted");
+    const { pushManager } = fakeWorker(null);
+
+    await refreshPushSubscription();
+
+    expect(pushManager.subscribe).toHaveBeenCalled();
+    expect(mockSupabase.rpc).toHaveBeenCalledWith(
+      "crm_save_push_subscription",
+      expect.anything(),
+    );
+  });
+
+  it("leaves a device alone when the person turned alerts off", async () => {
+    allow("granted");
+    setPushOptedOut(true);
+    const { pushManager } = fakeWorker(null);
+
+    await refreshPushSubscription();
+    setPushOptedOut(false);
+
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    expect(mockSupabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it("never asks for permission", async () => {
+    allow("default");
+    const ask = vi.spyOn(Notification, "requestPermission");
+
+    await refreshPushSubscription();
+
+    expect(ask).not.toHaveBeenCalled();
+    expect(mockSupabase.rpc).not.toHaveBeenCalled();
   });
 });
 

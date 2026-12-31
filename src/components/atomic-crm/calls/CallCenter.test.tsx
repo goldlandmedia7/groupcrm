@@ -99,6 +99,22 @@ describe("CallCenter", () => {
     expect(api.answerDirectCall).toHaveBeenCalledWith(5, true);
   });
 
+  it("shows a call that rang while this tab was asleep", async () => {
+    await renderCenter();
+    await expect.poll(() => api.findRingingCallFor.mock.calls.length).toBe(1);
+
+    api.findRingingCallFor.mockResolvedValue(call({}));
+    window.dispatchEvent(new Event("focus"));
+
+    await expect
+      .element(
+        page.getByRole("alertdialog", {
+          name: "Incoming call from Omar Khan",
+        }),
+      )
+      .toBeVisible();
+  });
+
   it("stops ringing on Decline", async () => {
     api.answerDirectCall.mockResolvedValue("declined");
     await renderCenter();
