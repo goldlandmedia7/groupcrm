@@ -32,7 +32,10 @@ const server = http.createServer((request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
   const file = path.join(
     DIST,
-    decodeURIComponent(pathname.replace(/\/$/, "/index.html")),
+    decodeURIComponent(
+      // The hosting also serves a folder's page without the last slash.
+      pathname.replace(/^\/installs$/, "$&/").replace(/\/$/, "/index.html"),
+    ),
   );
   if (!file.startsWith(DIST + path.sep) || !fs.existsSync(file)) {
     response.writeHead(404).end();
@@ -199,6 +202,60 @@ const checkUpdate = async (browser, device) => {
   await context.close();
 };
 
+/** The link people get to install Connect: /installs, without signing in. */
+const checkInstallPage = async (name, browser, device, steps) => {
+  const context = await openPhone(browser, device);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  // Someone who opened Connect before must also get this page, not the app.
+  await page.goto(origin);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  errors.length = 0;
+  await page.goto(`${origin}installs`);
+  check(
+    `${name}: /installs shows this phone's steps only`,
+    (await page.getByText(steps).isVisible()) &&
+      (await page.locator("details[open]").count()) === 1,
+  );
+  const { overflow, startUrl } = await page.evaluate(async () => {
+    const link = document.querySelector("link[rel=manifest]").href;
+    const manifest = await (await fetch(link)).json();
+    return {
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      startUrl: new URL(manifest.start_url, link).href,
+    };
+  });
+  check(`${name}: /installs fits the screen`, overflow <= 0);
+  check(`${name}: /installs installs Connect itself`, startUrl === origin);
+
+  if (name === "Android") {
+    const button = page.locator("details[open] button");
+    check("Android: no dead Install button", !(await button.isVisible()));
+    await page.evaluate(() => {
+      const offer = new Event("beforeinstallprompt", { cancelable: true });
+      offer.prompt = async () => {
+        window.isAsked = true;
+      };
+      window.dispatchEvent(offer);
+    });
+    await button.click();
+    check(
+      "Android: Install opens the browser's install dialog",
+      await page.evaluate(() => window.isAsked === true),
+    );
+  }
+  check(
+    `${name}: /installs has no errors`,
+    errors.length === 0,
+    errors.join("; "),
+  );
+  await context.close();
+};
+
 const android = devices["Pixel 5"];
 const iphone = devices["iPhone 13"];
 const [chrome, safari] = await Promise.all([
@@ -209,7 +266,9 @@ try {
   await checkLoginPage("Android", chrome, android);
   await checkServiceWorker(chrome, android);
   await checkUpdate(chrome, android);
+  await checkInstallPage("Android", chrome, android, "In Chrome:");
   await checkLoginPage("iPhone", safari, iphone);
+  await checkInstallPage("iPhone", safari, iphone, "In Safari:");
 } finally {
   await Promise.all([chrome.close(), safari.close()]);
   server.closeAllConnections();

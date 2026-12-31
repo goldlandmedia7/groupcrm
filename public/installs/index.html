@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- The link to share for installing Connect: /installs. Public and light on
+     purpose: it opens without signing in and loads nothing of the CRM. -->
+<html lang="en" translate="no">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Connect" />
+    <meta property="og:title" content="Install Connect" />
+    <meta
+      property="og:description"
+      content="Add Connect to your Android phone, iPhone or computer."
+    />
+    <title>Install Connect</title>
+    <!-- Absolute addresses: this page opens as /installs and /installs/. -->
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/appIcon/180.png" />
+    <link rel="stylesheet" href="/installs/installs.css" />
+    <script src="/installs/installs.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/appIcon/192.png" alt="" width="88" height="88" />
+        <h1>Install Connect</h1>
+        <p>No app store needed. You sign in with your own login.</p>
+      </header>
+
+      <p id="status" role="status" hidden></p>
+
+      <div id="guides">
+        <details data-device="android" open>
+          <summary>Android phone or tablet</summary>
+          <p data-in-app hidden>
+            You opened this inside another app.
+            <a id="open-chrome" href="/installs">Open it in Chrome</a> first.
+          </p>
+          <button type="button" data-install>Install Connect</button>
+          <div data-steps>
+            <p>In Chrome:</p>
+            <ol>
+              <li>Tap the menu <b>⋮</b> at the top right.</li>
+              <li>
+                Tap <b>Add to Home screen</b> or <b>Install app</b>, then
+                <b>Install</b>.
+              </li>
+              <li>Open <b>Connect</b> from your home screen and sign in.</li>
+              <li>Tap <b>Turn on alerts</b> for calls and messages.</li>
+            </ol>
+          </div>
+        </details>
+
+        <details data-device="ios" open>
+          <summary>iPhone or iPad</summary>
+          <p data-in-app hidden>
+            You opened this inside another app. Open this link in
+            <b>Safari</b> first.
+          </p>
+          <p>In Safari:</p>
+          <ol>
+            <li>
+              Tap <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2" />
+              </svg> <b>Share</b>. If you do not see it, tap <b>•••</b> first.
+            </li>
+            <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+            <li>Open <b>Connect</b> from your home screen and sign in.</li>
+            <li>Tap <b>Turn on alerts</b> for calls and messages.</li>
+          </ol>
+        </details>
+
+        <details data-device="pc" open>
+          <summary>Computer</summary>
+          <button type="button" data-install>Install Connect</button>
+          <div data-steps>
+            <p>In Chrome or Edge:</p>
+            <ol>
+              <li>
+                Click the install icon at the right end of the address bar, or
+                the browser menu, then <b>Install</b>.
+              </li>
+              <li>Open <b>Connect</b> and sign in.</li>
+              <li>Click <b>Turn on alerts</b> for calls and messages.</li>
+            </ol>
+          </div>
+        </details>
+      </div>
+
+      <section>
+        <h2>Updates</h2>
+        <p>
+          You install Connect only once. When a new version is ready, Connect
+          shows an <b>Update</b> button. Tap it, and you have the new version.
+        </p>
+      </section>
+
+      <p><a href="/">Open Connect in the browser instead</a></p>
+    </main>
+  </body>
+</html>

@@ -62,8 +62,11 @@ export default defineConfig({
         // Opens the right page when a notification is tapped.
         importScripts: ["sw-notifications.js"],
         // App icons are kept by the phone itself once installed; leaving them
-        // out keeps the first offline download small.
-        globIgnores: ["**/appIcon/**"],
+        // out keeps the first offline download small. The install page is for
+        // people who do not have the app yet.
+        globIgnores: ["**/appIcon/**", "installs/**"],
+        // Otherwise a person who has used Connect gets the app instead.
+        navigateFallbackDenylist: [/^\/installs/],
         runtimeCaching: [
           {
             urlPattern: ({ request }) => request.destination === "document",
