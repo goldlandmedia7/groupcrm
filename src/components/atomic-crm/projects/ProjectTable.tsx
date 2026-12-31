@@ -17,6 +17,7 @@ import {
   isProjectOverdue,
   projectCompanyName,
 } from "./projectStatus";
+import { contractWithVat } from "./projectVat";
 
 interface ProjectTableProps {
   projects: Project[];
@@ -98,6 +99,14 @@ const Milestones = ({ project }: { project: Project }) => {
     </span>
   );
 };
+
+/** The contract amount with VAT, under the amount before VAT. */
+const WithVat = ({ contract }: { contract: number }) =>
+  contract > 0 ? (
+    <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+      With VAT {formatAmount(contractWithVat(Number(contract)).total)}
+    </span>
+  ) : null;
 
 /** Paid, balance and payment due, under the contract amount. */
 const Payments = ({ payments }: { payments?: ProjectPayments }) => {
@@ -196,6 +205,7 @@ export const ProjectTable = ({
                     Not set
                   </span>
                 )}
+                <WithVat contract={project.contract_value} />
                 <Payments payments={payments?.get(String(project.id))} />
               </TableCell>
             </TableRow>
@@ -243,6 +253,7 @@ export const ProjectTable = ({
                   AED {formatAmount(project.contract_value)}
                 </span>
               )}
+              <WithVat contract={project.contract_value} />
               <Payments payments={payments?.get(String(project.id))} />
             </div>
           </div>

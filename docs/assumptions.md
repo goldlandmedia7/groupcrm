@@ -657,3 +657,7 @@ Supabase project.
    company, email_work, phone_work). Each row becomes a contact and a lead in the first stage.
    The older columns (name, stage, amount, categories...) still work. Importing the same file
    twice creates the records twice.
+10. Projects also show contract, paid and balance with VAT (migration 20261231100000). Projects
+   store no VAT rate, so the contract uses the standard 5%. Paid with VAT is the money received:
+   the advance as entered plus everything received on invoices. A zero-rated or exempt project
+   would need its own rate.

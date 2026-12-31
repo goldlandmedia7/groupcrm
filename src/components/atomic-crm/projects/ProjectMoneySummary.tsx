@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { todayInput } from "../misc/validation/fields";
 import type { Project, ProjectPayments } from "../types";
 import { formatProjectDate } from "./projectStatus";
+import { PROJECT_VAT_PERCENT, contractWithVat } from "./projectVat";
 
 const formatAED = (value: number) =>
   `AED ${new Intl.NumberFormat("en-AE", { maximumFractionDigits: 2 }).format(value)}`;
@@ -38,14 +39,25 @@ const dueDetail = (payments: ProjectPayments): ReactNode => {
   );
 };
 
-const paidDetail = ({ advance_paid, invoices_paid }: ProjectPayments) =>
-  advance_paid > 0 && invoices_paid > 0
-    ? `Advance ${formatAED(advance_paid)} + invoices ${formatAED(invoices_paid)}`
-    : "Before VAT";
+const paidDetail = ({
+  advance_paid,
+  invoices_paid,
+  paid_with_vat,
+}: ProjectPayments) => (
+  <>
+    <span className="block">{formatAED(paid_with_vat)} with VAT</span>
+    {advance_paid > 0 && invoices_paid > 0 && (
+      <span className="block">
+        {`Advance ${formatAED(advance_paid)} + invoices ${formatAED(invoices_paid)}`}
+      </span>
+    )}
+  </>
+);
 
 /**
- * Contract amount - paid = balance, and the payment due now. People who may
- * not see invoices get the contract amount only.
+ * Contract amount - paid = balance, and the payment due now. The large figures
+ * are before VAT, with the VAT amounts below. People who may not see invoices
+ * get the contract amount only.
  */
 export const ProjectMoneySummary = ({
   project,
@@ -55,6 +67,7 @@ export const ProjectMoneySummary = ({
   payments?: ProjectPayments;
 }) => {
   const contract = Number(project.contract_value) || 0;
+  const withVat = contractWithVat(contract);
   return (
     <dl
       aria-label="Contract and payments"
@@ -65,7 +78,16 @@ export const ProjectMoneySummary = ({
       <Figure
         label="Contract amount"
         value={contract > 0 ? formatAED(contract) : "Not set"}
-        detail="Before VAT"
+        detail={
+          contract > 0 && (
+            <>
+              <span className="block">
+                {`+ ${PROJECT_VAT_PERCENT}% VAT ${formatAED(withVat.vat)}`}
+              </span>
+              <span className="block">{formatAED(withVat.total)} with VAT</span>
+            </>
+          )
+        }
       />
       {payments && (
         <>
@@ -78,7 +100,9 @@ export const ProjectMoneySummary = ({
             label="Balance"
             value={contract > 0 ? formatAED(payments.balance) : "—"}
             detail={
-              contract > 0 ? "Contract less paid" : "Set the contract amount"
+              contract > 0
+                ? `${formatAED(withVat.total - payments.paid_with_vat)} with VAT`
+                : "Set the contract amount"
             }
           />
           <Figure

@@ -315,6 +315,8 @@ export type ProjectPayments = {
   /** Paid on invoices, without the VAT in each payment */
   invoices_paid: number;
   paid: number;
+  /** The advance as entered plus all money received on invoices */
+  paid_with_vat: number;
   balance: number;
   /** Still owed on invoices already sent, with VAT */
   payment_due: number;
