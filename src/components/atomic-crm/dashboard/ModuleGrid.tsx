@@ -9,7 +9,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "/deals": "Enquiries and the sales pipeline",
   "/projects": "Jobs from site visit to handover",
   "/quotes": "Quotations on company letterhead",
-  "/invoices": "Tax invoices, payments, retention",
+  "/invoices": "Proforma and tax invoices, payments",
   "/messages": "Team and project conversations",
   "/feed": "Company news and appreciation",
   "/meetings": "Video meetings with guests",

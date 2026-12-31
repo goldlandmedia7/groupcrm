@@ -162,30 +162,23 @@ describe("QuotesPage", () => {
     });
   });
 
-  it("deletes a quotation after asking", async () => {
+  it("never offers to delete a quotation", async () => {
     const screen = await renderPage();
-    await expect.element(rowFor(screen, "QT-2026-0011")).toBeVisible();
 
     await openMenu(screen, "QT-2026-0011");
-    await page.getByRole("menuitem", { name: "Delete" }).click();
-    await screen.getByRole("button", { name: "Delete quotation" }).click();
-
     await expect
-      .element(rowFor(screen, "QT-2026-0011"))
-      .not.toBeInTheDocument();
-    await expect.element(rowFor(screen, "QT-2026-0012")).toBeVisible();
+      .element(page.getByRole("menuitem", { name: "Edit" }))
+      .toBeVisible();
+    expect(page.getByRole("menuitem", { name: /delete/i }).query()).toBeNull();
   });
 
-  it("offers edit and delete only to people allowed to", async () => {
-    const screen = await renderPage(
-      ({ action }) => action !== "edit" && action !== "delete",
-    );
+  it("offers edit only to people allowed to", async () => {
+    const screen = await renderPage(({ action }) => action !== "edit");
 
     await openMenu(screen, "QT-2026-0011");
     await expect
       .element(page.getByRole("menuitem", { name: "Mark as sent" }))
       .toBeVisible();
     expect(page.getByRole("menuitem", { name: "Edit" }).query()).toBeNull();
-    expect(page.getByRole("menuitem", { name: "Delete" }).query()).toBeNull();
   });
 });

@@ -413,9 +413,14 @@ export const FeedPage = () => {
                           : "border-border/60 hover:text-foreground hover:bg-muted/40"
                       }`}
                     >
-                      <Heart
-                        className={`w-3.5 h-3.5 ${isLiked ? "fill-current" : ""}`}
-                      />
+                      <span
+                        className="relative"
+                        data-liked={Boolean(isLiked)}
+                        aria-hidden
+                      >
+                        <Heart className="w-3.5 h-3.5" />
+                        <Heart className="heart-fill absolute inset-0 w-3.5 h-3.5 fill-current" />
+                      </span>
                       <span>{post.likes_count} Likes</span>
                     </button>
 

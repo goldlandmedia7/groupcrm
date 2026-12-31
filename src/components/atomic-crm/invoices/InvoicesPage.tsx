@@ -2,7 +2,6 @@ import { useState, useMemo } from "react";
 import {
   useCanAccess,
   useCreate,
-  useDelete,
   useGetList,
   useNotify,
   useUpdate,
@@ -19,7 +18,6 @@ import {
   AlertTriangle,
   Lock,
   Pencil,
-  Trash2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -29,32 +27,35 @@ import { InvoiceViewModal } from "./InvoiceViewModal";
 import { RecordPaymentModal } from "./RecordPaymentModal";
 import type { Invoice } from "../types";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
+import { invoiceTitle, isProforma } from "./invoiceType";
 import { CardListSkeleton, StatCardsSkeleton } from "../misc/Skeletons";
-import { ConfirmDeleteDialog } from "../misc/ConfirmDeleteDialog";
 import {
   paymentReminderMessage,
   whatsAppPhone,
   whatsAppUrl,
 } from "./invoiceWhatsApp";
 
+type InvoiceTypeFilter = "all" | "proforma" | "tax";
+
+const TYPE_FILTERS: ReadonlyArray<{ id: InvoiceTypeFilter; label: string }> = [
+  { id: "all", label: "All types" },
+  { id: "proforma", label: "Proforma" },
+  { id: "tax", label: "Tax invoice" },
+];
+
 export const InvoicesPage = () => {
   const notify = useNotify();
   const [create] = useCreate();
   const [update] = useUpdate<Invoice>();
-  const [deleteOne] = useDelete<Invoice>();
   const { canAccess: canEdit = false } = useCanAccess({
     resource: "invoices",
     action: "edit",
   });
-  const { canAccess: canDelete = false } = useCanAccess({
-    resource: "invoices",
-    action: "delete",
-  });
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
-  const [deletingInvoice, setDeletingInvoice] = useState<Invoice | null>(null);
 
   const [entityFilter, setEntityFilter] = useState<number | "all">("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<InvoiceTypeFilter>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -88,9 +89,16 @@ export const InvoicesPage = () => {
       if (entityFilter !== "all" && inv.tenant_id !== entityFilter)
         return false;
       if (statusFilter !== "all" && inv.status !== statusFilter) return false;
+      if (
+        typeFilter !== "all" &&
+        isProforma(inv) !== (typeFilter === "proforma")
+      )
+        return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchNum = inv.invoice_number.toLowerCase().includes(q);
+        const matchNum = [inv.invoice_number, inv.proforma_number].some(
+          (number) => number?.toLowerCase().includes(q),
+        );
         const matchClient = inv.client_name.toLowerCase().includes(q);
         const matchCompany = inv.client_company.toLowerCase().includes(q);
         const matchProj = (inv.project_name || "").toLowerCase().includes(q);
@@ -99,7 +107,7 @@ export const InvoicesPage = () => {
       }
       return true;
     });
-  }, [invoices, entityFilter, statusFilter, searchQuery]);
+  }, [invoices, entityFilter, statusFilter, typeFilter, searchQuery]);
 
   // Financial KPI Metrics
   const metrics = useMemo(() => {
@@ -149,17 +157,6 @@ export const InvoicesPage = () => {
     refetch();
   };
 
-  const handleDeleteInvoice = async (invoice: Invoice) => {
-    await deleteOne(
-      "invoices",
-      { id: invoice.id, previousData: invoice },
-      { mutationMode: "pessimistic", returnPromise: true },
-    );
-    notify(`${invoice.invoice_number} deleted`, { type: "success" });
-    broadcastCrmMutation("invoices");
-    refetch();
-  };
-
   // The payment is already saved by RecordPaymentModal; refresh the views.
   const handlePaymentRecorded = (updated: Invoice) => {
     broadcastCrmMutation("invoices");
@@ -196,8 +193,8 @@ export const InvoicesPage = () => {
                 Commercial Invoices & Retention
               </h2>
               <p className="text-xs text-muted-foreground">
-                Progressive UAE Tax Invoices with 5% VAT, 10% DLP contract
-                retention, and WhatsApp collections.
+                Send a proforma to ask for payment. It becomes the tax invoice
+                once it is paid in full.
               </p>
             </div>
           </div>
@@ -208,7 +205,7 @@ export const InvoicesPage = () => {
           onClick={() => setIsCreateOpen(true)}
           className="bg-primary text-primary-foreground text-xs font-semibold gap-1.5 shadow-lg"
         >
-          <Plus className="w-4 h-4" /> Issue Progressive Invoice
+          <Plus className="w-4 h-4" /> New proforma invoice
         </Button>
       </div>
 
@@ -351,6 +348,25 @@ export const InvoicesPage = () => {
             </button>
           </div>
 
+          {/* Proforma or tax invoice */}
+          <div className="flex max-w-full items-center overflow-x-auto no-scrollbar bg-muted/60 p-1 rounded-xl border border-border/60 text-xs font-medium">
+            {TYPE_FILTERS.map((type) => (
+              <button
+                key={type.id}
+                type="button"
+                aria-pressed={typeFilter === type.id}
+                onClick={() => setTypeFilter(type.id)}
+                className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 max-md:min-h-9 rounded-lg transition-all ${
+                  typeFilter === type.id
+                    ? "bg-background text-foreground shadow"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {type.label}
+              </button>
+            ))}
+          </div>
+
           {/* Status Filters */}
           <div className="flex max-w-full items-center overflow-x-auto no-scrollbar bg-muted/60 p-1 rounded-xl border border-border/60 text-xs font-medium">
             {["all", "pending", "partially_paid", "paid", "overdue"].map(
@@ -387,7 +403,7 @@ export const InvoicesPage = () => {
 
       {/* Invoice List */}
       {isPending && <CardListSkeleton label="Loading invoices" count={4} />}
-      <div className="space-y-3">
+      <div className={`space-y-3 ${isPending ? "" : "ui-handoff"}`}>
         {filteredInvoices.map((inv) => (
           <Card
             key={inv.id}
@@ -400,6 +416,9 @@ export const InvoicesPage = () => {
                   <span className="font-bold text-base tracking-wide tabular-nums text-foreground">
                     {inv.invoice_number}
                   </span>
+                  <Badge variant="secondary" className="text-[10px]">
+                    {invoiceTitle(inv)}
+                  </Badge>
                   <Badge
                     variant="outline"
                     className={
@@ -501,19 +520,6 @@ export const InvoicesPage = () => {
                       <Pencil className="w-3.5 h-3.5" /> Edit
                     </Button>
                   )}
-
-                  {canDelete && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setDeletingInvoice(inv)}
-                      className="size-8 text-muted-foreground hover:text-destructive"
-                      aria-label={`Delete ${inv.invoice_number}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  )}
                 </div>
               </div>
             </CardContent>
@@ -523,9 +529,9 @@ export const InvoicesPage = () => {
         {!isPending && filteredInvoices.length === 0 && (
           <div className="text-center py-12 text-muted-foreground border border-dashed rounded-2xl">
             <Receipt className="w-10 h-10 mx-auto opacity-30 mb-2" />
-            <p className="text-sm font-semibold">No tax invoices found.</p>
+            <p className="text-sm font-semibold">No invoices found.</p>
             <p className="text-xs">
-              Adjust your search or click "Issue Progressive Invoice".
+              Adjust your search or click "New proforma invoice".
             </p>
           </div>
         )}
@@ -545,27 +551,6 @@ export const InvoicesPage = () => {
           invoice={editingInvoice}
           onClose={() => setEditingInvoice(null)}
           onSave={(data) => handleUpdateInvoice(editingInvoice, data)}
-        />
-      )}
-
-      {deletingInvoice && (
-        <ConfirmDeleteDialog
-          id="invoice-delete"
-          title="Delete invoice?"
-          description={
-            <p>
-              <span className="font-semibold">
-                {deletingInvoice.invoice_number}
-              </span>{" "}
-              for {deletingInvoice.client_name} will be deleted for everyone.
-              Only invoices with no payments recorded can be deleted. This
-              cannot be undone. The change is kept in the audit log.
-            </p>
-          }
-          deleteLabel="Delete invoice"
-          keepLabel="Keep invoice"
-          onDelete={() => handleDeleteInvoice(deletingInvoice)}
-          onClose={() => setDeletingInvoice(null)}
         />
       )}
 

@@ -175,11 +175,13 @@ describe("DeleteProjectDialog", () => {
       </StoryWrapper>,
     );
 
-    await screen.getByRole("button", { name: "Delete project" }).click();
+    await screen
+      .getByRole("button", { name: "Hold to delete project" })
+      .click({ delay: 1200 });
 
     await expect.element(screen.getByText(/has 1 invoice\(s\)/)).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Delete project" }).query(),
+      screen.getByRole("button", { name: "Hold to delete project" }).query(),
     ).toBeNull();
 
     await screen.getByRole("button", { name: "Mark as cancelled" }).click();
@@ -210,7 +212,9 @@ describe("DeleteProjectDialog", () => {
       </StoryWrapper>,
     );
 
-    await screen.getByRole("button", { name: "Delete project" }).click();
+    await screen
+      .getByRole("button", { name: "Hold to delete project" })
+      .click({ delay: 1200 });
 
     await expect
       .element(screen.getByText("Project GL-PRJ-2026-007 deleted"))

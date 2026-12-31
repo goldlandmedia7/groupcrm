@@ -1,4 +1,5 @@
 import type { Invoice } from "../types";
+import { invoiceTitle } from "./invoiceType";
 
 /**
  * WhatsApp messages for an invoice. Only real invoice data goes in: a missing
@@ -48,7 +49,7 @@ export const paymentReminderMessage = (invoice: Invoice): string => {
   return [
     `*PAYMENT REMINDER*`,
     `*${invoice.company_name}*`,
-    `Invoice: *${invoice.invoice_number}*`,
+    `${invoiceTitle(invoice)}: *${invoice.invoice_number}*`,
     ...(project ? [`Project: ${project}`] : []),
     RULE,
     `Dear *${invoice.client_name}*,`,
@@ -77,15 +78,16 @@ export const invoiceNotificationMessage = (invoice: Invoice): string => {
   const vat = formatRate(invoice.vat_rate);
   const retention = formatRate(invoice.retention_rate);
   const bank = bankLines(invoice, "• ");
+  const title = invoiceTitle(invoice).toLowerCase();
   return [
-    `*TAX INVOICE NOTIFICATION*`,
+    `*${invoiceTitle(invoice).toUpperCase()}*`,
     `*${invoice.company_name}*`,
     ...(trn ? [`TRN: ${trn}`] : []),
     RULE,
     `Dear *${invoice.client_name}*${clientCompany ? ` (${clientCompany})` : ""},`,
     project
-      ? `Here are the tax invoice details for *${project}*:`
-      : `Here are the tax invoice details:`,
+      ? `Here are the ${title} details for *${project}*:`
+      : `Here are the ${title} details:`,
     ``,
     `• *Invoice No:* ${invoice.invoice_number}`,
     `• *Status:* ${STATUS_TEXT[invoice.status] ?? "[PAYMENT DUE]"}`,
@@ -104,7 +106,9 @@ export const invoiceNotificationMessage = (invoice: Invoice): string => {
     `• *Outstanding Balance Due:* *${formatAED(invoice.balance_due)}*`,
     ...(bank.length ? [``, `*Bank Transfer Details:*`, ...bank] : []),
     RULE,
-    `Please reply with payment transfer confirmation. Thank you!`,
+    invoice.balance_due > 0
+      ? `Please reply with payment transfer confirmation. Thank you!`
+      : `Payment received in full. Thank you!`,
   ].join("\n");
 };
 

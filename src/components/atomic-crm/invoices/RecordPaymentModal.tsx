@@ -14,6 +14,7 @@ import {
 } from "../misc/validation/formErrors";
 import { todayInput } from "../misc/validation/fields";
 import { recordInvoicePayment } from "./financeApi";
+import { isProforma } from "./invoiceType";
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
@@ -108,8 +109,11 @@ const PaymentForm = ({
     try {
       const updated = await recordInvoicePayment(invoice.id, result.data);
       onPaymentRecorded(updated);
+      const recorded = `Recorded ${formatAED(result.data.amount)} for ${invoice.invoice_number}`;
       notify(
-        `Recorded ${formatAED(result.data.amount)} for ${invoice.invoice_number}`,
+        isProforma(invoice) && !isProforma(updated)
+          ? `${recorded}. Tax invoice ${updated.invoice_number} is ready.`
+          : recorded,
         { type: "success" },
       );
       onClose();

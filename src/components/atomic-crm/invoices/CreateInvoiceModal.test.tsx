@@ -72,6 +72,23 @@ describe("CreateInvoiceModal (editing)", () => {
     expect(saved.issue_date).toBe("2026-11-01");
   });
 
+  it("saves the client's TRN and refuses one that is not 15 digits", async () => {
+    const { screen: pending, onSave } = renderForm(invoice(0));
+    const screen = await pending;
+
+    await screen.getByLabelText("Client TRN").fill("12345");
+    await screen.getByRole("button", { name: "Save changes" }).click();
+    await expect
+      .element(screen.getByText("Client TRN must be 15 digits"))
+      .toBeVisible();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await screen.getByLabelText("Client TRN").fill("100 2345 6780 0003");
+    await screen.getByRole("button", { name: "Save changes" }).click();
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].client_trn).toBe("100234567800003");
+  });
+
   it("locks the amounts once a payment has been received", async () => {
     const { screen: pending, onSave } = renderForm(invoice(2000));
     const screen = await pending;

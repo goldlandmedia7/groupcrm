@@ -77,6 +77,8 @@ const FIELD_LABELS: Record<string, string> = {
   client_company: "Client company",
   client_phone: "Client phone",
   client_email: "Client email",
+  client_trn: "Client TRN",
+  document_type: "Type",
   issue_date: "Issue date",
   valid_until: "Valid until",
   due_date: "Due date",

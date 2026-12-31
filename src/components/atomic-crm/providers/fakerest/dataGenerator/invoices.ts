@@ -6,6 +6,7 @@ export const generateInvoices = (_db: Db): Invoice[] => {
     {
       id: 1,
       invoice_number: "GL-INV-2026-081",
+      document_type: "tax",
       tenant_id: 1,
       operating_company: "goldland",
       company_name: "Goldland Contracting LLC",
@@ -39,7 +40,8 @@ export const generateInvoices = (_db: Db): Invoice[] => {
     },
     {
       id: 2,
-      invoice_number: "AT-INV-2026-042",
+      invoice_number: "AT-PI-2026-042",
+      document_type: "proforma",
       tenant_id: 2,
       operating_company: "abbadi",
       company_name: "Abbadi Tech Technical Services LLC",
@@ -74,7 +76,8 @@ export const generateInvoices = (_db: Db): Invoice[] => {
     },
     {
       id: 3,
-      invoice_number: "CV-INV-2026-095",
+      invoice_number: "CV-PI-2026-095",
+      document_type: "proforma",
       tenant_id: 3,
       operating_company: "casavera",
       company_name: "Casavera Interiors LLC",
@@ -105,7 +108,8 @@ export const generateInvoices = (_db: Db): Invoice[] => {
     },
     {
       id: 4,
-      invoice_number: "GL-INV-2026-077",
+      invoice_number: "GL-PI-2026-077",
+      document_type: "proforma",
       tenant_id: 1,
       operating_company: "goldland",
       company_name: "Goldland Contracting LLC",
@@ -135,7 +139,8 @@ export const generateInvoices = (_db: Db): Invoice[] => {
     },
     {
       id: 5,
-      invoice_number: "CV-INV-2026-104",
+      invoice_number: "CV-PI-2026-104",
+      document_type: "proforma",
       tenant_id: 3,
       operating_company: "casavera",
       company_name: "Casavera Interiors LLC",

@@ -46,6 +46,7 @@ import {
 import { childFolders, folderOptions, folderPath } from "./fileTree";
 import { FileTable, type FileActions } from "./FileTable";
 import { MoveDialog, NameDialog } from "./FileDialogs";
+import { UploadButton } from "./UploadButton";
 import { useUploads } from "./useUploads";
 
 interface FileBrowserProps {
@@ -273,13 +274,10 @@ export function FileBrowser({ scope, rootLabel }: FileBrowserProps) {
               >
                 <FolderPlus className="size-4" /> New folder
               </Button>
-              <Button
-                type="button"
-                size="sm"
+              <UploadButton
+                uploads={uploads}
                 onClick={() => inputRef.current?.click()}
-              >
-                <CloudUpload className="size-4" /> Upload
-              </Button>
+              />
               <input
                 ref={inputRef}
                 type="file"

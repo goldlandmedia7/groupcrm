@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { render } from "vitest-browser-react";
+
+import type { Project, ProjectPayments } from "../types";
+import { ProjectMoneySummary } from "./ProjectMoneySummary";
+
+const project = { id: 1, tenant_id: 1, contract_value: 100000 } as Project;
+
+const payments = (overrides: Partial<ProjectPayments> = {}) =>
+  ({
+    id: 1,
+    tenant_id: 1,
+    contract_amount: 100000,
+    advance_paid: 20000,
+    invoices_paid: 9000,
+    paid: 29000,
+    balance: 71000,
+    payment_due: 10500,
+    next_due_date: "2099-01-15",
+    ...overrides,
+  }) as ProjectPayments;
+
+describe("ProjectMoneySummary", () => {
+  it("shows contract, paid, balance and payment due", async () => {
+    const screen = await render(
+      <ProjectMoneySummary project={project} payments={payments()} />,
+    );
+
+    for (const text of [
+      "AED 100,000",
+      "AED 29,000",
+      "AED 71,000",
+      "AED 10,500",
+      "Advance AED 20,000 + invoices AED 9,000",
+    ]) {
+      await expect
+        .element(screen.getByText(text, { exact: true }))
+        .toBeVisible();
+    }
+  });
+
+  it("says when the payment due is late", async () => {
+    const screen = await render(
+      <ProjectMoneySummary
+        project={project}
+        payments={payments({ next_due_date: "2020-01-15" })}
+      />,
+    );
+    await expect.element(screen.getByText(/Overdue since/)).toBeVisible();
+  });
+
+  it("shows only the contract amount to people who may not see invoices", async () => {
+    const screen = await render(<ProjectMoneySummary project={project} />);
+    await expect.element(screen.getByText("AED 100,000")).toBeVisible();
+    expect(screen.getByText("Paid").query()).toBeNull();
+    expect(screen.getByText("Balance").query()).toBeNull();
+  });
+});

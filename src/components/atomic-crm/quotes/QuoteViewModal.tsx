@@ -24,7 +24,6 @@ interface QuoteViewModalProps {
   /** Lead id -> name, to show which enquiry the quote is for. */
   leadNames?: ReadonlyMap<string, string>;
   onEdit?: (quote: Quotation) => void;
-  onDelete?: (quote: Quotation) => void;
 }
 
 /** The usual next step for a quotation, offered as the main button. */
@@ -42,7 +41,6 @@ export const QuoteViewModal = ({
   onStatusChange,
   leadNames = new Map(),
   onEdit,
-  onDelete,
 }: QuoteViewModalProps) => {
   const { handleBackdropClick } = useModalShortcuts({ isOpen, onClose });
   const { generalTerms, isLoading: termsLoading } = useGeneralTerms(
@@ -126,7 +124,6 @@ export const QuoteViewModal = ({
                 leadNames={leadNames}
                 onStatusChange={onStatusChange}
                 onEdit={onEdit}
-                onDelete={onDelete}
               />
             )}
             <button

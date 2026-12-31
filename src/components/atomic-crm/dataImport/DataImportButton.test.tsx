@@ -14,6 +14,7 @@ import { AllResources, SingleResource } from "./DataImportButton.stories";
 import type { ImportRow, ProcessImportBatch } from "./types";
 import { useCompanyImport } from "./useCompanyImport";
 import { useDealImport } from "./useDealImport";
+import dealsSampleCsv from "./deals_sample.csv?raw";
 
 const testDealStages = [
   { value: "opportunity", label: "Opportunity" },
@@ -491,6 +492,70 @@ describe("DataImportButton", () => {
     expect(companies.map(({ name }) => name)).toEqual(["Acme", "Globex"]);
   });
 
+  it("imports the leads sample as new enquiries, each with its contact", async () => {
+    const dataProvider = createDataProvider({
+      db: createCrmDb(),
+      latency: 0,
+      silent: true,
+    });
+    const screen = await render(
+      <StoryWrapper dataProvider={dataProvider} dealStages={testDealStages}>
+        <DataImportButton resource="deals" />
+      </StoryWrapper>,
+    );
+
+    await screen.getByRole("button", { name: "Import CSV" }).click();
+    await screen
+      .getByLabelText("CSV File")
+      .upload(new File([dealsSampleCsv], "leads.csv", { type: "text/csv" }));
+    await screen.getByRole("button", { name: "Start import" }).click();
+    await expect
+      .element(screen.getByText(/Imported 2 records, with 0 errors/))
+      .toBeVisible();
+
+    const { data: companies } = await listAll(dataProvider, "companies");
+    expect(companies.map(({ name }) => name)).toEqual(["Acme"]);
+    const { data: contacts } = await listAll(dataProvider, "contacts");
+    expect(contacts).toHaveLength(2);
+    const john = contacts.find(({ first_name }) => first_name === "John");
+    const jane = contacts.find(({ first_name }) => first_name === "Jane");
+    expect(john).toMatchObject({
+      last_name: "Doe",
+      title: "Sales Executive",
+      company_id: companies[0].id,
+      tenant_id: 1,
+      email_jsonb: [{ email: "john@doe.example", type: "Work" }],
+      phone_jsonb: [{ number: "659-980-2015", type: "Work" }],
+    });
+    // Her email cell is empty: no blank address is saved.
+    expect(jane?.email_jsonb).toEqual([]);
+
+    const { data: deals } = await listAll(dataProvider, "deals");
+    // Rows are created in parallel; the board shows them in `index` order.
+    const onBoard = [...deals].sort((a, b) => a.index - b.index);
+    expect(
+      onBoard.map(({ name, stage, contact_ids, company_id }) => ({
+        name,
+        stage,
+        contact_ids,
+        company_id,
+      })),
+    ).toEqual([
+      {
+        name: "John Doe",
+        stage: "opportunity",
+        contact_ids: [john?.id],
+        company_id: companies[0].id,
+      },
+      {
+        name: "Jane Doe",
+        stage: "opportunity",
+        contact_ids: [jane?.id],
+        company_id: companies[0].id,
+      },
+    ]);
+  });
+
   it("names the empty column when a lead file does not use the sample headers", async () => {
     const dataProvider = createDataProvider({
       db: createCrmDb(),
@@ -519,7 +584,7 @@ describe("DataImportButton", () => {
     await expect
       .element(
         screen.getByText(
-          'The "name" column is empty. Every lead needs a name: use the column headers of the CSV sample.',
+          'The name is empty. Every lead needs a "first_name" and "last_name", or a "name": use the column headers of the CSV sample.',
         ),
       )
       .toBeVisible();

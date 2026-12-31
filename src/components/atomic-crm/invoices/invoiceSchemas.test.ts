@@ -20,6 +20,7 @@ const validInvoice = {
   quotationRef: "",
   clientName: "Tariq",
   clientCompany: "",
+  clientTrn: "",
   clientPhone: "+971 50 123 4567",
   clientEmail: "",
   grossAmount: "100000",

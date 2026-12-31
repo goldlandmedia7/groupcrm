@@ -27,7 +27,7 @@ describe("pages while their data loads", () => {
     await expect
       .element(screen.getByRole("status", { name: "Loading invoices" }))
       .toBeInTheDocument();
-    expect(screen.getByText("No tax invoices found.").query()).toBeNull();
+    expect(screen.getByText("No invoices found.").query()).toBeNull();
     expect(screen.getByText("AED 0").query()).toBeNull();
   });
 

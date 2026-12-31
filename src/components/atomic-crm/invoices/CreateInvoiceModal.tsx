@@ -30,6 +30,9 @@ export type NewInvoice = Omit<
   | "company_name"
   | "status"
   | "amount_paid"
+  | "document_type"
+  | "proforma_number"
+  | "tax_invoice_date"
 >;
 
 interface CreateInvoiceModalProps {
@@ -66,6 +69,7 @@ const valuesFromInvoice = (invoice: Invoice): InvoiceFormInput => ({
     invoice.client_company && invoice.client_company !== invoice.client_name
       ? invoice.client_company
       : "",
+  clientTrn: invoice.client_trn ?? "",
   clientPhone: invoice.client_phone ?? "",
   clientEmail: invoice.client_email ?? "",
   grossAmount: String(invoice.gross_amount ?? ""),
@@ -104,6 +108,7 @@ const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
           quotationRef: "",
           clientName: "",
           clientCompany: "",
+          clientTrn: "",
           clientPhone: "",
           clientEmail: "",
           grossAmount: "",
@@ -205,6 +210,7 @@ const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
           project?.name ?? (isEditing && !data.projectId ? null : undefined),
         client_name: data.clientName,
         client_company: data.clientCompany || data.clientName,
+        client_trn: data.clientTrn || null,
         client_phone: data.clientPhone || undefined,
         client_email: data.clientEmail || undefined,
         issue_date: data.issueDate,
@@ -265,12 +271,12 @@ const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
               >
                 {invoice
                   ? `Edit ${invoice.invoice_number}`
-                  : "Create tax invoice"}
+                  : "Create proforma invoice"}
               </h3>
               <p className="text-xs text-muted-foreground">
                 {invoice
                   ? "The invoice number and company stay the same."
-                  : "The invoice number is assigned when you save."}
+                  : "It asks for payment. Once paid in full, it becomes the tax invoice with its own number."}
               </p>
             </div>
           </div>
@@ -437,6 +443,23 @@ const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
                 field="clientCompany"
                 errors={errors}
               />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <label
+                htmlFor={`${FORM_ID}-clientTrn`}
+                className="text-muted-foreground font-medium"
+              >
+                Client TRN
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={20}
+                placeholder="15 digits, if the client is VAT registered"
+                {...bind("clientTrn")}
+                className={inputClass(errors, "clientTrn", "font-mono")}
+              />
+              <FieldError formId={FORM_ID} field="clientTrn" errors={errors} />
             </div>
             <div className="space-y-1.5">
               <label

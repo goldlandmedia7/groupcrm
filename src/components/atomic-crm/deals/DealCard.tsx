@@ -10,6 +10,7 @@ import { CompanyAvatar } from "../companies/CompanyAvatar";
 import { useConfigurationContext } from "../root/ConfigurationContext";
 import type { Deal } from "../types";
 import { formatDealCategories } from "./dealUtils";
+import { useDragTilt } from "./useDragTilt";
 
 export const DealCard = ({ deal, index }: { deal: Deal; index: number }) => {
   if (!deal) return null;
@@ -42,6 +43,7 @@ export const DealCardContent = ({
 }) => {
   const { dealCategories, currency } = useConfigurationContext();
   const redirect = useRedirect();
+  const tiltRef = useDragTilt<HTMLDivElement>(Boolean(snapshot?.isDragging));
   const handleClick = () => {
     redirect(`/deals/${deal.id}/show`, undefined, undefined, undefined, {
       _scrollToTop: false,
@@ -88,7 +90,11 @@ export const DealCardContent = ({
         {/* The rise animation sits on its own wrapper: it ends with
             `transform: none`, which would cancel the card's hover lift and
             the drag library's transform if put on either of them. */}
-        <div className="ui-rise" style={{ "--i": index } as CSSProperties}>
+        <div
+          ref={tiltRef}
+          className="ui-rise drag-tilt"
+          style={{ "--i": index } as CSSProperties}
+        >
           <Card
             className={`py-2.5 transition-all duration-200 border-l-4 ${
               deal.high_risk
@@ -102,7 +108,7 @@ export const DealCardContent = ({
                       : "border-l-transparent"
             } ${
               snapshot?.isDragging
-                ? "opacity-90 transform rotate-1 shadow-lg"
+                ? "opacity-90 shadow-lg"
                 : "shadow-sm hover:-translate-y-0.5 hover:shadow-md"
             }`}
           >

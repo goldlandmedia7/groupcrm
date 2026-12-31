@@ -43,7 +43,12 @@ export function useImportableResources(): ImportableResource[] {
       textColumns: ["zipcode", "phone_number", "tax_identifier"],
       processBatch: processCompanies,
     },
-    { name: "deals", sampleCsv: dealsSampleCsv, processBatch: processDeals },
+    {
+      name: "deals",
+      sampleCsv: dealsSampleCsv,
+      textColumns: ["phone_work"],
+      processBatch: processDeals,
+    },
   ];
 
   return resources.filter(({ name }) => name in definitions);

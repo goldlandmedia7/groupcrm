@@ -49,6 +49,15 @@ const trn = z
   .transform((value) => value.replace(/\s/g, ""))
   .refine((value) => /^\d{15}$/.test(value), "TRN must be 15 digits");
 
+/** The client's TRN: only VAT-registered clients have one. */
+const optionalTrn = z
+  .string()
+  .transform((value) => value.replace(/\s/g, ""))
+  .refine(
+    (value) => value === "" || /^\d{15}$/.test(value),
+    "Client TRN must be 15 digits",
+  );
+
 /** UAE IBAN: AE + 21 digits, spaces allowed while typing. */
 const optionalIban = z
   .string()
@@ -66,6 +75,7 @@ export const invoiceSchema = (today = todayInput()) =>
       quotationRef: optionalText("Quotation reference", 40),
       clientName: requiredText("Client name", 200),
       clientCompany: optionalText("Client company", 200),
+      clientTrn: optionalTrn,
       clientPhone: optionalPhone,
       clientEmail: optionalEmail,
       grossAmount: amount("Invoice amount", { allowZero: false }),
