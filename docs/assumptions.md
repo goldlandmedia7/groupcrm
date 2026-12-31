@@ -703,3 +703,19 @@ Supabase project.
    store no VAT rate, so the contract uses the standard 5%. Paid with VAT is the money received:
    the advance as entered plus everything received on invoices. A zero-rated or exempt project
    would need its own rate.
+
+## Ringing calls (31 December 2026)
+
+1. Phones unlock sound at the end of a tap, not its start. Connect listened only for the start,
+   so calls and chimes were silent on phones. It now listens for both, for as long as it is open.
+2. A call reaches the person called in four ways: the live connection, a push, coming back to
+   the page, and a look every 10 seconds. Any one of them rings.
+3. The database's clock decides when a call is over. A wrong clock on a device no longer hides
+   a call or cuts its ring short.
+4. The caller hears a ringing tone. Android phones vibrate for an incoming call.
+5. If Connect was not tapped since it was opened, browsers keep it silent. The system
+   notification is shown instead, when the person allowed notifications.
+6. An iPhone on silent stays silent for calls, as with other apps.
+7. While Connect is closed, a call is a notification that sounds again every 5 seconds until
+   it is tapped, dismissed or over. iPhones sound once. A true phone-style ring screen needs a
+   native app. A call answered on another device keeps sounding here until its ring time ends.

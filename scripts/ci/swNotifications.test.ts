@@ -24,6 +24,7 @@ interface Client {
   focused: boolean;
   focus: ReturnType<typeof vi.fn>;
   navigate: ReturnType<typeof vi.fn>;
+  postMessage: ReturnType<typeof vi.fn>;
 }
 
 /** Runs the real worker file against a stand-in for the browser. */
@@ -89,6 +90,7 @@ const client = (focused: boolean): Client => {
     focused,
     focus: vi.fn(async () => self),
     navigate: vi.fn(),
+    postMessage: vi.fn(),
   };
   return self;
 };
@@ -136,6 +138,19 @@ describe("sw-notifications", () => {
     expect(worker.shown).toHaveLength(1);
   });
 
+  it("tells an open page to ring for a call, even when it shows nothing", async () => {
+    const worker = startWorker();
+    const open = client(true);
+    worker.windows.push(open);
+    await worker.push(message);
+    expect(open.postMessage).not.toHaveBeenCalled();
+    await worker.push(call);
+    expect(open.postMessage).toHaveBeenCalledWith({
+      type: "groupcrm:incoming-call",
+    });
+    expect(worker.shown).toHaveLength(0);
+  });
+
   it("always shows something on iPhone, or Apple ends the subscription", async () => {
     const worker = startWorker(IPHONE);
     worker.windows.push(client(true));
@@ -159,6 +174,45 @@ describe("sw-notifications", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     await done;
     expect(worker.titles()).toEqual([]);
+  });
+
+  it("sounds a call again and again while it rings", async () => {
+    const worker = startWorker();
+    const done = worker.push(call);
+    await vi.advanceTimersByTimeAsync(46_000);
+    await done;
+    expect(worker.shown.length).toBeGreaterThan(5);
+    expect(worker.shown.slice(1).every((n) => n.renotify)).toBe(true);
+    expect(worker.titles()).toEqual([]);
+  });
+
+  it("stops sounding once the person dismisses the call", async () => {
+    const worker = startWorker();
+    const done = worker.push(call);
+    await vi.advanceTimersByTimeAsync(6_000);
+    const soFar = worker.shown.length;
+    worker.shown[soFar - 1].close();
+    await vi.advanceTimersByTimeAsync(40_000);
+    await done;
+    expect(worker.shown).toHaveLength(soFar);
+  });
+
+  it("leaves the sound to the page once the person opens Connect", async () => {
+    const worker = startWorker();
+    const done = worker.push(call);
+    await vi.advanceTimersByTimeAsync(1_000);
+    worker.windows.push(client(true));
+    await vi.advanceTimersByTimeAsync(45_000);
+    await done;
+    expect(worker.shown).toHaveLength(1);
+  });
+
+  it("shows a call only once on iPhone", async () => {
+    const worker = startWorker(IPHONE);
+    const done = worker.push(call);
+    await vi.advanceTimersByTimeAsync(46_000);
+    await done;
+    expect(worker.shown).toHaveLength(1);
   });
 
   it("leaves the missed call that replaced the ringing one", async () => {

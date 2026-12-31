@@ -3,6 +3,9 @@
 // and opens the page an alert is about when it is tapped.
 
 const CALL_VIBRATION = [600, 300, 600, 300, 600, 300, 600, 300, 600];
+/** How often a call sounds again while it rings. */
+const RING_AGAIN_MS = 5000;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const text = (value) =>
   typeof value === "string" && value ? value : undefined;
 
@@ -19,6 +22,33 @@ const mustAlwaysShow = () =>
   /safari/i.test(self.navigator.userAgent) &&
   !/chrome|chromium|android|edg/i.test(self.navigator.userAgent);
 
+/**
+ * Sounds a call again and again, until it is tapped, dismissed, replaced by a
+ * missed call, picked up by an open page, or over. Then takes it off screen.
+ */
+async function keepRinging(title, options, ringMs) {
+  const registration = self.registration;
+  const onScreen = async () =>
+    (await registration.getNotifications({ tag: options.tag })).filter(
+      (n) => n.data && n.data.alertId === options.data.alertId,
+    );
+  let left = ringMs;
+  while (left > RING_AGAIN_MS) {
+    await wait(RING_AGAIN_MS);
+    left -= RING_AGAIN_MS;
+    if ((await onScreen()).length === 0) return;
+    const windows = await self.clients.matchAll({
+      type: "window",
+      includeUncontrolled: true,
+    });
+    // iPhones would list every repeat as one more notification.
+    if (mustAlwaysShow() || windows.some((client) => client.focused)) continue;
+    await registration.showNotification(title, options);
+  }
+  await wait(left);
+  (await onScreen()).forEach((n) => n.close());
+}
+
 // The payload is described by PushPayload in _shared/pushPayload.ts.
 async function showPushed(data) {
   const registration = self.registration;
@@ -27,6 +57,12 @@ async function showPushed(data) {
     type: "window",
     includeUncontrolled: true,
   });
+  // An open page may have lost its live connection: tell it to ring.
+  if (isCall) {
+    windows.forEach((client) =>
+      client.postMessage({ type: "groupcrm:incoming-call" }),
+    );
+  }
   // The person is looking at Connect: the page itself rings or chimes.
   if (
     data.kind !== "test" &&
@@ -43,7 +79,8 @@ async function showPushed(data) {
   const isRepeat =
     !!alertId && shown.some((n) => n.data && n.data.alertId === alertId);
 
-  await registration.showNotification(text(data.title) ?? "Connect", {
+  const title = text(data.title) ?? "Connect";
+  const options = {
     body: text(data.body),
     // Same tag as the in-app alert, so an open app never shows it twice.
     tag,
@@ -58,15 +95,11 @@ async function showPushed(data) {
       kind: text(data.kind),
       alertId,
     },
-  });
+  };
+  await registration.showNotification(title, options);
 
-  // A call that stopped ringing must not stay on screen as if it still rang.
   if (isCall && tag && alertId && data.ringMs > 0) {
-    await new Promise((resolve) => setTimeout(resolve, data.ringMs));
-    const open = await registration.getNotifications({ tag });
-    open
-      .filter((n) => n.data && n.data.alertId === alertId)
-      .forEach((n) => n.close());
+    await keepRinging(title, { ...options, renotify: true }, data.ringMs);
   }
 }
 
