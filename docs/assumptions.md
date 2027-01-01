@@ -719,3 +719,10 @@ Supabase project.
 7. While Connect is closed, a call is a notification that sounds again every 5 seconds until
    it is tapped, dismissed or over. iPhones sound once. A true phone-style ring screen needs a
    native app. A call answered on another device keeps sounding here until its ring time ends.
+
+## Install link (31 December 2026)
+
+1. `/installs` is the link to share for Android, iPhone and computers. It is public, holds no
+   company data, and installs the website app. Updates arrive through the Update button.
+2. It offers no APK or iPhone file: a downloaded APK does not update itself, and iPhones
+   install apps only from Apple or from Safari's Add to Home Screen.
