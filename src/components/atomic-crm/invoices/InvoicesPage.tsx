@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import {
   useCanAccess,
   useCreate,
+  useDelete,
   useGetList,
   useNotify,
   useUpdate,
@@ -18,6 +19,7 @@ import {
   AlertTriangle,
   Lock,
   Pencil,
+  Trash2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +31,7 @@ import type { Invoice } from "../types";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 import { invoiceTitle, isProforma } from "./invoiceType";
 import { CardListSkeleton, StatCardsSkeleton } from "../misc/Skeletons";
+import { ConfirmDeleteDialog } from "../misc/ConfirmDeleteDialog";
 import {
   paymentReminderMessage,
   whatsAppPhone,
@@ -52,6 +55,12 @@ export const InvoicesPage = () => {
     action: "edit",
   });
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
+  const [deleteOne] = useDelete<Invoice>();
+  const { canAccess: canDelete = false } = useCanAccess({
+    resource: "invoices",
+    action: "delete",
+  });
+  const [deletingInvoice, setDeletingInvoice] = useState<Invoice | null>(null);
 
   const [entityFilter, setEntityFilter] = useState<number | "all">("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -143,6 +152,19 @@ export const InvoicesPage = () => {
 
   // The server keeps the number and company, recomputes the totals, and
   // freezes the amounts once a payment has been received.
+  // The database refuses an invoice with payments recorded; the dialog shows
+  // its message.
+  const handleDeleteInvoice = async (invoice: Invoice) => {
+    await deleteOne(
+      "invoices",
+      { id: invoice.id, previousData: invoice },
+      { mutationMode: "pessimistic", returnPromise: true },
+    );
+    notify(`${invoice.invoice_number} deleted`, { type: "success" });
+    broadcastCrmMutation("invoices");
+    refetch();
+  };
+
   const handleUpdateInvoice = async (invoice: Invoice, data: NewInvoice) => {
     const changes: Partial<NewInvoice> = { ...data };
     delete changes.tenant_id;
@@ -530,6 +552,19 @@ export const InvoicesPage = () => {
                       <Pencil className="w-3.5 h-3.5" /> Edit
                     </Button>
                   )}
+
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setDeletingInvoice(inv)}
+                      className="size-8 text-muted-foreground hover:text-destructive"
+                      aria-label={`Delete ${inv.invoice_number}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -562,6 +597,27 @@ export const InvoicesPage = () => {
           invoice={editingInvoice}
           onClose={() => setEditingInvoice(null)}
           onSave={(data) => handleUpdateInvoice(editingInvoice, data)}
+        />
+      )}
+
+      {deletingInvoice && (
+        <ConfirmDeleteDialog
+          id="invoice-delete"
+          title={`Delete ${invoiceTitle(deletingInvoice).toLowerCase()}?`}
+          description={
+            <p>
+              <span className="font-semibold">
+                {deletingInvoice.invoice_number}
+              </span>{" "}
+              for {deletingInvoice.client_name} will be deleted for everyone. An
+              invoice with payments recorded cannot be deleted. This cannot be
+              undone. The change is kept in the audit log.
+            </p>
+          }
+          deleteLabel="Hold to delete invoice"
+          keepLabel="Keep invoice"
+          onDelete={() => handleDeleteInvoice(deletingInvoice)}
+          onClose={() => setDeletingInvoice(null)}
         />
       )}
 

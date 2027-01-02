@@ -49,9 +49,14 @@ const taxInvoice = {
   balance_due: 0,
 } as Invoice;
 
-const renderPage = () =>
+const renderPage = (canAccess?: (params: { action: string }) => boolean) =>
   render(
-    <StoryWrapper data={{ invoices: [proforma, taxInvoice] }}>
+    <StoryWrapper
+      data={{ invoices: [proforma, taxInvoice] }}
+      authProvider={
+        canAccess ? { canAccess: async (params) => canAccess(params) } : {}
+      }
+    >
       <InvoicesPage />
     </StoryWrapper>,
   );
@@ -105,12 +110,43 @@ describe("InvoicesPage", () => {
     expect(screen.getByText(/request for payment/).query()).toBeNull();
   });
 
-  it("never offers to delete an invoice", async () => {
+  it("offers Delete on every invoice, proforma and tax", async () => {
     const screen = await renderPage();
+
+    await expect
+      .element(screen.getByRole("button", { name: "Delete GL-PI-2026-002" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Delete GL-INV-2026-001" }))
+      .toBeVisible();
+  });
+
+  it("deletes an invoice after asking", async () => {
+    const screen = await renderPage();
+
+    await screen.getByRole("button", { name: "Delete GL-PI-2026-002" }).click();
+    await expect
+      .element(screen.getByText("Delete proforma invoice?"))
+      .toBeVisible();
+    await screen
+      .getByRole("button", { name: "Hold to delete invoice" })
+      .click({ delay: 1200 });
+
+    await expect
+      .element(screen.getByRole("button", { name: "Edit GL-PI-2026-002" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Edit GL-INV-2026-001" }))
+      .toBeVisible();
+  });
+
+  it("offers Delete only to people allowed to delete invoices", async () => {
+    const screen = await renderPage(({ action }) => action !== "delete");
+
     await expect
       .element(screen.getByRole("button", { name: "Edit GL-PI-2026-002" }))
       .toBeVisible();
-    expect(screen.getByRole("button", { name: /delete/i }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: /^Delete/ }).query()).toBeNull();
   });
 
   it("offers both a proforma and a tax invoice", async () => {
