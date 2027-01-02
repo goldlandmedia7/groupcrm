@@ -30,7 +30,6 @@ export type NewInvoice = Omit<
   | "company_name"
   | "status"
   | "amount_paid"
-  | "document_type"
   | "proforma_number"
   | "tax_invoice_date"
 >;
@@ -42,7 +41,28 @@ interface CreateInvoiceModalProps {
   invoice?: Invoice | null;
   /** Saves the invoice; rejects with a readable error when the save fails. */
   onSave: (newInvoice: NewInvoice) => Promise<void>;
+  /** For a new invoice: which kind is pre-selected. */
+  documentType?: InvoiceDocumentType;
 }
+
+type InvoiceDocumentType = "proforma" | "tax";
+
+const DOCUMENT_TYPES: {
+  id: InvoiceDocumentType;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: "proforma",
+    label: "Proforma invoice",
+    hint: "Asks for payment. Becomes the tax invoice once paid in full.",
+  },
+  {
+    id: "tax",
+    label: "Tax invoice",
+    hint: "Issued now with its tax invoice number, dated the issue date.",
+  },
+];
 
 const FORM_ID = "create-invoice";
 
@@ -86,8 +106,16 @@ const valuesFromInvoice = (invoice: Invoice): InvoiceFormInput => ({
 export const CreateInvoiceModal = (props: CreateInvoiceModalProps) =>
   props.isOpen ? <InvoiceForm {...props} /> : null;
 
-const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
+const InvoiceForm = ({
+  onClose,
+  invoice,
+  onSave,
+  documentType: initialType = "proforma",
+}: CreateInvoiceModalProps) => {
+  const [documentType, setDocumentType] =
+    useState<InvoiceDocumentType>(initialType);
   const isEditing = Boolean(invoice);
+  const typeLabel = documentType === "tax" ? "Tax invoice" : "Proforma invoice";
   // Amounts are frozen on the server once money has been received.
   const amountsLocked = (invoice?.amount_paid ?? 0) > 0;
   const notify = useNotify();
@@ -226,9 +254,11 @@ const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
         bank_name: data.bankName || undefined,
         bank_iban: data.bankIban || undefined,
         notes: data.notes || undefined,
+        // The type is chosen once, when the invoice is created.
+        ...(isEditing ? {} : { document_type: documentType }),
       });
       if (!isEditing) {
-        notify(`Invoice created for ${formatAED(totals.net)}`, {
+        notify(`${typeLabel} created for ${formatAED(totals.net)}`, {
           type: "success",
         });
       }
@@ -271,12 +301,12 @@ const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
               >
                 {invoice
                   ? `Edit ${invoice.invoice_number}`
-                  : "Create proforma invoice"}
+                  : `Create ${typeLabel.toLowerCase()}`}
               </h3>
               <p className="text-xs text-muted-foreground">
                 {invoice
-                  ? "The invoice number and company stay the same."
-                  : "It asks for payment. Once paid in full, it becomes the tax invoice with its own number."}
+                  ? "The invoice number, type and company stay the same."
+                  : "The number is assigned when you save."}
               </p>
             </div>
           </div>
@@ -296,6 +326,42 @@ const InvoiceForm = ({ onClose, invoice, onSave }: CreateInvoiceModalProps) => {
           onSubmit={handleSubmit}
           className="p-6 space-y-4"
         >
+          {!isEditing && (
+            <fieldset className="space-y-1.5 text-xs">
+              <legend className="mb-1.5 font-medium text-muted-foreground">
+                Invoice type
+              </legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {DOCUMENT_TYPES.map((type) => (
+                  <label
+                    key={type.id}
+                    className={`flex cursor-pointer gap-2.5 rounded-xl border p-3 transition-colors ${
+                      documentType === type.id
+                        ? "border-primary bg-primary/5"
+                        : "border-border bg-muted/20 hover:bg-muted/40"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`${FORM_ID}-documentType`}
+                      value={type.id}
+                      checked={documentType === type.id}
+                      onChange={() => setDocumentType(type.id)}
+                      className="mt-0.5 accent-primary"
+                    />
+                    <span>
+                      <span className="block font-semibold text-foreground">
+                        {type.label}
+                      </span>
+                      <span className="block text-muted-foreground">
+                        {type.hint}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1.5">
               <label

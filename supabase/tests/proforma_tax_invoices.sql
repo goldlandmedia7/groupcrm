@@ -1,6 +1,6 @@
 -- Behaviour checks for proforma and tax invoices, the client's TRN and the
--- project payment totals (migrations 20261230220000 and
--- 20261231100000).
+-- project payment totals (migrations 20261230220000, 20261231100000 and
+-- 20270102100000).
 -- Creates throwaway users and rolls everything back.
 -- pgTAP output; runs under `supabase test db`.
 BEGIN;
@@ -69,14 +69,14 @@ begin
   return coalesce(v, 'no row');
 end $$;
 
--- ---------- 1. A new invoice is a proforma ----------
+-- ---------- 1. A new invoice is a proforma unless a tax invoice is asked for ----------
 select pg_temp.act('A');
 select pg_temp.rec('a company admin creates an invoice', 'ok', pg_temp.try(format(
-  'with i as (insert into public.invoices (tenant_id, client_name, client_trn, project_id, gross_amount, vat_rate, retention_rate, due_date, document_type, invoice_number, tax_invoice_date)
-     values (1, %L, %L, %s, 10000, 0.05, 0.1, current_date + 30, %L, %L, current_date) returning id)
+  'with i as (insert into public.invoices (tenant_id, client_name, client_trn, project_id, gross_amount, vat_rate, retention_rate, due_date, invoice_number, tax_invoice_date)
+     values (1, %L, %L, %s, 10000, 0.05, 0.1, current_date + 30, %L, current_date) returning id)
    insert into _r select %L, id from i',
-  'Test client', '1002 3456 7800 003', pg_temp.rid('P'), 'tax', 'HACKED-1', 'I')));
-select pg_temp.rec('it is a proforma, whatever the caller asked for', 'proforma', pg_temp.inv('document_type'));
+  'Test client', '1002 3456 7800 003', pg_temp.rid('P'), 'HACKED-1', 'I')));
+select pg_temp.rec('with no type given it is a proforma', 'proforma', pg_temp.inv('document_type'));
 select pg_temp.rec('it has a proforma number', 'true', (pg_temp.inv('invoice_number') ~ '^GL-PI-[0-9]{4}-[0-9]{3,}$')::text);
 select pg_temp.rec('it has no tax invoice date', null, pg_temp.inv('tax_invoice_date'));
 select pg_temp.rec('the client TRN is saved without spaces', '100234567800003', pg_temp.inv('client_trn'));
@@ -86,6 +86,23 @@ select pg_temp.rec('nobody can turn it into a tax invoice by hand', 'ok', pg_tem
   'update public.invoices set document_type = %L, invoice_number = %L, proforma_number = null where id = %s', 'tax', 'HACKED-2', pg_temp.rid('I'))));
 select pg_temp.rec('so it is still a proforma', 'proforma', pg_temp.inv('document_type'));
 select pg_temp.rec('the number did not change', pg_temp.inv('proforma_number'), pg_temp.inv('invoice_number'));
+select pg_temp.rec('a tax invoice can be issued directly', 'ok', pg_temp.try(format(
+  'with i as (insert into public.invoices (tenant_id, client_name, gross_amount, vat_rate, retention_rate, issue_date, due_date, document_type, invoice_number, proforma_number, tax_invoice_date)
+     values (1, %L, 5000, 0.05, 0, current_date - 1, current_date + 30, %L, %L, %L, current_date + 5) returning id)
+   insert into _r select %L, id from i',
+  'Direct client', 'tax', 'HACKED-3', 'HACKED-4', 'T')));
+select pg_temp.rec('it is a tax invoice', 'tax',
+  (select document_type from public.invoices where id = pg_temp.rid('T')));
+select pg_temp.rec('with a tax invoice number, not the one sent', 'true',
+  (select (invoice_number ~ '^GL-INV-[0-9]{4}-[0-9]{3,}$')::text from public.invoices where id = pg_temp.rid('T')));
+select pg_temp.rec('and no proforma number', null,
+  (select proforma_number from public.invoices where id = pg_temp.rid('T')));
+select pg_temp.rec('dated its issue date', (current_date - 1)::text,
+  (select tax_invoice_date::text from public.invoices where id = pg_temp.rid('T')));
+select pg_temp.rec('an edit that asks for a proforma is accepted', 'ok', pg_temp.try(format(
+  'update public.invoices set document_type = %L where id = %s', 'proforma', pg_temp.rid('T'))));
+select pg_temp.rec('but it stays a tax invoice', 'tax',
+  (select document_type from public.invoices where id = pg_temp.rid('T')));
 
 -- ---------- 2. Project totals before payment ----------
 select pg_temp.rec('contract amount', '100000.00', pg_temp.money('contract_amount'));

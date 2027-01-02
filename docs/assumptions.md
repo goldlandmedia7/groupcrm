@@ -726,3 +726,16 @@ Supabase project.
    company data, and installs the website app. Updates arrive through the Update button.
 2. It offers no APK or iPhone file: a downloaded APK does not update itself, and iPhones
    install apps only from Apple or from Safari's Add to Home Screen.
+
+## Tax invoices issued directly, quotations deletable again (migration 20270102100000)
+
+1. A new invoice can be a PROFORMA (as before) or a TAX INVOICE issued at once. This replaces
+   point 1 of "Proforma and tax invoices": the person creating it chooses. A direct tax invoice
+   takes the next tax invoice number (`GL-INV-2027-001`), has no proforma number, and is dated
+   its issue date. Leaving the type out still makes a proforma.
+2. The type, the number and the tax invoice date still cannot be changed after saving, and a
+   proforma paid in full still becomes a tax invoice by itself.
+3. Quotations have a Delete action again, for people allowed to delete them, behind the
+   hold-to-confirm dialog. This replaces point 5 of "Proforma and tax invoices" for quotations;
+   invoices still have no Delete button. The database rules on who may delete are unchanged,
+   and an approved quotation the database refuses to delete can be marked rejected instead.

@@ -58,7 +58,7 @@ export const InvoicesPage = () => {
   const [typeFilter, setTypeFilter] = useState<InvoiceTypeFilter>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createType, setCreateType] = useState<"proforma" | "tax" | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
 
@@ -193,20 +193,30 @@ export const InvoicesPage = () => {
                 Commercial Invoices & Retention
               </h2>
               <p className="text-xs text-muted-foreground">
-                Send a proforma to ask for payment. It becomes the tax invoice
-                once it is paid in full.
+                Send a proforma to ask for payment, or issue a tax invoice
+                straight away. A paid proforma becomes the tax invoice.
               </p>
             </div>
           </div>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => setIsCreateOpen(true)}
-          className="bg-primary text-primary-foreground text-xs font-semibold gap-1.5 shadow-lg"
-        >
-          <Plus className="w-4 h-4" /> New proforma invoice
-        </Button>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setCreateType("tax")}
+            className="flex-1 text-xs font-semibold gap-1.5 sm:flex-none"
+          >
+            <Plus className="w-4 h-4" /> New tax invoice
+          </Button>
+          <Button
+            type="button"
+            onClick={() => setCreateType("proforma")}
+            className="flex-1 bg-primary text-primary-foreground text-xs font-semibold gap-1.5 shadow-lg sm:flex-none"
+          >
+            <Plus className="w-4 h-4" /> New proforma invoice
+          </Button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -531,7 +541,7 @@ export const InvoicesPage = () => {
             <Receipt className="w-10 h-10 mx-auto opacity-30 mb-2" />
             <p className="text-sm font-semibold">No invoices found.</p>
             <p className="text-xs">
-              Adjust your search or click "New proforma invoice".
+              Adjust your search, or create a proforma or tax invoice.
             </p>
           </div>
         )}
@@ -539,8 +549,9 @@ export const InvoicesPage = () => {
 
       {/* Modals */}
       <CreateInvoiceModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        isOpen={createType !== null}
+        onClose={() => setCreateType(null)}
+        documentType={createType ?? "proforma"}
         onSave={handleCreateInvoice}
       />
 

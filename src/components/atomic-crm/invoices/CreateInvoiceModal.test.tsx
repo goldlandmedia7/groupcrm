@@ -108,3 +108,83 @@ describe("CreateInvoiceModal (editing)", () => {
     expect(onSave.mock.calls[0][0].notes).toBe("Paid in two parts");
   });
 });
+
+describe("CreateInvoiceModal (creating)", () => {
+  const renderNew = (documentType?: "proforma" | "tax") => {
+    const onSave = vi.fn<(data: NewInvoice) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
+    const screen = render(
+      <StoryWrapper data={{ projects: [], quotations: [] } as never}>
+        <CreateInvoiceModal
+          isOpen
+          documentType={documentType}
+          onClose={() => undefined}
+          onSave={onSave}
+        />
+      </StoryWrapper>,
+    );
+    return { screen, onSave };
+  };
+
+  const fillRequired = async (screen: Awaited<ReturnType<typeof render>>) => {
+    await screen.getByLabelText("Client contact name *").fill("Sam Client");
+    await screen.getByLabelText("Amount before VAT (AED) *").fill("10000");
+    await screen.getByLabelText("Company TRN *").fill("100000000000003");
+  };
+
+  it("creates a proforma by default", async () => {
+    const { screen: pending, onSave } = renderNew();
+    const screen = await pending;
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Create proforma invoice" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("radio", { name: /Proforma invoice/ }))
+      .toBeChecked();
+    await fillRequired(screen);
+    await screen.getByRole("button", { name: "Create invoice" }).click();
+
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].document_type).toBe("proforma");
+  });
+
+  it("issues a tax invoice when that type is chosen", async () => {
+    const { screen: pending, onSave } = renderNew();
+    const screen = await pending;
+
+    await screen.getByRole("radio", { name: /Tax invoice/ }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Create tax invoice" }))
+      .toBeVisible();
+    await fillRequired(screen);
+    await screen.getByRole("button", { name: "Create invoice" }).click();
+
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0].document_type).toBe("tax");
+  });
+
+  it("opens on the type it was asked for", async () => {
+    const { screen: pending } = renderNew("tax");
+    const screen = await pending;
+
+    await expect
+      .element(screen.getByRole("radio", { name: /Tax invoice/ }))
+      .toBeChecked();
+  });
+});
+
+describe("CreateInvoiceModal (editing) type", () => {
+  it("never sends a type when an invoice is edited", async () => {
+    const { screen: pending, onSave } = renderForm(invoice(0));
+    const screen = await pending;
+
+    expect(
+      screen.getByRole("radio", { name: /Tax invoice/ }).query(),
+    ).toBeNull();
+    await screen.getByRole("button", { name: "Save changes" }).click();
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect("document_type" in onSave.mock.calls[0][0]).toBe(false);
+  });
+});
