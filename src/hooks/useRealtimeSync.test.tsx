@@ -106,6 +106,15 @@ describe("useRealtimeSync", () => {
     await expect.element(screen.getByText("dashboard: 2")).toBeVisible();
   });
 
+  it("refreshes open views when a payment is recorded on another device", async () => {
+    const screen = await render(<Page showWidget={false} />);
+
+    realtime.state.handlers.get("invoice_payments")?.();
+    realtime.state.handlers.get("invoices")?.();
+
+    await expect.element(screen.getByText("dashboard: 2")).toBeVisible();
+  });
+
   it("keeps the subscription while any view still uses it", async () => {
     const screen = await render(<Page showWidget />);
 

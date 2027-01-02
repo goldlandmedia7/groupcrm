@@ -24,6 +24,9 @@ export const REALTIME_SYNC_TABLES = [
   "deals",
   "projects",
   "project_notes",
+  // A payment changes the invoice and the project's paid and balance.
+  "invoices",
+  "invoice_payments",
   "leads",
   "tasks",
   "task_activity",
