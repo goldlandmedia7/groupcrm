@@ -112,4 +112,19 @@ describe("InvoicesPage", () => {
       .toBeVisible();
     expect(screen.getByRole("button", { name: /delete/i }).query()).toBeNull();
   });
+
+  it("offers both a proforma and a tax invoice", async () => {
+    const screen = await renderPage();
+
+    await screen.getByRole("button", { name: "New tax invoice" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Create tax invoice" }))
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Close" }).click();
+
+    await screen.getByRole("button", { name: "New proforma invoice" }).click();
+    await expect
+      .element(screen.getByRole("heading", { name: "Create proforma invoice" }))
+      .toBeVisible();
+  });
 });
