@@ -451,6 +451,7 @@ export const RemoveItemButton = (props: React.ComponentProps<"button">) => {
               variant="ghost"
               size="icon"
               onClick={() => remove()}
+              aria-label={translate("ra.action.remove", { _: "Remove" })}
               className={cn(
                 "button-remove",
                 `button-remove-${source}-${index}`,

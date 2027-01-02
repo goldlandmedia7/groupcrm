@@ -5,6 +5,7 @@ import {
   useGetIdentity,
   useLogout,
   UserMenuContext,
+  useTranslate,
 } from "ra-core";
 import { LogOut, Shield } from "lucide-react";
 import {
@@ -32,6 +33,7 @@ export type UserMenuProps = {
 export function UserMenu({ children }: UserMenuProps) {
   const authProvider = useAuthProvider();
   const { data: identity } = useGetIdentity();
+  const translate = useTranslate();
   const logout = useLogout();
 
   const [open, setOpen] = useState(false);
@@ -60,6 +62,7 @@ export function UserMenu({ children }: UserMenuProps) {
           render={
             <Button
               variant="ghost"
+              aria-label={translate("ra.auth.user_menu", { _: "Account menu" })}
               className="relative h-8 w-8 ml-2 rounded-full ring-1 ring-amber-500/30 hover:ring-amber-500/60 transition"
             />
           }
