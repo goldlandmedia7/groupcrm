@@ -45,7 +45,9 @@ const paidDetail = ({
   paid_with_vat,
 }: ProjectPayments) => (
   <>
-    <span className="block">{formatAED(paid_with_vat)} with VAT</span>
+    <span className="block font-medium text-foreground">
+      {formatAED(paid_with_vat)} received, with VAT
+    </span>
     {advance_paid > 0 && invoices_paid > 0 && (
       <span className="block">
         {`Advance ${formatAED(advance_paid)} + invoices ${formatAED(invoices_paid)}`}
@@ -76,7 +78,7 @@ export const ProjectMoneySummary = ({
       }`}
     >
       <Figure
-        label="Contract amount"
+        label="Contract amount (before VAT)"
         value={contract > 0 ? formatAED(contract) : "Not set"}
         detail={
           contract > 0 && (
@@ -92,12 +94,12 @@ export const ProjectMoneySummary = ({
       {payments && (
         <>
           <Figure
-            label="Paid"
+            label="Paid (before VAT)"
             value={formatAED(payments.paid)}
             detail={paidDetail(payments)}
           />
           <Figure
-            label="Balance"
+            label="Balance (before VAT)"
             value={contract > 0 ? formatAED(payments.balance) : "—"}
             detail={
               contract > 0

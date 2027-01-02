@@ -48,7 +48,7 @@ describe("ProjectMoneySummary", () => {
     for (const text of [
       "+ 5% VAT AED 5,000",
       "AED 105,000 with VAT",
-      "AED 29,500 with VAT",
+      "AED 29,500 received, with VAT",
       "AED 75,500 with VAT",
     ]) {
       await expect
@@ -72,7 +72,31 @@ describe("ProjectMoneySummary", () => {
     await expect
       .element(screen.getByText("AED 100,000", { exact: true }))
       .toBeVisible();
-    expect(screen.getByText("Paid").query()).toBeNull();
-    expect(screen.getByText("Balance").query()).toBeNull();
+    expect(screen.getByText(/^Paid/).query()).toBeNull();
+    expect(screen.getByText(/^Balance/).query()).toBeNull();
+  });
+
+  it("says the figures are before VAT and shows the money received", async () => {
+    const screen = await render(
+      <ProjectMoneySummary
+        project={{ ...project, contract_value: 9000 } as Project}
+        payments={payments({
+          contract_amount: 9000,
+          advance_paid: 0,
+          invoices_paid: 952.38,
+          paid: 952.38,
+          paid_with_vat: 1000,
+          balance: 8047.62,
+        })}
+      />,
+    );
+
+    await expect.element(screen.getByText("Paid (before VAT)")).toBeVisible();
+    await expect
+      .element(screen.getByText("AED 1,000 received, with VAT"))
+      .toBeVisible();
+    await expect
+      .element(screen.getByText("Balance (before VAT)"))
+      .toBeVisible();
   });
 });
