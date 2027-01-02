@@ -3,6 +3,7 @@ import { useStore } from "ra-core";
 
 import type { Theme } from "./theme-context";
 import { ThemeProviderContext } from "./theme-context";
+import { applyThemeColor } from "./theme-color";
 
 type ThemeProviderProps = {
   children: React.ReactNode;
@@ -35,10 +36,12 @@ export function ThemeProvider({
         : "light";
 
       root.classList.add(systemTheme);
+      applyThemeColor(systemTheme);
       return;
     }
 
     root.classList.add(theme);
+    applyThemeColor(theme);
   }, [theme]);
 
   const value = {
