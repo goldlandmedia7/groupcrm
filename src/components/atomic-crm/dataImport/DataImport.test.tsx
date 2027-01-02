@@ -20,6 +20,10 @@ const csv = [
 ].join("\n");
 
 let createDelay = 200;
+// While true, creates wait until `finishRemainingBatchesFast` releases them,
+// so a test can look at the running import without racing the clock.
+let isHoldingCreates = false;
+let heldCreates: (() => void)[] = [];
 let createdCount = 0;
 let attemptCount = 0;
 let inFlightCount = 0;
@@ -53,7 +57,11 @@ const createContact = async (
   params: CreateParams,
 ): Promise<CreateResult> => {
   inFlightCount += 1;
-  await new Promise((resolve) => setTimeout(resolve, createDelay));
+  if (isHoldingCreates) {
+    await new Promise<void>((resolve) => heldCreates.push(resolve));
+  } else {
+    await new Promise((resolve) => setTimeout(resolve, createDelay));
+  }
   inFlightCount -= 1;
   attemptCount += 1;
   if (isRowRejected()) {
@@ -106,6 +114,8 @@ const startImport = async (screen: Screen) => {
 
 const finishRemainingBatchesFast = () => {
   createDelay = 0;
+  isHoldingCreates = false;
+  heldCreates.splice(0).forEach((release) => release());
 };
 
 const getToasterPositions = () =>
@@ -139,6 +149,8 @@ const dispatchBeforeUnload = () => {
 
 beforeEach(() => {
   createDelay = 200;
+  isHoldingCreates = false;
+  heldCreates = [];
   createdCount = 0;
   attemptCount = 0;
   inFlightCount = 0;
@@ -230,6 +242,8 @@ describe("data import", () => {
   });
 
   it("keeps the progress snackbar in its own stack when another notification pops up", async () => {
+    // The import must still be running when the stacks are read.
+    isHoldingCreates = true;
     const screen = await render(<ImportHarness />);
 
     await startImport(screen);

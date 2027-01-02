@@ -9,12 +9,12 @@
     <meta
       name="theme-color"
       media="(prefers-color-scheme: light)"
-      content="#ffffff"
+      content="#fafaf7"
     />
     <meta
       name="theme-color"
       media="(prefers-color-scheme: dark)"
-      content="#0a0a0a"
+      content="#0b0f0d"
     />
     <meta name="google" content="notranslate" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
@@ -154,6 +154,12 @@
           (theme !== "light" &&
             window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.add(dark ? "dark" : "light");
+        // The phone's status bar follows the chosen theme, not only the
+        // system one (same colours as src/components/admin/theme-color.ts).
+        var bar = dark ? "#0b0f0d" : "#fafaf7";
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var m = 0; m < metas.length; m++)
+          metas[m].setAttribute("content", bar);
       })();
 
       // Safety timeout: if the app has not rendered anything after 12s on a cold
