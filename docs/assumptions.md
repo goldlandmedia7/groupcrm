@@ -739,3 +739,9 @@ Supabase project.
    hold-to-confirm dialog. This replaces point 5 of "Proforma and tax invoices" for quotations;
    invoices still have no Delete button. The database rules on who may delete are unchanged,
    and an approved quotation the database refuses to delete can be marked rejected instead.
+4. Invoices have a Delete action again, on every invoice (proforma and tax), for people allowed
+   to delete invoices, behind the hold-to-confirm dialog. This replaces "invoices still have no
+   Delete button" in point 3. The database still refuses an invoice with payments recorded, so a
+   paid invoice, including every proforma turned into a tax invoice by full payment, stays. UAE
+   VAT practice normally cancels an issued tax invoice with a credit note rather than deleting it:
+   to be confirmed with the accountant.
